@@ -62,7 +62,7 @@ public class MusicSearchFragment extends Fragment {
                 MusicTokens.dp(getContext(), 12), MusicTokens.dp(getContext(), 10));
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        blp.setMarginBottom(MusicTokens.dp(getContext(), 12));
+blp.setMargins(0, 0, 0, MusicTokens.dp(getContext(), 12));
         box.setLayoutParams(blp);
 
         field = new EditText(getContext());
@@ -108,8 +108,7 @@ public class MusicSearchFragment extends Fragment {
         hotArea.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hlp.setMarginTop(MusicTokens.dp(getContext(), 12));
-        hlp.setMarginBottom(MusicTokens.dp(getContext(), 12));
+hlp.setMargins(0, MusicTokens.dp(getContext(), 12), 0, MusicTokens.dp(getContext(), 12));
         hotArea.setLayoutParams(hlp);
         int gap = MusicTokens.dp(getContext(), 8);
         for (String w : words) {
@@ -120,7 +119,7 @@ public class MusicSearchFragment extends Fragment {
             c.setBackground(MusicTokens.rounded(MusicTokens.FILL, MusicTokens.dp(getContext(), 999)));
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            clp.setMarginEnd(gap);
+clp.setMargins(0, 0, gap, 0);
             c.setLayoutParams(clp);
             c.setOnClickListener(v -> {
                 field.setText(word);
@@ -151,8 +150,9 @@ public class MusicSearchFragment extends Fragment {
                 r[0] = new ArrayList<MusicSong>();
             }
             return r;
-        }, result -> {
-            if (!isAdded() || result == null) return;
+        }, resultObj -> {
+            final Object[] result = (Object[]) resultObj;
+            if (!isAdded() || resultObj == null || result == null) return;
             resultArea.removeAllViews();
             @SuppressWarnings("unchecked")
             List<MusicSong> songs = (List<MusicSong>) result[0];
@@ -166,7 +166,7 @@ public class MusicSearchFragment extends Fragment {
                 final MusicSong s = songs.get(i);
                 resultArea.addView(MusicViews.songRow(getContext(), i + 1, s, v -> {
                     if (!MusicApi.canPlay(s.platform)) {
-                        com.fongmi.android.tv.ui.dialog.Notify.show("该平台暂不提供播放地址，请换平台");
+                        com.fongmi.android.tv.utils.Notify.show("该平台暂不提供播放地址，请换平台");
                         return;
                     }
                     MusicPlayer.get().play(requireContext(), s, songs, idx);

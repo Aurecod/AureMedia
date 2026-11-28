@@ -137,7 +137,7 @@ public final class MusicViews {
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         title.setShadowLayer(3f, 0, 1f, 0x66000000);
         FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tlp.setMargins(MusicTokens.dp(ctx, 14), 0, MusicTokens.dp(ctx, 14), MusicTokens.dp(ctx, 30));
         tlp.gravity = Gravity.BOTTOM;
         title.setLayoutParams(tlp);
@@ -147,7 +147,7 @@ public final class MusicViews {
             TextView sub = text(ctx, MusicApi.name(p.platform), 11,
                     MusicTokens.withAlpha(0xFFFFFFFF, 0.78f));
             FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             slp.setMargins(MusicTokens.dp(ctx, 14), 0, MusicTokens.dp(ctx, 14), MusicTokens.dp(ctx, 11));
             slp.gravity = Gravity.BOTTOM;
             sub.setLayoutParams(slp);
@@ -155,7 +155,7 @@ public final class MusicViews {
         }
         // gap 10dp（用 marginEnd 实现）
         LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) card.getLayoutParams();
-        lp.setMarginEnd(MusicTokens.dp(ctx, 10));
+lp.setMargins(0, 0, MusicTokens.dp(ctx, 10), 0);
         return card;
     }
 
@@ -168,7 +168,6 @@ public final class MusicViews {
                         MusicTokens.withAlpha(0xFF000000, 0f),
                         MusicTokens.withAlpha(0xFF000000, 0.18f),
                         MusicTokens.withAlpha(0xFF000000, 0.42f)});
-        g.setPositions(new float[]{0f, 0.2f, 0.55f, 0.78f, 1f});
         return g;
     }
 
@@ -258,8 +257,7 @@ public final class MusicViews {
         LinearLayout meta = new LinearLayout(ctx);
         meta.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        mlp.setMarginStart(MusicTokens.dp(ctx, 8));
-        mlp.setMarginEnd(MusicTokens.dp(ctx, 8));
+mlp.setMargins(MusicTokens.dp(ctx, 8), 0, MusicTokens.dp(ctx, 8), 0);
         meta.setLayoutParams(mlp);
 
         TextView name = bold(ctx, s.name, 15, MusicTokens.LABEL);
@@ -273,7 +271,7 @@ public final class MusicViews {
         sub.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams spl = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        spl.setMarginTop(MusicTokens.dp(ctx, 2));
+spl.setMargins(0, MusicTokens.dp(ctx, 2), 0, 0);
         sub.setLayoutParams(spl);
         TextView artist = text(ctx, s.artistText(), 11, MusicTokens.LABEL3);
         artist.setMaxLines(1);
@@ -340,14 +338,14 @@ public final class MusicViews {
         name.setLineSpacing(0, 1.3f);
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        nlp.setMarginTop(MusicTokens.dp(ctx, 6));
+nlp.setMargins(0, MusicTokens.dp(ctx, 6), 0, 0);
         name.setLayoutParams(nlp);
         card.addView(name);
 
         TextView src = text(ctx, p != null ? MusicApi.shortName(p.platform) : "", 10, MusicTokens.LABEL3);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        slp.setMarginTop(MusicTokens.dp(ctx, 2));
+slp.setMargins(0, MusicTokens.dp(ctx, 2), 0, 0);
         src.setLayoutParams(slp);
         card.addView(src);
         return card;
@@ -413,7 +411,7 @@ public final class MusicViews {
         art.setBackground(MusicTokens.rounded(MusicTokens.SURFACE2, MusicTokens.dp(ctx, 9)));
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
                 MusicTokens.dp(ctx, 44), MusicTokens.dp(ctx, 44));
-        alp.setMarginStart(MusicTokens.dp(ctx, 8));
+alp.setMargins(MusicTokens.dp(ctx, 8), 0, 0, 0);
         art.setLayoutParams(alp);
         row.addView(art);
         loadCover(ctx, art, s, MusicTokens.dp(ctx, 44), MusicTokens.dp(ctx, 9));
@@ -421,7 +419,7 @@ public final class MusicViews {
         LinearLayout meta = new LinearLayout(ctx);
         meta.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        mlp.setMarginStart(MusicTokens.dp(ctx, 10));
+mlp.setMargins(MusicTokens.dp(ctx, 10), 0, 0, 0);
         meta.setLayoutParams(mlp);
         TextView name = bold(ctx, s.name, 15, MusicTokens.LABEL);
         name.setMaxLines(1);
@@ -432,7 +430,7 @@ public final class MusicViews {
         sub.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams spl = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        spl.setMarginTop(MusicTokens.dp(ctx, 2));
+spl.setMargins(0, MusicTokens.dp(ctx, 2), 0, 0);
         sub.setLayoutParams(spl);
         TextView singer = text(ctx, s.artistText(), 11, MusicTokens.LABEL3);
         singer.setMaxLines(1);
@@ -550,7 +548,7 @@ public final class MusicViews {
             TextView h = text(ctx, hint, 11, MusicTokens.LABEL3);
             LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            hlp.setMarginTop(MusicTokens.dp(ctx, 2));
+hlp.setMargins(0, MusicTokens.dp(ctx, 2), 0, 0);
             h.setLayoutParams(hlp);
             meta.addView(h);
         }

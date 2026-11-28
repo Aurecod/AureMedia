@@ -120,7 +120,7 @@ public class MusicSettingFragment extends Fragment {
         line.setBackgroundColor(MusicTokens.SEPARATOR);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, MusicTokens.dp(getContext(), 1));
-        lp.setMarginStart(MusicTokens.dp(getContext(), 14));
+lp.setMargins(MusicTokens.dp(getContext(), 14), 0, 0, 0);
         line.setLayoutParams(lp);
         block.addView(line);
     }

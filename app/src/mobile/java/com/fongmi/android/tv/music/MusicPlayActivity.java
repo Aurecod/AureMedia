@@ -106,6 +106,26 @@ public class MusicPlayActivity extends BaseActivity {
         super.onPause();
     }
 
+    private final MusicPlayer.Listener mListener = new MusicPlayer.Listener() {
+        @Override
+        public void onSong(MusicSong song, boolean playing) {
+            mMain.post(() -> {
+                renderCurrent();
+                refreshPlayIcon();
+            });
+        }
+
+        @Override
+        public void onProgress(long posMs, long durMs) {
+            mMain.post(MusicPlayActivity::updateProgress);
+        }
+
+        @Override
+        public void onError(String message) {
+            mMain.post(() -> com.fongmi.android.tv.utils.Notify.show(message));
+        }
+    };
+
     private final Runnable mTick = new Runnable() {
         @Override
         public void run() {
@@ -119,6 +139,17 @@ public class MusicPlayActivity extends BaseActivity {
             mMain.postDelayed(this, 400);
         }
     };
+
+    /** 刷新进度条与时间（tick 与 listener 共用） */
+    private void updateProgress() {
+        long dur = MusicPlayer.get().duration();
+        long pos = MusicPlayer.get().position();
+        mBinding.mpSeek.setMax((int) Math.max(1, dur));
+        if (!mBinding.mpSeek.isPressed()) mBinding.mpSeek.setProgress((int) pos);
+        mBinding.mpPos.setText(MusicNet.mmss(pos / 1000));
+        mBinding.mpTotal.setText(MusicNet.mmss(dur / 1000));
+        highlight(pos);
+    }
 
     /** 刷新封面 / 标题 / 歌手 */
     private void renderCurrent() {
@@ -145,8 +176,9 @@ public class MusicPlayActivity extends BaseActivity {
         mLineMs.clear();
         mCurLine = -1;
         mBinding.mpLyrics.setText("");
-        MusicNet.run(() -> MusicApi.lyric(s), r -> {
-            if (!isFinishing()) applyLyric(r[0]);
+        MusicNet.run(() -> MusicApi.lyric(s), rObj -> {
+            String[] r = (String[]) rObj;
+            if (!isFinishing() && r != null) applyLyric(r[0]);
         });
     }
 
@@ -209,7 +241,7 @@ public class MusicPlayActivity extends BaseActivity {
         SpannableStringBuilder sb = new SpannableStringBuilder(src);
         int offset = 0;
         for (int i = 0; i < mLines.size(); i++) {
-            int start = src.indexOf(mLines.get(i), offset);
+            int start = src.toString().indexOf(mLines.get(i), offset);
             if (start < 0) {
                 offset += mLines.get(i).length() + 1;
                 continue;

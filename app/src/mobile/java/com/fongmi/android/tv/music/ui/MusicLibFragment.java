@@ -56,7 +56,7 @@ public class MusicLibFragment extends Fragment {
         title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tlp.setMarginBottom(MusicTokens.dp(getContext(), 6));
+tlp.setMargins(0, 0, 0, MusicTokens.dp(getContext(), 6));
         title.setLayoutParams(tlp);
         sec.addView(title);
 
@@ -69,7 +69,7 @@ public class MusicLibFragment extends Fragment {
                 final MusicSong s = songs.get(i);
                 sec.addView(MusicViews.songRow(getContext(), i + 1, s, v -> {
                     if (!com.fongmi.android.tv.music.api.MusicApi.canPlay(s.platform)) {
-                        com.fongmi.android.tv.ui.dialog.Notify.show("该平台暂不提供播放地址，请换平台");
+                        com.fongmi.android.tv.utils.Notify.show("该平台暂不提供播放地址，请换平台");
                         return;
                     }
                     MusicPlayer.get().play(requireContext(), s, songs, idx);
@@ -82,7 +82,7 @@ public class MusicLibFragment extends Fragment {
                         MusicLibStore.isFav(getContext(), s) ? MusicTokens.PINK : MusicTokens.LABEL3);
                 LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                hlp.setMarginStart(MusicTokens.dp(getContext(), 4));
+hlp.setMargins(MusicTokens.dp(getContext(), 4), 0, 0, 0);
                 heart.setLayoutParams(hlp);
                 heart.setOnClickListener(v -> {
                     MusicLibStore.toggleFav(requireContext(), s);

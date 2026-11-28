@@ -229,7 +229,7 @@ public class MusicActivity extends BaseActivity {
 
         @Override
         public void onError(String message) {
-            runOnUiThread(() -> com.fongmi.android.tv.ui.dialog.Notify.show(message));
+            runOnUiThread(() -> com.fongmi.android.tv.utils.Notify.show(message));
         }
     };
 
@@ -288,7 +288,7 @@ public class MusicActivity extends BaseActivity {
             startActivity(new Intent(this, HomeActivity.class));
             finish();
         } else if (section == 2) {
-            com.fongmi.android.tv.ui.dialog.Notify.show("「阅读」版块待开发");
+            com.fongmi.android.tv.utils.Notify.show("「阅读」版块待开发");
         }
         hideSideNav();
     }

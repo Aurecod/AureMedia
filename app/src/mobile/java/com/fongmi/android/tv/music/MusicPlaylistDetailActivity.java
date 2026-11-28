@@ -33,12 +33,19 @@ import java.util.List;
  */
 public class MusicPlaylistDetailActivity extends BaseActivity {
 
+    private ActivityMusicPlaylistDetailBinding mBinding;
     private String mId;
     private String mPlatform;
     private ScrollView mScrollView;
     private LinearLayout mBody;
     private LinearLayout mSongs;
     private TextView mStatus;
+
+    @Override
+    protected ViewBinding getBinding() {
+        mBinding = ActivityMusicPlaylistDetailBinding.inflate(getLayoutInflater());
+        return mBinding;
+    }
 
     public static void start(Context ctx, MusicPlaylist p) {
         Intent i = new Intent(ctx, MusicPlaylistDetailActivity.class);
@@ -75,7 +82,7 @@ public class MusicPlaylistDetailActivity extends BaseActivity {
         top.addView(back);
         TextView title = MusicViews.bold(this, name == null || name.isEmpty() ? "歌单" : name, 16, MusicTokens.LABEL);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        tlp.setMarginStart(MusicTokens.dp(this, 8));
+tlp.setMargins(MusicTokens.dp(this, 8), 0, 0, 0);
         title.setLayoutParams(tlp);
         top.addView(title);
         mBody.addView(top);
@@ -87,7 +94,7 @@ public class MusicPlaylistDetailActivity extends BaseActivity {
         mBody.addView(mStatus);
 
         load();
-        setContentView(mScrollView);
+        mBinding.pldRoot.addView(mScrollView);
     }
 
     private void load() {
@@ -98,7 +105,8 @@ public class MusicPlaylistDetailActivity extends BaseActivity {
             r[0] = MusicApi.playlistDetail(plat, id);
             r[1] = MusicApi.playlistSongs(plat, id);
             return r;
-        }, result -> {
+        }, resultObj -> {
+            final Object[] result = (Object[]) resultObj;
             if (result == null) {
                 mStatus.setText("加载失败，请重试");
                 return;
@@ -141,7 +149,7 @@ public class MusicPlaylistDetailActivity extends BaseActivity {
         LinearLayout meta = new LinearLayout(this);
         meta.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        mlp.setMarginStart(MusicTokens.dp(this, 14));
+mlp.setMargins(MusicTokens.dp(this, 14), 0, 0, 0);
         meta.setLayoutParams(mlp);
 
         TextView name = MusicViews.bold(this, p.name, 18, MusicTokens.LABEL);
@@ -155,7 +163,7 @@ public class MusicPlaylistDetailActivity extends BaseActivity {
         TextView subTv = MusicViews.text(this, sub.toString(), 12, MusicTokens.PINK);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        slp.setMarginTop(MusicTokens.dp(this, 4));
+slp.setMargins(0, MusicTokens.dp(this, 4), 0, 0);
         subTv.setLayoutParams(slp);
         meta.addView(subTv);
 
@@ -165,7 +173,7 @@ public class MusicPlaylistDetailActivity extends BaseActivity {
             desc.setEllipsize(android.text.TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            dlp.setMarginTop(MusicTokens.dp(this, 6));
+dlp.setMargins(0, MusicTokens.dp(this, 6), 0, 0);
             desc.setLayoutParams(dlp);
             meta.addView(desc);
         }
@@ -181,7 +189,7 @@ public class MusicPlaylistDetailActivity extends BaseActivity {
             final MusicSong s = queue.get(i);
             mSongs.addView(MusicViews.songRow(this, i + 1, s, v -> {
                 if (!MusicApi.canPlay(s.platform)) {
-                    com.fongmi.android.tv.ui.dialog.Notify.show("该平台暂不提供播放地址，请换平台");
+                    com.fongmi.android.tv.utils.Notify.show("该平台暂不提供播放地址，请换平台");
                     return;
                 }
                 MusicPlayer.get().play(this, s, queue, idx);

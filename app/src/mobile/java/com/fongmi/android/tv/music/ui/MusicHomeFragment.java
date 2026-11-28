@@ -62,8 +62,9 @@ public class MusicHomeFragment extends Fragment {
             r[2] = MusicApi.channels(requireContext(), plat, cats[ci], 12);
             r[3] = MusicApi.ranks(requireContext(), plat);
             return r;
-        }, result -> {
-            if (!isAdded() || result == null) return;
+        }, resultObj -> {
+            final Object[] result = (Object[]) resultObj;
+            if (!isAdded() || resultObj == null || result == null) return;
             cats = MusicApi.channelCats(plat);
             if (catIndex >= cats.length) catIndex = 0;
             body.removeAllViews();
@@ -146,7 +147,7 @@ public class MusicHomeFragment extends Fragment {
         });
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tlp.setMarginStart(MusicTokens.dp(getContext(), 8));
+tlp.setMargins(MusicTokens.dp(getContext(), 8), 0, 0, 0);
         tabs.setLayoutParams(tlp);
         head.addView(tabs);
         sec.addView(head);
@@ -199,7 +200,7 @@ public class MusicHomeFragment extends Fragment {
     /** 歌曲播放（整表加入队列，可上下首） */
     private void playSong(MusicSong s, List<MusicSong> queue, int index) {
         if (!MusicApi.canPlay(s.platform)) {
-            com.fongmi.android.tv.ui.dialog.Notify.show("该平台暂不提供播放地址，请换平台");
+            com.fongmi.android.tv.utils.Notify.show("该平台暂不提供播放地址，请换平台");
             return;
         }
         MusicPlayer.get().play(requireContext(), s, queue, index);
