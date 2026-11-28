@@ -90,16 +90,17 @@ blp.setMargins(0, 0, 0, MusicTokens.dp(getContext(), 12));
 
     /** .search-tabs 分类 */
     private void buildTabs() {
-        LinearLayout tabs = MusicViews.chipTabs(getContext(), TABS, 0, v -> {
+        final LinearLayout[] tabsBox = new LinearLayout[1];
+        tabsBox[0] = MusicViews.chipTabs(getContext(), TABS, 0, v -> {
             int hit = 0;
-            for (int k = 0; k < tabs.getChildCount(); k++) {
-                if (tabs.getChildAt(k) == v) { hit = k; break; }
+            for (int k = 0; k < tabsBox[0].getChildCount(); k++) {
+                if (tabsBox[0].getChildAt(k) == v) { hit = k; break; }
             }
             typeIndex = hit;
             String kw = field.getText().toString().trim();
             if (!kw.isEmpty()) doSearch(kw);
         });
-        body.addView(tabs);
+        body.addView(tabsBox[0]);
     }
 
     /** .chip-row 热词 */
