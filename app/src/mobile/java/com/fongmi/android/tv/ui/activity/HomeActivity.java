@@ -4,7 +4,6 @@ import android.app.PendingIntent;
 import android.app.SearchManager;
 import android.content.Intent;
 
-import com.fongmi.android.tv.music.MusicActivity;
 import android.content.res.Configuration;
 import android.os.Bundle;
 import android.text.TextUtils;

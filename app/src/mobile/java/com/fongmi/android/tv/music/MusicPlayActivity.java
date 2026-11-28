@@ -1,39 +1,48 @@
 package com.fongmi.android.tv.music;
 
+import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.widget.LinearLayout;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
+import android.graphics.Typeface;
+import android.view.MotionEvent;
 import android.widget.SeekBar;
-import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.Nullable;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.viewbinding.ViewBinding;
 
-import com.bumptech.glide.Glide;
-import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.ActivityMusicPlayBinding;
-import com.fongmi.android.tv.music.ui.MusicPlayer;
+import com.fongmi.android.tv.music.api.MusicApi;
+import com.fongmi.android.tv.music.api.MusicNet;
+import com.fongmi.android.tv.music.model.MusicSong;
+import com.fongmi.android.tv.music.play.MusicPlayer;
+import com.fongmi.android.tv.music.ui.MusicTokens;
+import com.fongmi.android.tv.music.ui.MusicViews;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 
+import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * 音乐播放页 —— 对齐 am-4u2：封面 220dp、标题 18/700、LRC 歌词滚动高亮、
+ * 进度条（--pink 主色）+ 控制条（上一首 / 播放暂停 / 下一首 / 播放模式）
+ */
 public class MusicPlayActivity extends BaseActivity {
 
-    private ActivityMusicPlayBinding mBinding;
-    private final Handler mHandler = new Handler(Looper.getMainLooper());
-    private List<MusicEngine.LyricLine> mLyrics = new java.util.ArrayList<>();
-    private int mCurLyric = -1;
+    private static final String[] MODE_TEXT = {"列表循环", "单曲循环", "随机播放"};
 
-    private final Runnable mProgressTick = new Runnable() {
-        @Override
-        public void run() {
-            updateProgress();
-            updateLyric();
-            mHandler.postDelayed(this, 500);
-        }
-    };
+    private ActivityMusicPlayBinding mBinding;
+    private final Handler mMain = new Handler(Looper.getMainLooper());
+    private final List<String> mLines = new ArrayList<>();
+    private final List<Long> mLineMs = new ArrayList<>();
+    private int mCurLine = -1;
+    private int mStartOffset = 0;
 
     @Override
     protected ViewBinding getBinding() {
@@ -43,170 +52,185 @@ public class MusicPlayActivity extends BaseActivity {
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState); // BaseActivity 状态栏 edge-to-edge
-
-        applyPlayStyle();
-        // 状态栏避让
-        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(mBinding.getRoot(), (v, insets) -> {
-            androidx.core.graphics.Insets sb = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars());
-            v.setPadding(0, sb.top, 0, sb.bottom);
+        super.onCreate(savedInstanceState);
+        ViewCompat.setOnApplyWindowInsetsListener(mBinding.getRoot(), (v, insets) -> {
+            int top = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
+            int bottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+            mBinding.mpTop.setPadding(mBinding.mpTop.getPaddingLeft(), top,
+                    mBinding.mpTop.getPaddingRight(), mBinding.mpTop.getPaddingBottom());
+            mBinding.mpMode.setPadding(mBinding.mpMode.getPaddingLeft(),
+                    mBinding.mpMode.getPaddingTop(), mBinding.mpMode.getPaddingRight(), bottom);
             return insets;
         });
-        mBinding.npClose.setOnClickListener(v -> finish());        mBinding.npPlay.setOnClickListener(v -> {
-            MusicPlayer.get().togglePlay();
-            updatePlayBtn();
+
+        mBinding.mpBack.setOnClickListener(v -> finish());
+        mBinding.mpPrev.setOnClickListener(v -> MusicPlayer.get().prev());
+        mBinding.mpNext.setOnClickListener(v -> MusicPlayer.get().next());
+        mBinding.mpPlay.setOnClickListener(v -> {
+            MusicPlayer.get().toggle();
+            refreshPlayIcon();
         });
-        // 上一首/下一首
-        mBinding.getRoot().findViewById(R.id.npPrev).setOnClickListener(v -> {
-            if (!MusicPlayer.get().prev()) Toast.makeText(this, "没有上一首", Toast.LENGTH_SHORT).show();
+        mBinding.mpMode.setOnClickListener(v -> {
+            int next = (MusicPlayer.get().mode() + 1) % 3;
+            MusicPlayer.get().setMode(next);
+            mBinding.mpMode.setText(MODE_TEXT[next]);
         });
-        mBinding.getRoot().findViewById(R.id.npNext).setOnClickListener(v -> {
-            if (!MusicPlayer.get().next()) Toast.makeText(this, "没有下一首", Toast.LENGTH_SHORT).show();
-        });
-        mBinding.npSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) { }
-            @Override public void onStartTrackingTouch(SeekBar sb) { }
-            @Override public void onStopTrackingTouch(SeekBar sb) {
-                long dur = MusicPlayer.get().getDuration();
-                if (dur > 0) MusicPlayer.get().seekTo(dur * sb.getProgress() / 100);
+        mBinding.mpSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (fromUser) MusicPlayer.get().seekTo(progress * 1000L);
             }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) { }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) { }
         });
-
-        MusicSong song = MusicPlayer.get().currentSong();
-        if (song != null) {
-            bindSong(song);
-            loadLyric(song);
-        }
-    }
-
-    /** 播放页样式：经典(暗色)/沉浸(深色渐变)，读"播放页样式"设置 */
-    private void applyPlayStyle() {
-        String style = MusicEngine.getStr(this, "播放页样式", "经典");
-        boolean dark = MusicEngine.isDarkTheme(this);
-        if ("沉浸".equals(style)) {
-            mBinding.npBg.setBackgroundColor(0xFF000000);
-            mBinding.npTitle.setTextColor(0xFFFFFFFF);
-            mBinding.npSinger.setTextColor(0xFFB0B4BE);
-        } else {
-            mBinding.npBg.setBackgroundColor(dark ? 0xFF12141A : 0xFFF2F3F5);
-            mBinding.npTitle.setTextColor(dark ? 0xFFFFFFFF : 0xFF12141A);
-            mBinding.npSinger.setTextColor(dark ? 0xFF8A8F99 : 0xFF606770);
-        }
-        // 进度条样式：普通(蓝)/心率(红)/星轨(紫)
-        String seek = MusicEngine.getStr(this, "进度条样式", "星轨");
-        int seekColor;
-        if ("心率".equals(seek)) seekColor = 0xFFE05555;
-        else if ("星轨".equals(seek)) seekColor = 0xFF8B5CF6;
-        else seekColor = 0xFF3B82F6;
-        mBinding.npSeek.getProgressDrawable().setColorFilter(seekColor, android.graphics.PorterDuff.Mode.SRC_IN);
-        mBinding.npSeek.getThumb().setColorFilter(seekColor, android.graphics.PorterDuff.Mode.SRC_IN);
-    }
-
-    private void bindSong(MusicSong s) {
-        mBinding.npTitleTop.setText(s.name);
-        mBinding.npTitle.setText(s.name);
-        mBinding.npSinger.setText(s.singer);
-        if (s.cover != null && !s.cover.isEmpty()) {
-            Glide.with(this).load(s.cover).into(mBinding.npCover);
-            Glide.with(this).load(s.cover).into(mBinding.npBg);
-        } else {
-            mBinding.npCover.setImageResource(R.drawable.ic_launcher_fg);
-            mBinding.npBg.setImageResource(R.drawable.ic_launcher_fg);
-        }
-    }
-
-    /** 异步加载歌词 */
-    private void loadLyric(MusicSong song) {
-        new Thread(() -> {
-            List<MusicEngine.LyricLine> lines = MusicEngine.lyric(this, song);
-            runOnUiThread(() -> {
-                mLyrics = lines;
-                mCurLyric = -1;
-                mBinding.npLyricList.removeAllViews();
-                if (lines.isEmpty()) {
-                    mBinding.npLyricTitle.setText("无歌词");
-                    return;
-                }
-                mBinding.npLyricTitle.setText("歌词");
-                boolean showTrans = MusicEngine.getBool(this, "显示翻译行", true);
-                for (int i = 0; i < lines.size(); i++) {
-                    TextView tv = new TextView(this);
-                    String txt = lines.get(i).text;
-                    if (showTrans && lines.get(i).trans != null && !lines.get(i).trans.isEmpty()) {
-                        txt += "  " + lines.get(i).trans;
-                    }
-                    tv.setText(txt);
-                    tv.setTextSize(13);
-                    tv.setPadding(dp(4), dp(6), dp(4), dp(6));
-                    tv.setTextColor(0xFF8A8F99);
-                    mBinding.npLyricList.addView(tv);
-                }
-            });
-        }).start();
-    }
-
-    /** 歌词滚动高亮当前行 */
-    private void updateLyric() {
-        if (mLyrics.isEmpty()) return;
-        long pos = MusicPlayer.get().getPosition();
-        // 歌词偏移（秒，可负）
-        try {
-            String off = MusicEngine.getStr(this, "歌词偏移", "0");
-            if (off != null && !off.isEmpty()) pos += (long) (Double.parseDouble(off) * 1000);
-        } catch (NumberFormatException ignored) { }
-        int idx = -1;
-        for (int i = 0; i < mLyrics.size(); i++) {
-            if (mLyrics.get(i).time <= pos) idx = i;
-        }
-        if (idx != mCurLyric) {
-            mCurLyric = idx;
-            for (int i = 0; i < mBinding.npLyricList.getChildCount(); i++) {
-                TextView tv = (TextView) mBinding.npLyricList.getChildAt(i);
-                boolean cur = (i == idx);
-                tv.setTextColor(cur ? 0xFFFFFFFF : 0xFF8A8F99);
-                tv.setTextSize(cur ? 15 : 13);
-            }
-            if (idx >= 0) {
-                int target = idx * dp(34) - dp(70);
-                mBinding.npLyricScroll.scrollTo(0, Math.max(0, target));
-            }
-        }
-    }
-
-    private void updateProgress() {
-        long pos = MusicPlayer.get().getPosition();
-        long dur = MusicPlayer.get().getDuration();
-        if (dur > 0) {
-            mBinding.npSeek.setProgress((int) (pos * 100 / dur));
-            mBinding.npPos.setText(fmt(pos));
-            mBinding.npDur.setText(fmt(dur));
-        }
-        updatePlayBtn();
-    }
-
-    private void updatePlayBtn() {
-        boolean playing = MusicPlayer.get().isPlaying();
-        mBinding.npPlay.setText(playing ? "⏸" : "▶");
-    }
-
-    private String fmt(long ms) {
-        long sec = ms / 1000;
-        return String.format("%02d:%02d", sec / 60, sec % 60);
-    }
-
-    private int dp(int v) {
-        return Math.round(getResources().getDisplayMetrics().density * v);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        mHandler.post(mProgressTick);
+        MusicPlayer.get().setListener(mListener);
+        renderCurrent();
+        mBinding.mpMode.setText(MODE_TEXT[MusicPlayer.get().mode()]);
+        mMain.removeCallbacksAndMessages(null);
+        mMain.postDelayed(mTick, 400);
     }
 
     @Override
     protected void onPause() {
+        mMain.removeCallbacksAndMessages(null);
+        MusicPlayer.get().setListener(null);
         super.onPause();
-        mHandler.removeCallbacks(mProgressTick);
+    }
+
+    private final Runnable mTick = new Runnable() {
+        @Override
+        public void run() {
+            long dur = MusicPlayer.get().duration();
+            long pos = MusicPlayer.get().position();
+            mBinding.mpSeek.setMax((int) Math.max(1, dur));
+            if (!mBinding.mpSeek.isPressed()) mBinding.mpSeek.setProgress((int) pos);
+            mBinding.mpPos.setText(MusicNet.mmss(pos / 1000));
+            mBinding.mpTotal.setText(MusicNet.mmss(dur / 1000));
+            highlight(pos);
+            mMain.postDelayed(this, 400);
+        }
+    };
+
+    /** 刷新封面 / 标题 / 歌手 */
+    private void renderCurrent() {
+        MusicSong s = MusicPlayer.get().current();
+        refreshPlayIcon();
+        if (s == null) {
+            finish();
+            return;
+        }
+        mBinding.mpTitle.setText(s.name);
+        mBinding.mpSinger.setText(s.artistText());
+        MusicViews.loadCover(this, mBinding.mpCover, s,
+                MusicTokens.dp(this, 220), MusicTokens.dp(this, 12));
+        loadLyric(s);
+    }
+
+    private void refreshPlayIcon() {
+        mBinding.mpPlay.setText(MusicPlayer.get().isPlaying() ? "⏸" : "▶");
+    }
+
+    /** 取歌词（子线程）→ 解析 LRC → 建行 */
+    private void loadLyric(final MusicSong s) {
+        mLines.clear();
+        mLineMs.clear();
+        mCurLine = -1;
+        mBinding.mpLyrics.setText("");
+        MusicNet.run(() -> MusicApi.lyric(s), r -> {
+            if (!isFinishing()) applyLyric(r[0]);
+        });
+    }
+
+    /** 解析 LRC 文本：[mm:ss.xx] 内容 → 行 + 时间戳 */
+    private void applyLyric(String lrc) {
+        if (lrc == null || lrc.trim().isEmpty()) {
+            mBinding.mpLyrics.setText("暂无歌词");
+            mBinding.mpLyrics.setTextColor(MusicTokens.LABEL3);
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (String raw : lrc.split("\\r?\\n")) {
+            String line = raw.trim();
+            if (line.isEmpty()) continue;
+            long ms = -1;
+            int a = line.indexOf('[');
+            if (a >= 0 && a + 8 < line.length()) {
+                int b = line.indexOf(']', a);
+                if (b > a) {
+                    try {
+                        String t = line.substring(a + 1, b);
+                        String[] parts = t.split(":");
+                        int m = Integer.parseInt(parts[0].trim());
+                        String rest = parts[1].trim();
+                        int dot = rest.indexOf('.');
+                        double sec = Double.parseDouble(dot >= 0 ? rest.substring(0, dot) : rest);
+                        ms = m * 60000L + (long) (sec * 1000);
+                    } catch (Exception ignored) {
+                    }
+                    line = line.substring(b + 1).trim();
+                }
+            }
+            if (line.isEmpty()) continue;
+            mLines.add(line);
+            mLineMs.add(ms);
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(line);
+        }
+        if (mLines.isEmpty()) {
+            mBinding.mpLyrics.setText("暂无歌词");
+            mBinding.mpLyrics.setTextColor(MusicTokens.LABEL3);
+            return;
+        }
+        mBinding.mpLyrics.setTextColor(MusicTokens.LABEL3);
+        mBinding.mpLyrics.setText(mLines.size() - 1 == 0 ? "" : sb.toString());
+    }
+
+    /** LRC 滚动高亮：当前行主色加粗，滚动居中 */
+    private void highlight(long posMs) {
+        if (mLines.isEmpty()) return;
+        int line = -1;
+        for (int i = 0; i < mLineMs.size(); i++) {
+            if (mLineMs.get(i) <= posMs) line = i;
+            else break;
+        }
+        if (line == mCurLine) return;
+        mCurLine = line;
+        if (line < 0) return;
+        CharSequence src = mBinding.mpLyrics.getText();
+        SpannableStringBuilder sb = new SpannableStringBuilder(src);
+        int offset = 0;
+        for (int i = 0; i < mLines.size(); i++) {
+            int start = src.indexOf(mLines.get(i), offset);
+            if (start < 0) {
+                offset += mLines.get(i).length() + 1;
+                continue;
+            }
+            int end = Math.min(start + mLines.get(i).length(), sb.length());
+            int s = i == line ? start : start;
+            if (i == line) {
+                sb.setSpan(new StyleSpan(Typeface.BOLD), s, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                sb.setSpan(new ForegroundColorSpan(MusicTokens.PINK), s, end,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            offset = end;
+        }
+        mBinding.mpLyrics.setText(sb);
+        // 滚动到当前行
+        int lineH = (int) (mBinding.mpLyrics.getTextSize() * 1.6f) + 8;
+        int target = Math.max(0, (line - 4) * lineH);
+        mBinding.mpLyrics.post(() -> {
+            if (mBinding.mpLyricsScroll != null) {
+                mBinding.mpLyricsScroll.smoothScrollTo(0, target);
+            }
+        });
     }
 }

@@ -2,44 +2,59 @@ package com.fongmi.android.tv.music;
 
 import android.content.Intent;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.view.Gravity;
+import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
-import android.widget.Toast;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.PopupWindow;
+import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.graphics.drawable.DrawableCompat;
-import androidx.core.graphics.drawable.RoundedBitmapDrawable;
-import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory;
+import androidx.appcompat.widget.AppCompatTextView;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.ActivityMusicBinding;
-import com.fongmi.android.tv.music.MusicSong;
+import com.fongmi.android.tv.music.api.MusicApi;
+import com.fongmi.android.tv.music.model.MusicSong;
+import com.fongmi.android.tv.music.play.MusicPlayer;
+import com.fongmi.android.tv.music.store.MusicLibStore;
 import com.fongmi.android.tv.music.ui.MusicHomeFragment;
 import com.fongmi.android.tv.music.ui.MusicLibFragment;
-import com.fongmi.android.tv.music.ui.MusicPlayer;
 import com.fongmi.android.tv.music.ui.MusicSearchFragment;
 import com.fongmi.android.tv.music.ui.MusicSettingFragment;
+import com.fongmi.android.tv.music.ui.MusicTokens;
+import com.fongmi.android.tv.music.ui.MusicViews;
 import com.fongmi.android.tv.ui.activity.HomeActivity;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 
-public class MusicActivity extends BaseActivity {
+import java.util.List;
 
-    /** 主色（对标 am-4u2 --pink） */
-    private static final int COLOR_PINK = 0xFFE84393;
-    /** 未选中文字：rgba(235,235,245,.72) */
-    private static final int COLOR_TAB_OFF = 0xB7EBEBF5;
+/**
+ * 音乐模块外壳 —— 对齐 am-4u2：黑底 #000000、顶部平台切换胶囊、4 个版块 tab
+ * （主页 / 资料库 / 搜索 / 设置）、迷你播放条 .mini、悬浮磨砂胶囊底部导航 .tabbar、
+ * 侧边版块导航（覆盖所有音乐版块之上，边缘侧滑或返回唤出）。
+ */
+public class MusicActivity extends BaseActivity {
 
     private ActivityMusicBinding mBinding;
     private int currentTab = 0;
+    private MusicHomeFragment mHomeFragment;
 
     // ★ 侧边版块导航（覆盖所有音乐版块之上）：默认隐藏，返回/边缘侧滑唤出
     private boolean sideNavVisible;
     private int sideNavWidth;
-    private boolean sideNavFromLeft = true; // 侧栏从哪边弹出（由边缘手势方向决定）
-    private int mSideEdge = 0;             // -1 左边缘, 0 无, 1 右边缘
+    private boolean sideNavFromLeft = true;
+    private int mSideEdge;
     private float mSideDownX = -1, mSideDownY;
 
     @Override
@@ -51,118 +66,206 @@ public class MusicActivity extends BaseActivity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState); // BaseActivity 处理状态栏 edge-to-edge
+        MusicPlayer.init(this);
 
-        mBinding.musicTabHome.setOnClickListener(v -> switchTab(0));
-        mBinding.musicTabLib.setOnClickListener(v -> switchTab(1));
-        mBinding.musicTabSearch.setOnClickListener(v -> switchTab(2));
-        mBinding.musicTabSetting.setOnClickListener(v -> switchTab(3));
-
-        // 迷你播放条：播放/暂停切换 + 显示当前歌曲 + 点击展开播放页
-        mBinding.musicMiniPlay.setOnClickListener(v -> MusicPlayer.get().togglePlay());
-        mBinding.musicMini.setOnClickListener(v -> startActivity(new Intent(this, MusicPlayActivity.class)));
-        MusicPlayer.get().setListener(new MusicPlayer.Listener() {
-            @Override
-            public void onSongChanged(MusicSong song, boolean playing) {
-                runOnUiThread(() -> updateMini(song, playing));
-            }
-            @Override
-            public void onProgress(long posMs, long durMs) { }
-        });
-        updateMini(MusicPlayer.get().currentSong(), MusicPlayer.get().isPlaying());
-
-        applyTheme();
-        applyFullscreen();
+        initTabs();
+        initPlatBtn();
+        initMini();
         initSideNav();
-        // 状态栏避让：edge-to-edge 下根布局加状态栏高度 padding（平台切换按钮不再顶到状态栏）
-        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(mBinding.getRoot(), (v, insets) -> {
-            androidx.core.graphics.Insets sb = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars());
-            v.setPadding(0, sb.top, 0, sb.bottom);
+
+        // 状态栏避让：edge-to-edge 下根布局加状态栏高度 padding
+        ViewCompat.setOnApplyWindowInsetsListener(mBinding.getRoot(), (v, insets) -> {
+            int top = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
+            int bottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+            v.setPadding(0, top, 0, bottom);
             return insets;
         });
-        switchTab(0);
+
+        if (savedInstanceState == null) selectTab(0);
     }
 
-    /** 首页全屏：隐藏迷你播放条 + 底部 tab（仅首页生效，读"首页全屏"设置） */
-    private void applyFullscreen() {
-        boolean fs = MusicEngine.getBool(this, "首页全屏", true);
-        int vis = fs ? View.GONE : View.VISIBLE;
-        mBinding.musicMini.setVisibility(fs && MusicPlayer.get().currentSong() != null ? View.VISIBLE : View.GONE);
-        mBinding.musicBottomBar.setVisibility(vis);
+    @Override
+    protected void onResume() {
+        super.onResume();
+        MusicPlayer.get().setListener(mPlayerListener);
+        updateMini();
     }
 
-    /**
-     * ★ 应用外观（对标 am-4u2 深色态）：音乐版块整体黑底 #000000，
-     * 底部导航 = 磨砂胶囊 rgba(28,28,30,.82)，选中项主色 --pink。
-     */
-    private void applyTheme() {
-        mBinding.getRoot().setBackgroundColor(0xFF000000);
-        // 迷你条：暗色卡片
-        mBinding.musicMini.setBackgroundColor(0xFF16181F);
-        mBinding.musicMiniTitle.setTextColor(0xFFFFFFFF);
-        mBinding.musicMiniSinger.setTextColor(0xFF8A8F99);
-        highlightTabs(currentTab);
+    @Override
+    protected void onDestroy() {
+        MusicPlayer.get().setListener(null);
+        super.onDestroy();
     }
 
-    /** 更新迷你播放条 */
-    private void updateMini(MusicSong song, boolean playing) {
+    // ==================== 底部 4 tab ====================
+
+    private void initTabs() {
+        mBinding.musicTabHome.setOnClickListener(v -> selectTab(0));
+        mBinding.musicTabLib.setOnClickListener(v -> selectTab(1));
+        mBinding.musicTabSearch.setOnClickListener(v -> selectTab(2));
+        mBinding.musicTabSetting.setOnClickListener(v -> selectTab(3));
+    }
+
+    private void selectTab(int tab) {
+        if (tab == currentTab && getSupportFragmentManager().getFragments().size() > 0) return;
+        currentTab = tab;
+        Fragment f;
+        switch (tab) {
+            case 1:
+                f = new MusicLibFragment();
+                break;
+            case 2:
+                f = new MusicSearchFragment();
+                break;
+            case 3:
+                f = new MusicSettingFragment();
+                break;
+            default:
+                mHomeFragment = new MusicHomeFragment();
+                f = mHomeFragment;
+                break;
+        }
+        getSupportFragmentManager().beginTransaction()
+                .replace(R.id.musicContent, f)
+                .commitAllowingStateLoss();
+        highlightTab(tab);
+    }
+
+    /** .tab.on：选中主色 #FA2D48 + 图标同色 + 高亮底 */
+    private void highlightTab(int tab) {
+        View[] tabs = {
+                mBinding.musicTabHome, mBinding.musicTabLib,
+                mBinding.musicTabSearch, mBinding.musicTabSetting,
+        };
+        for (int i = 0; i < tabs.length; i++) {
+            View t = tabs[i];
+            boolean on = (i == tab);
+            int color = on ? MusicTokens.PINK : MusicTokens.LABEL3;
+            t.setSelected(on);
+            ((TextView) t).setTextColor(color);
+            Drawable[] d = ((TextView) t).getCompoundDrawables();
+            if (d[1] != null) {
+                Drawable w = d[1].mutate();
+                tintDrawable(w, color);
+                ((TextView) t).setCompoundDrawables(d[0], w, d[2], d[3]);
+            }
+        }
+    }
+
+    private void tintDrawable(Drawable d, int color) {
+        try {
+            androidx.core.graphics.drawable.DrawableCompat.setTint(
+                    androidx.core.graphics.drawable.DrawableCompat.wrap(d), color);
+        } catch (Exception ignored) {
+        }
+    }
+
+    // ==================== 平台切换胶囊 ====================
+
+    private void initPlatBtn() {
+        mBinding.musicPlatBtn.setOnClickListener(v -> showPlatMenu());
+    }
+
+    /** 更新平台按钮文字 + 圆点颜色 */
+    public void refreshPlatBtn() {
+        String p = MusicApi.currentPlatform(this);
+        mBinding.musicPlatName.setText(MusicApi.name(p));
+        GradientDrawable dot = (GradientDrawable) mBinding.musicPlatDot.getBackground();
+        if (dot != null) dot.setColor(MusicApi.color(p));
+    }
+
+    /** 平台选择弹层 .plat-menu（暗色 rgba(44,44,46,.72) + 圆角 20dp + 主色选中底） */
+    private void showPlatMenu() {
+        String cur = MusicApi.currentPlatform(this);
+        LinearLayout menu = new LinearLayout(this);
+        menu.setOrientation(LinearLayout.VERTICAL);
+        menu.setBackground(MusicTokens.rounded(MusicTokens.SHEET, MusicTokens.dp(this, 20),
+                MusicTokens.GLASS_BORDER, 1f));
+        menu.setElevation(MusicTokens.dp(this, 16));
+        menu.setPadding(MusicTokens.dp(this, 6), MusicTokens.dp(this, 6),
+                MusicTokens.dp(this, 6), MusicTokens.dp(this, 6));
+        int w = MusicTokens.dp(this, 168);
+        final PopupWindow popup = new PopupWindow(menu, w, ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        popup.setBackgroundDrawable(MusicTokens.rounded(0x00000000, 0));
+        int i = 0;
+        for (String p : MusicApi.PLATFORMS) {
+            final String plat = p;
+            TextView row = new TextView(this);
+            row.setText(MusicApi.name(plat));
+            row.setTextSize(13);
+            row.setTextColor(MusicTokens.LABEL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(MusicTokens.dp(this, 12), MusicTokens.dp(this, 10),
+                    MusicTokens.dp(this, 12), MusicTokens.dp(this, 10));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            row.setLayoutParams(lp);
+            if (p.equals(cur)) {
+                row.setBackgroundColor(MusicApi.color(plat));
+            }
+            final int idx = i++;
+            row.setOnClickListener(v -> {
+                popup.dismiss();
+                MusicApi.setCurrentPlatform(this, plat);
+                refreshPlatBtn();
+                if (currentTab == 0 && mHomeFragment != null) mHomeFragment.reload();
+            });
+            menu.addView(row);
+        }
+        popup.showAsDropDown(mBinding.musicPlatBtn, 0, MusicTokens.dp(this, 4));
+    }
+
+    // ==================== 迷你播放条 ====================
+
+    private final MusicPlayer.Listener mPlayerListener = new MusicPlayer.Listener() {
+        @Override
+        public void onSong(MusicSong song, boolean playing) {
+            runOnUiThread(() -> updateMini());
+        }
+
+        @Override
+        public void onProgress(long posMs, long durMs) {
+        }
+
+        @Override
+        public void onError(String message) {
+            runOnUiThread(() -> com.fongmi.android.tv.ui.dialog.Notify.show(message));
+        }
+    };
+
+    private void initMini() {
+        mBinding.musicMiniPlay.setOnClickListener(v -> {
+            MusicPlayer.get().toggle();
+            updateMini();
+        });
+        mBinding.musicMini.setOnClickListener(v ->
+                startActivity(new Intent(this, MusicPlayActivity.class)));
+    }
+
+    /** 刷新迷你条（无当前歌则隐藏） */
+    private void updateMini() {
+        MusicPlayer player = MusicPlayer.get();
+        MusicSong song = player.current();
         if (song == null) {
             mBinding.musicMini.setVisibility(View.GONE);
             return;
         }
         mBinding.musicMini.setVisibility(View.VISIBLE);
         mBinding.musicMiniTitle.setText(song.name);
-        mBinding.musicMiniSinger.setText(song.singer);
+        mBinding.musicMiniSinger.setText(song.artistText());
         mBinding.musicMiniPlay.setImageResource(
-                playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play);
+                player.isPlaying() ? android.R.drawable.ic_media_pause
+                        : android.R.drawable.ic_media_play);
+        MusicViews.loadCover(this, mBinding.musicMiniCover, song,
+                MusicTokens.dp(this, 40), MusicTokens.dp(this, 8));
     }
 
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        // 播放器单例不释放（后台继续播），但清监听
-        MusicPlayer.get().setListener(null);
+    /** 最近播放（迷你条右侧快捷入口） */
+    public List<MusicSong> recentList() {
+        return MusicLibStore.recent(this);
     }
 
-    private void switchTab(int index) {
-        if (index == currentTab && getSupportFragmentManager().getFragments().size() > 0) return;
-        currentTab = index;
-        Fragment fragment;
-        switch (index) {
-            case 1: fragment = new MusicLibFragment(); break;
-            case 2: fragment = new MusicSearchFragment(); break;
-            case 3: fragment = new MusicSettingFragment(); break;
-            default: fragment = new MusicHomeFragment(); break;
-        }
-        getSupportFragmentManager().beginTransaction()
-                .replace(R.id.musicContent, fragment)
-                .commit();
-        highlightTabs(index);
-    }
-
-    /**
-     * ★ 底部导航选中态（对标 am-4u2：.tab.on { color: var(--pink) }，
-     * 图标同步上色，未选中 rgba(235,235,245,.72)）+ 高亮胶囊底。
-     */
-    private void highlightTabs(int index) {
-        View[] tabs = {mBinding.musicTabHome, mBinding.musicTabLib,
-                mBinding.musicTabSearch, mBinding.musicTabSetting};
-        for (int i = 0; i < tabs.length; i++) {
-            boolean on = (i == index);
-            int color = on ? COLOR_PINK : COLOR_TAB_OFF;
-            tabs[i].setSelected(on);              // 触发 bg_music_tab_item 高亮
-            tabs[i].setTextColor(color);
-            Drawable[] ds = tabs[i].getCompoundDrawables();
-            Drawable d = ds[1];                    // drawableTop
-            if (d != null) {
-                d = DrawableCompat.wrap(d).mutate();
-                DrawableCompat.setTint(d, color);
-                tabs[i].setCompoundDrawables(ds[0], d, ds[2], ds[3]);
-            }
-        }
-    }
-
-    // ================= 侧边版块导航（视频/音乐/阅读） =================
-    // 与 HomeActivity 一致：默认隐藏，左侧/右侧边缘手势或返回唤出，覆盖所有音乐版块之上。
+    // ==================== 侧边版块导航 ====================
 
     private void initSideNav() {
         mBinding.musicSideOverlay.setOnClickListener(v -> hideSideNav());
@@ -182,58 +285,58 @@ public class MusicActivity extends BaseActivity {
 
     private void onSideSection(int section) {
         if (section == 0) {
-            // 视频（点播）= App 主页
             startActivity(new Intent(this, HomeActivity.class));
             finish();
-        } else if (section == 1) {
-            // 音乐 = 当前
-        } else {
-            // 阅读 待开发
-            Toast.makeText(this, "「阅读」版块待开发", Toast.LENGTH_SHORT).show();
+        } else if (section == 2) {
+            com.fongmi.android.tv.ui.dialog.Notify.show("「阅读」版块待开发");
         }
         hideSideNav();
     }
-
+    
     private void showSideNav() {
         if (sideNavVisible) return;
         sideNavVisible = true;
         // 宽 = 屏宽 1/4 + 20dp，高 = 屏高 1/2，距顶 90dp（布局已设）
-        android.widget.FrameLayout.LayoutParams lp =
-                (android.widget.FrameLayout.LayoutParams) mBinding.musicSideNav.getLayoutParams();
-        lp.width = screenW() / 4 + dp2px(20);
-        lp.height = screenH() / 2;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) mBinding.musicSideNav.getLayoutParams();
+        int sw = getResources().getDisplayMetrics().widthPixels;
+        int sh = getResources().getDisplayMetrics().heightPixels;
+        lp.width = sw / 4 + MusicTokens.dp(this, 20);
+        lp.height = sh / 2;
         mBinding.musicSideNav.setLayoutParams(lp);
         sideNavWidth = lp.width;
         mBinding.musicSideOverlay.setVisibility(View.VISIBLE);
         mBinding.musicSideNav.setVisibility(View.VISIBLE);
         applyFrostedGlass();
-        mBinding.musicSideNav.setTranslationX(sideNavFromLeft ? -sideNavWidth : sideNavWidth); // 从对应侧滑入
+        mBinding.musicSideNav.setTranslationX(sideNavFromLeft ? -sideNavWidth : sideNavWidth);
         mBinding.musicSideNav.animate().translationX(0).setDuration(220).start();
     }
 
     /**
-     * 磨砂透明底：截取内容区画面 → 降采样模糊（跨版本稳定，无需 RenderEffect）→
-     * 圆角裁剪 → 叠加半透明深色。失败兜底为半透明深色 + 圆角。
+     * 磨砂透明底：截取面板区域的内容画面 → 降采样模糊 → 圆角裁剪 → 叠加半透明深色。
+     * 失败兜底为半透明深色 + 圆角。
      */
     private void applyFrostedGlass() {
         try {
             int w = sideNavWidth;
-            int h = screenH() / 2;
-            int left = sideNavFromLeft ? 0 : screenW() - w; // 面板按方向靠左/靠右
-            int top = dp2px(90); // 面板距顶 90dp（与布局 marginTop 一致）
-            android.graphics.Bitmap src = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+            int h = getResources().getDisplayMetrics().heightPixels / 2;
+            int left = sideNavFromLeft ? 0 : getResources().getDisplayMetrics().widthPixels - w;
+            int top = MusicTokens.dp(this, 90); // 面板距顶 90dp（与布局 marginTop 一致）
+            android.graphics.Bitmap src = android.graphics.Bitmap.createBitmap(
+                    w, h, android.graphics.Bitmap.Config.ARGB_8888);
             android.graphics.Canvas canvas = new android.graphics.Canvas(src);
             canvas.translate(-left, -top);
             mBinding.musicContent.draw(canvas);
             // 降采样模糊（磨砂核心）
-            android.graphics.Bitmap small = android.graphics.Bitmap.createScaledBitmap(src, Math.max(1, w / 8), Math.max(1, h / 8), true);
+            android.graphics.Bitmap small = android.graphics.Bitmap.createScaledBitmap(
+                    src, Math.max(1, w / 8), Math.max(1, h / 8), true);
             android.graphics.Bitmap blur = android.graphics.Bitmap.createScaledBitmap(small, w, h, true);
             android.graphics.Bitmap result = blur.copy(android.graphics.Bitmap.Config.ARGB_8888, true);
             // 叠加半透明深色（磨砂透明底）
             android.graphics.Canvas c2 = new android.graphics.Canvas(result);
             c2.drawColor(0xB3000000);
-            RoundedBitmapDrawable rbd = RoundedBitmapDrawableFactory.create(getResources(), result);
-            rbd.setCornerRadius(dp2px(20));
+            androidx.core.graphics.drawable.RoundedBitmapDrawable rbd =
+                    androidx.core.graphics.drawable.RoundedBitmapDrawableFactory.create(getResources(), result);
+            rbd.setCornerRadius(MusicTokens.dp(this, 20));
             rbd.setAntiAlias(true);
             mBinding.musicSideNav.setBackground(rbd);
         } catch (Throwable t) {
@@ -257,8 +360,8 @@ public class MusicActivity extends BaseActivity {
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
         if (!sideNavVisible) {
-            int edge = dp2px(48);
-            int sw = screenW();
+            int edge = MusicTokens.dp(this, 48);
+            int sw = getResources().getDisplayMetrics().widthPixels;
             switch (ev.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     mSideDownX = ev.getX();
@@ -270,7 +373,7 @@ public class MusicActivity extends BaseActivity {
                 case MotionEvent.ACTION_MOVE:
                     if (mSideEdge != 0 && mSideDownX >= 0) {
                         float dx = ev.getX() - mSideDownX;
-                        if (Math.abs(dx) > dp2px(60)) {
+                        if (Math.abs(dx) > MusicTokens.dp(this, 60)) {
                             sideNavFromLeft = (mSideEdge == -1);
                             mSideEdge = 0;
                             mSideDownX = -1;
@@ -289,27 +392,13 @@ public class MusicActivity extends BaseActivity {
         return super.dispatchTouchEvent(ev);
     }
 
-    /** 返回：侧栏可见则收起；子版块先统一回主页（对标 am-4u2 返回手势），再退出 */
+    /** 返回：侧栏可见则收起，再否则退出 */
     @Override
-    protected void onBackInvoked() {
+    public void onBackPressed() {
         if (sideNavVisible) {
             hideSideNav();
-        } else if (currentTab != 0) {
-            switchTab(0);
         } else {
-            super.onBackInvoked();
+            super.onBackPressed();
         }
-    }
-
-    private int dp2px(int v) {
-        return (int) (v * getResources().getDisplayMetrics().density);
-    }
-
-    private int screenW() {
-        return getResources().getDisplayMetrics().widthPixels;
-    }
-
-    private int screenH() {
-        return getResources().getDisplayMetrics().heightPixels;
     }
 }

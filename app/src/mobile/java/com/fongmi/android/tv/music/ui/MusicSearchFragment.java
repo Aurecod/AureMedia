@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.music.ui;
 
+import android.content.Intent;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -7,191 +9,170 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
-import com.fongmi.android.tv.R;
-import com.fongmi.android.tv.music.MusicEngine;
-import com.fongmi.android.tv.music.MusicSong;
+import com.fongmi.android.tv.music.api.MusicApi;
+import com.fongmi.android.tv.music.api.MusicNet;
+import com.fongmi.android.tv.music.model.MusicSong;
+import com.fongmi.android.tv.music.play.MusicPlayer;
 
+import java.util.ArrayList;
 import java.util.List;
 
-/** 搜索（对标 am-4u2 #p-search：搜索框 + 分类 tabs 歌曲/歌手/专辑/歌单 + 热词 chips + 结果） */
+/**
+ * 搜索 —— 对齐 am-4u2：.search-field 输入框 + .chip-row 热词 + .search-tabs 分类
+ * （单曲 / 歌手 / 专辑 / 歌单）+ 结果歌曲行
+ */
 public class MusicSearchFragment extends Fragment {
 
-    private static final String[][] TABS = {
-            {"歌曲", "1"},
-            {"歌手", "100"},
-            {"专辑", "10"},
-            {"歌单", "1000"},
-    };
-    private static final String[] HOT_CHIPS = {"消愁", "热歌", "成全", "多远都要在一起", "民谣", "摇滚", "演员", "董小姐"};
+    private static final String[] TABS = {"单曲", "歌手", "专辑", "歌单"};
 
-    private EditText mInput;
-    private LinearLayout mTabs;
-    private LinearLayout mChips;
-    private LinearLayout mResult;
-    private int mType = 1;
+    private ScrollView scrollView;
+    private LinearLayout body;
+    private EditText field;
+    private LinearLayout resultArea;
+    private LinearLayout hotArea;
+    private int typeIndex = 0;
 
     @Nullable
     @Override
-    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
-        View view = inflater.inflate(R.layout.fragment_music_search, container, false);
-        mInput = view.findViewById(R.id.musicSearchInput);
-        mTabs = view.findViewById(R.id.searchTabs);
-        mChips = view.findViewById(R.id.searchChips);
-        mResult = view.findViewById(R.id.searchResult);
-
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                             @Nullable Bundle savedInstanceState) {
+        scrollView = MusicViews.scrollWrap(getContext());
+        body = MusicViews.body(getContext());
+        scrollView.addView(body);
+        buildField();
         buildTabs();
-        buildChips();
-        view.findViewById(R.id.musicSearchBtn).setOnClickListener(v -> doSearch());
-        return view;
+        buildHotWords();
+        return scrollView;
     }
 
+    /** .search-field：圆角 10dp 输入框 + 搜索图标 */
+    private void buildField() {
+        LinearLayout box = new LinearLayout(getContext());
+        box.setOrientation(LinearLayout.HORIZONTAL);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setBackground(MusicTokens.rounded(MusicTokens.SURFACE2, MusicTokens.dp(getContext(), 10)));
+        box.setPadding(MusicTokens.dp(getContext(), 12), MusicTokens.dp(getContext(), 10),
+                MusicTokens.dp(getContext(), 12), MusicTokens.dp(getContext(), 10));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        blp.setMarginBottom(MusicTokens.dp(getContext(), 12));
+        box.setLayoutParams(blp);
+
+        field = new EditText(getContext());
+        field.setHint("搜索歌曲、歌手…");
+        field.setTextSize(15);
+        field.setTextColor(MusicTokens.LABEL);
+        field.setHintTextColor(MusicTokens.LABEL3);
+        field.setBackground(null);
+        field.setMaxLines(1);
+        field.setPadding(0, 0, 0, 0);
+        field.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        field.setOnEditorActionListener((v, actionId, event) -> {
+            doSearch(field.getText().toString().trim());
+            return true;
+        });
+        box.addView(field);
+
+        TextView btn = MusicViews.text(getContext(), "搜索", 14, MusicTokens.PINK);
+        btn.setTypeface(btn.getTypeface(), Typeface.BOLD);
+        btn.setOnClickListener(v -> doSearch(field.getText().toString().trim()));
+        box.addView(btn);
+        body.addView(box);
+    }
+
+    /** .search-tabs 分类 */
     private void buildTabs() {
-        if (getContext() == null) return;
-        mTabs.removeAllViews();
-        for (int i = 0; i < TABS.length; i++) {
-            TextView tab = new TextView(getContext());
-            tab.setText(TABS[i][0]);
-            tab.setTextSize(14);
-            tab.setGravity(Gravity.CENTER);
-            tab.setPadding(dp(16), dp(8), dp(16), dp(8));
-            boolean sel = i == typeIndex(mType);
-            tab.setTextColor(sel ? 0xFFFFFFFF : 0xFF8A8F99);
-            tab.setBackground(rounded(sel ? 0xFF3B82F6 : 0xFF2A2E37, 18));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-            lp.setMargins(dp(3), 0, dp(3), 0);
-            tab.setLayoutParams(lp);
-            final int idx = i;
-            tab.setOnClickListener(v -> {
-                mType = Integer.parseInt(TABS[idx][1]);
-                buildTabs();
-                doSearch();
-            });
-            mTabs.addView(tab);
-        }
+        LinearLayout tabs = MusicViews.chipTabs(getContext(), TABS, 0, v -> {
+            int hit = 0;
+            for (int k = 0; k < tabs.getChildCount(); k++) {
+                if (tabs.getChildAt(k) == v) { hit = k; break; }
+            }
+            typeIndex = hit;
+            String kw = field.getText().toString().trim();
+            if (!kw.isEmpty()) doSearch(kw);
+        });
+        body.addView(tabs);
     }
 
-    private int typeIndex(int type) {
-        for (int i = 0; i < TABS.length; i++) if (Integer.parseInt(TABS[i][1]) == type) return i;
-        return 0;
-    }
-
-    private void buildChips() {
-        if (getContext() == null) return;
-        mChips.removeAllViews();
-        for (String chip : HOT_CHIPS) {
-            TextView c = new TextView(getContext());
-            c.setText(chip);
-            c.setTextSize(12);
-            c.setPadding(dp(12), dp(6), dp(12), dp(6));
-            c.setTextColor(0xFF8A8F99);
-            c.setBackground(rounded(0xFF2A2E37, 16));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+    /** .chip-row 热词 */
+    private void buildHotWords() {
+        String[] words = {"消愁", "热歌", "成全", "多远都要在一起", "民谣", "摇滚", "演员", "董小姐"};
+        hotArea = new LinearLayout(getContext());
+        hotArea.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hlp.setMarginTop(MusicTokens.dp(getContext(), 12));
+        hlp.setMarginBottom(MusicTokens.dp(getContext(), 12));
+        hotArea.setLayoutParams(hlp);
+        int gap = MusicTokens.dp(getContext(), 8);
+        for (String w : words) {
+            final String word = w;
+            TextView c = MusicViews.text(getContext(), word, 13, MusicTokens.LABEL2);
+            c.setPadding(MusicTokens.dp(getContext(), 12), MusicTokens.dp(getContext(), 6),
+                    MusicTokens.dp(getContext(), 12), MusicTokens.dp(getContext(), 6));
+            c.setBackground(MusicTokens.rounded(MusicTokens.FILL, MusicTokens.dp(getContext(), 999)));
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(dp(3), dp(3), dp(3), dp(3));
-            c.setLayoutParams(lp);
+            clp.setMarginEnd(gap);
+            c.setLayoutParams(clp);
             c.setOnClickListener(v -> {
-                mInput.setText(chip);
-                doSearch();
+                field.setText(word);
+                doSearch(word);
             });
-            mChips.addView(c);
+            hotArea.addView(c);
         }
+        body.addView(hotArea);
+
+        resultArea = new LinearLayout(getContext());
+        resultArea.setOrientation(LinearLayout.VERTICAL);
+        resultArea.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        body.addView(resultArea);
     }
 
-    private void doSearch() {
-        String kw = mInput.getText().toString().trim();
-        if (kw.isEmpty()) return;
-        mResult.removeAllViews();
-        new Thread(() -> {
-            try {
-                List<Object> results = MusicEngine.searchType(getContext(), kw, mType);
-                if (getActivity() != null) {
-                    getActivity().runOnUiThread(() -> renderResults(results));
-                }
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        }).start();
-    }
-
-    private void renderResults(List<Object> results) {
-        if (getContext() == null) return;
-        mResult.removeAllViews();
-        if (results.isEmpty()) {
-            addEmpty();
-            return;
-        }
-        for (Object r : results) {
-            if (r instanceof MusicSong) {
-                mResult.addView(buildSongRow((MusicSong) r));
+    /** 执行搜索（分类随 .search-tabs） */
+    private void doSearch(final String keyword) {
+        if (keyword == null || keyword.isEmpty()) return;
+        resultArea.removeAllViews();
+        resultArea.addView(MusicViews.loading(getContext()));
+        MusicNet.run(() -> {
+            Object[] r = new Object[2];
+            if (typeIndex == 0) {
+                r[0] = MusicApi.search(requireContext(),
+                        MusicApi.currentPlatform(requireContext()), keyword, 40);
             } else {
-                mResult.addView(buildTextRow(String.valueOf(r)));
+                r[0] = new ArrayList<MusicSong>();
             }
-        }
-    }
-
-    private View buildSongRow(MusicSong s) {
-        LinearLayout row = new LinearLayout(getContext());
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(8), dp(10), dp(8), dp(10));
-
-        TextView name = new TextView(getContext());
-        name.setText(s.name);
-        name.setTextSize(14);
-        name.setTextColor(0xFFFFFFFF);
-        name.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        row.addView(name);
-
-        TextView singer = new TextView(getContext());
-        singer.setText(s.singer);
-        singer.setTextSize(12);
-        singer.setTextColor(0xFF8A8F99);
-        row.addView(singer);
-
-        row.setOnClickListener(v -> {
-            String url = MusicEngine.resolveUrl(getContext(), s);
-            if (url == null) {
-                Toast.makeText(getContext(), s.source + " 播放受限", Toast.LENGTH_SHORT).show();
+            return r;
+        }, result -> {
+            if (!isAdded() || result == null) return;
+            resultArea.removeAllViews();
+            @SuppressWarnings("unchecked")
+            List<MusicSong> songs = (List<MusicSong>) result[0];
+            if (songs.isEmpty()) {
+                resultArea.addView(MusicViews.empty(getContext(),
+                        typeIndex == 0 ? "没有匹配的歌曲" : "该分类暂不支持，请切到「单曲」"));
                 return;
             }
-            MusicPlayer.get().play(getContext(), s);
+            for (int i = 0; i < songs.size(); i++) {
+                final int idx = i;
+                final MusicSong s = songs.get(i);
+                resultArea.addView(MusicViews.songRow(getContext(), i + 1, s, v -> {
+                    if (!MusicApi.canPlay(s.platform)) {
+                        com.fongmi.android.tv.ui.dialog.Notify.show("该平台暂不提供播放地址，请换平台");
+                        return;
+                    }
+                    MusicPlayer.get().play(requireContext(), s, songs, idx);
+                    startActivity(new Intent(getContext(), MusicPlayActivity.class));
+                }));
+            }
         });
-        return row;
-    }
-
-    private View buildTextRow(String text) {
-        TextView row = new TextView(getContext());
-        row.setText(text);
-        row.setTextSize(14);
-        row.setTextColor(0xFFFFFFFF);
-        row.setPadding(dp(8), dp(12), dp(8), dp(12));
-        return row;
-    }
-
-    private void addEmpty() {
-        TextView empty = new TextView(getContext());
-        empty.setText("无结果");
-        empty.setTextSize(13);
-        empty.setTextColor(0xFF8A8F99);
-        empty.setPadding(dp(8), dp(16), dp(8), dp(16));
-        mResult.addView(empty);
-    }
-
-    private int dp(int v) {
-        return Math.round(getResources().getDisplayMetrics().density * v);
-    }
-
-    private android.graphics.drawable.Drawable rounded(int color, int radius) {
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-        g.setColor(color);
-        g.setCornerRadius(radius);
-        return g;
     }
 }
