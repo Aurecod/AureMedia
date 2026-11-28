@@ -21,13 +21,13 @@ public final class MusicNet {
     /** 子线程执行任务，结果回主线程（失败回调 null） */
     public static <T> void run(Throwing task, Callback<T> cb) {
         new Thread(() -> {
-            T r = null;
+            final Object[] box = new Object[1];
             try {
-                r = (T) task.call();
+                box[0] = task.call();
             } catch (Exception ignored) {
             }
             if (cb != null) {
-                new Handler(Looper.getMainLooper()).post(() -> cb.onResult(r));
+                new Handler(Looper.getMainLooper()).post(() -> cb.onResult((T) box[0]));
             }
         }, "music-net").start();
     }
