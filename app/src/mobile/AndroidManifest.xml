@@ -85,7 +85,6 @@
         <activity
             android:name=".music.MusicPlayActivity"
             android:exported="false"
-            android:theme="@android:style/Theme.Black.NoTitleBar"
             android:configChanges="orientation|screenSize|keyboardHidden" />
 
         <activity-alias

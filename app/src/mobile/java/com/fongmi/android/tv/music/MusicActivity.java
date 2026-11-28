@@ -82,7 +82,7 @@ public class MusicActivity extends BaseActivity {
         mBinding.getRoot().setBackgroundColor(bg);
         // 底部 tab 容器背景 + 文字
         View bottomBar = mBinding.getRoot().findViewById(R.id.musicBottomBar);
-        if (bottomBar != null) bottomBar.setBackgroundColor(dark ? 0xFF1A1D26 : 0xFFE4E6EA);
+        if (bottomBar != null) bottomBar.setBackgroundColor(dark ? 0xFF12141A : 0xFFFFFFFF);
         mBinding.musicTabHome.setTextColor(text);
         mBinding.musicTabLib.setTextColor(sub);
         mBinding.musicTabSearch.setTextColor(sub);
@@ -126,10 +126,10 @@ public class MusicActivity extends BaseActivity {
                 .replace(R.id.musicContent, fragment)
                 .commit();
 
-        // 高亮当前 tab（按主题色）
+        // 高亮当前 tab：选中=主色粉红（am-4u2 配色，高对比），未选中=灰
         boolean dark = MusicEngine.isDarkTheme(this);
-        int on = dark ? 0xFFFFFFFF : 0xFF12141A;
-        int off = dark ? 0xFF8A8F99 : 0xFF606770;
+        int on = 0xFFE84393;                    // 主色 --pink
+        int off = dark ? 0xFF9AA0AA : 0xFF7A828C; // 未选中（提高对比度）
         mBinding.musicTabHome.setTextColor(index == 0 ? on : off);
         mBinding.musicTabLib.setTextColor(index == 1 ? on : off);
         mBinding.musicTabSearch.setTextColor(index == 2 ? on : off);
