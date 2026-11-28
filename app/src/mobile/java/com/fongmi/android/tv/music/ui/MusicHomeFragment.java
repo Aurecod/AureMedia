@@ -139,14 +139,16 @@ public class MusicHomeFragment extends Fragment {
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         head.addView(title);
 
-        final LinearLayout tabs = MusicViews.chipTabs(getContext(), cats, catIndex, v -> {
+        final LinearLayout[] tabsBox = new LinearLayout[1];
+        tabsBox[0] = MusicViews.chipTabs(getContext(), cats, catIndex, v -> {
             int hit = 0;
-            for (int k = 0; k < tabs.getChildCount(); k++) {
-                if (tabs.getChildAt(k) == v) { hit = k; break; }
+            for (int k = 0; k < tabsBox[0].getChildCount(); k++) {
+                if (tabsBox[0].getChildAt(k) == v) { hit = k; break; }
             }
             catIndex = hit;
             load();
         });
+        final LinearLayout tabs = tabsBox[0];
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 tlp.setMargins(MusicTokens.dp(getContext(), 8), 0, 0, 0);
