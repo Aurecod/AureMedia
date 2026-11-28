@@ -14,6 +14,9 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
+import androidx.viewbinding.ViewBinding;
+
+import com.fongmi.android.tv.databinding.ActivityMusicPlaylistDetailBinding;
 
 import com.fongmi.android.tv.music.api.MusicApi;
 import com.fongmi.android.tv.music.api.MusicNet;
