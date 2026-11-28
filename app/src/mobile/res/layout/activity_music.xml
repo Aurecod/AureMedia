@@ -1,117 +1,258 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="#12141A">
+    android:background="#000000">
 
-    <!-- 内容区（fragment 容器） -->
-    <FrameLayout
-        android:id="@+id/musicContent"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
-
-    <!-- 迷你播放条（底部，默认隐藏） -->
     <LinearLayout
-        android:id="@+id/musicMini"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:paddingHorizontal="12dp"
-        android:background="#1A1D26"
-        android:visibility="gone">
+        android:layout_height="match_parent"
+        android:orientation="vertical">
 
-        <ImageView
-            android:id="@+id/musicMiniCover"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:src="@android:drawable/ic_media_play"
-            android:contentDescription="封面" />
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
+        <!-- 内容区（fragment 容器）：底部留悬浮胶囊空间 -->
+        <FrameLayout
+            android:id="@+id/musicContent"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
             android:layout_weight="1"
-            android:orientation="vertical"
-            android:layout_marginStart="10dp">
+            android:paddingBottom="76dp" />
 
-            <TextView
-                android:id="@+id/musicMiniTitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:singleLine="true"
-                android:ellipsize="end"
-                android:textSize="14sp"
-                android:textColor="#FFFFFF"
-                android:text="歌曲名" />
+        <!-- 迷你播放条（底部，默认隐藏） -->
+        <LinearLayout
+            android:id="@+id/musicMini"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="12dp"
+            android:background="#1A1D26"
+            android:visibility="gone">
 
-            <TextView
-                android:id="@+id/musicMiniSinger"
-                android:layout_width="match_parent"
+            <ImageView
+                android:id="@+id/musicMiniCover"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:src="@android:drawable/ic_media_play"
+                android:contentDescription="封面" />
+
+            <LinearLayout
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:singleLine="true"
-                android:ellipsize="end"
-                android:textSize="12sp"
-                android:textColor="#8A8F99"
-                android:text="歌手" />
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:layout_marginStart="10dp">
+
+                <TextView
+                    android:id="@+id/musicMiniTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:singleLine="true"
+                    android:ellipsize="end"
+                    android:textSize="14sp"
+                    android:textColor="#FFFFFF"
+                    android:text="歌曲名" />
+
+                <TextView
+                    android:id="@+id/musicMiniSinger"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:singleLine="true"
+                    android:ellipsize="end"
+                    android:textSize="12sp"
+                    android:textColor="#8A8F99"
+                    android:text="歌手" />
+            </LinearLayout>
+
+            <ImageView
+                android:id="@+id/musicMiniPlay"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:src="@android:drawable/ic_media_play"
+                android:contentDescription="播放/暂停" />
         </LinearLayout>
 
-        <ImageView
-            android:id="@+id/musicMiniPlay"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:src="@android:drawable/ic_media_play"
-            android:contentDescription="播放/暂停" />
     </LinearLayout>
 
-    <!-- 底部 4 tab 导航 -->
+    <!-- ★ 底部 4 tab 导航：悬浮磨砂胶囊（对标 am-4u2 .tabbar：
+         半透明 rgba(28,28,30,.82) + 0.5px 白描边 + 圆角 28px + 外发光阴影 + 顶部 1px 高光） -->
     <LinearLayout
         android:id="@+id/musicBottomBar"
         android:layout_width="match_parent"
-        android:layout_height="52dp"
+        android:layout_height="56dp"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="14dp"
+        android:background="@drawable/bg_music_tabbar"
+        android:elevation="10dp"
         android:orientation="horizontal"
-        android:background="#1A1D26">
+        android:paddingVertical="4dp">
 
         <TextView
             android:id="@+id/musicTabHome"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
+            android:background="@drawable/bg_music_tab_item"
+            android:drawablePadding="2dp"
+            android:drawableTop="@drawable/ic_music_tab_home"
             android:gravity="center"
             android:text="主页"
-            android:textSize="14sp"
-            android:textColor="#FFFFFF" />
+            android:textColor="#FFFFFF"
+            android:textSize="10sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/musicTabLib"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
+            android:background="@drawable/bg_music_tab_item"
+            android:drawablePadding="2dp"
+            android:drawableTop="@drawable/ic_music_tab_lib"
             android:gravity="center"
             android:text="资料库"
-            android:textSize="14sp"
-            android:textColor="#8A8F99" />
+            android:textColor="#8A8F99"
+            android:textSize="10sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/musicTabSearch"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
+            android:background="@drawable/bg_music_tab_item"
+            android:drawablePadding="2dp"
+            android:drawableTop="@drawable/ic_music_tab_search"
             android:gravity="center"
             android:text="搜索"
-            android:textSize="14sp"
-            android:textColor="#8A8F99" />
+            android:textColor="#8A8F99"
+            android:textSize="10sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/musicTabSetting"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
+            android:background="@drawable/bg_music_tab_item"
+            android:drawablePadding="2dp"
+            android:drawableTop="@drawable/ic_music_tab_set"
             android:gravity="center"
             android:text="设置"
-            android:textSize="14sp"
-            android:textColor="#8A8F99" />
+            android:textColor="#8A8F99"
+            android:textSize="10sp"
+            android:textStyle="bold" />
     </LinearLayout>
-</LinearLayout>
+
+    <!-- ★ 侧边版块导航遮罩（覆盖所有音乐版块之上） -->
+    <FrameLayout
+        android:id="@+id/musicSideOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#66000000"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone" />
+
+    <!-- ★ 侧边版块导航栏（视频/音乐/阅读）：距顶 90dp，左侧顶部对齐，默认隐藏 -->
+    <LinearLayout
+        android:id="@+id/musicSideNav"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:layout_marginTop="90dp"
+        android:background="@drawable/bg_side_nav"
+        android:orientation="vertical"
+        android:paddingTop="20dp"
+        android:paddingBottom="16dp"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:visibility="gone">
+
+        <!-- 应用图标：镂空无底色，慢速顺时针旋转 -->
+        <ImageView
+            android:id="@+id/musicSideAppIcon"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="20dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_launcher_fg" />
+
+        <!-- 应用名 -->
+        <androidx.appcompat.widget.AppCompatTextView
+            android:id="@+id/musicSideAppName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="@string/app_name"
+            android:textColor="@color/white"
+            android:textStyle="bold"
+            app:autoSizeMaxTextSize="18sp"
+            app:autoSizeMinTextSize="10sp"
+            app:autoSizeTextType="uniform" />
+
+        <!-- 版块按钮 -->
+        <ScrollView
+            android:id="@+id/musicSideScroll"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="30dp"
+            android:overScrollMode="never"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/musicSideVod"
+                    android:layout_width="match_parent"
+                    android:layout_height="64dp"
+                    android:layout_marginBottom="6dp"
+                    android:background="@drawable/bg_side_nav_item"
+                    android:elevation="3dp"
+                    android:gravity="center"
+                    android:singleLine="true"
+                    android:ellipsize="end"
+                    android:text="视频"
+                    android:textColor="@color/white"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:id="@+id/musicSideMusic"
+                    android:layout_width="match_parent"
+                    android:layout_height="64dp"
+                    android:layout_marginBottom="6dp"
+                    android:background="@drawable/bg_side_nav_item"
+                    android:elevation="3dp"
+                    android:gravity="center"
+                    android:singleLine="true"
+                    android:ellipsize="end"
+                    android:text="音乐"
+                    android:textColor="@color/white"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:id="@+id/musicSideRead"
+                    android:layout_width="match_parent"
+                    android:layout_height="64dp"
+                    android:layout_marginBottom="6dp"
+                    android:background="@drawable/bg_side_nav_item"
+                    android:elevation="3dp"
+                    android:gravity="center"
+                    android:singleLine="true"
+                    android:ellipsize="end"
+                    android:text="阅读"
+                    android:textColor="@color/white"
+                    android:textSize="16sp" />
+
+            </LinearLayout>
+        </ScrollView>
+    </LinearLayout>
+</FrameLayout>

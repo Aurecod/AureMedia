@@ -104,23 +104,17 @@ public class MusicEngine {
     }
 
     /** 外观：浅色/暗色/系统/自动(18-06暗色) → 是否暗色背景 */
+    /**
+     * ★ 音乐版块整体黑底：恒按暗色渲染（用户要求"整个音乐版块背景色为黑色"），
+     * 不再随"外观"设置 / 系统主题切换。
+     */
     public static boolean isDarkTheme(Context ctx) {
-        String theme = getStr(ctx, "theme", "自动");
-        if ("浅色".equals(theme)) return false;
-        if ("暗色".equals(theme)) return true;
-        if ("系统".equals(theme)) {
-            int uiMode = ctx.getResources().getConfiguration().uiMode
-                    & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
-            return uiMode == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-        }
-        // 自动：18:00–06:00 暗色
-        int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
-        return hour >= 18 || hour < 6;
+        return true;
     }
 
     /** 当前主题背景色 */
     public static int themeBgColor(Context ctx) {
-        return isDarkTheme(ctx) ? 0xFF12141A : 0xFFF2F3F5;
+        return isDarkTheme(ctx) ? 0xFF000000 : 0xFFF2F3F5;
     }
 
     /** 当前 active 音源 id（音源决定支持平台） */
@@ -167,6 +161,22 @@ public class MusicEngine {
         String platform = getPlatform(ctx);
         if (PLATFORM_NETEASE.equals(platform)) return NeteaseApi.recommend();
         if (PLATFORM_QQ.equals(platform)) return QqApi.recommend();
+        return new ArrayList<>();
+    }
+
+    /** 歌单详情（歌单头：名称/封面/简介/歌曲数），对标 am-4u2 openPlaylistDetail */
+    public static MusicPlaylist playlistDetail(Context ctx, String platform, String id) {
+        if (PLATFORM_NETEASE.equals(platform)) {
+            try { return NeteaseApi.detail(id); } catch (Exception e) { }
+        }
+        return null;
+    }
+
+    /** 歌单全部歌曲（详情页列表），对标 am-4u2 fetchPlaylistSongs */
+    public static List<MusicSong> playlistSongs(Context ctx, String platform, String id) {
+        if (PLATFORM_NETEASE.equals(platform)) {
+            try { return NeteaseApi.detailSongs(id); } catch (Exception e) { }
+        }
         return new ArrayList<>();
     }
 
@@ -372,6 +382,36 @@ public class MusicEngine {
             }
             return list;
         }
+        /** 歌单详情（歌单头：简介/歌曲数），对标 am-4u2 openPlaylistDetail */
+        static MusicPlaylist detail(String id) throws Exception {
+            JSONObject obj = new JSONObject(
+                    OkHttp.string(BASE + "/api/v6/playlist/detail?id=" + id, headers()));
+            JSONObject playlist = obj.optJSONObject("playlist");
+            if (playlist == null) return null;
+            MusicPlaylist p = parsePlaylist(playlist);
+            if (p == null) return null;
+            p.id = id;
+            p.desc = playlist.optString("desc", "");
+            p.songCount = playlist.optInt("trackCount", 0);
+            return p;
+        }
+
+        /** 歌单全部歌曲（详情页列表），对标 am-4u2 fetchPlaylistSongs */
+        static List<MusicSong> detailSongs(String id) throws Exception {
+            JSONObject obj = new JSONObject(
+                    OkHttp.string(BASE + "/api/v6/playlist/detail?id=" + id, headers()));
+            JSONObject playlist = obj.optJSONObject("playlist");
+            JSONArray tracks = playlist != null ? playlist.optJSONArray("tracks") : null;
+            List<MusicSong> list = new ArrayList<>();
+            if (tracks != null) {
+                for (int i = 0; i < tracks.length(); i++) {
+                    MusicSong s = parseSong(tracks.optJSONObject(i), PLATFORM_NETEASE);
+                    if (s != null) list.add(s);
+                }
+            }
+            return list;
+        }
+
         static String resolveUrl(String id, int br) {
             return BASE + "/song/media/outer/url?id=" + id + ".mp3";
         }

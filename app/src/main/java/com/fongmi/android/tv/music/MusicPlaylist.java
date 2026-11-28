@@ -5,6 +5,8 @@ public class MusicPlaylist {
     public String id;
     public String name;
     public String cover;
+    public String desc;   // 歌单简介（详情页显示，对标 am-4u2 openPlaylistDetail）
+    public int songCount; // 歌曲数
     public long playCount;
     public String platform;
 }

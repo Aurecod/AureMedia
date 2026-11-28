@@ -194,7 +194,9 @@ public class MusicHomeFragment extends Fragment {
         name.setMaxLines(2);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         card.addView(name);
-        card.setOnClickListener(v -> Toast.makeText(getContext(), "歌单：" + p.name, Toast.LENGTH_SHORT).show());
+        // 点击歌单 → 歌单详情页（歌单头 + 全部歌曲），对标 am-4u2 openPlaylistDetail
+        card.setOnClickListener(v ->
+                com.fongmi.android.tv.music.MusicPlaylistDetailActivity.start(getContext(), p));
         return card;
     }
 
