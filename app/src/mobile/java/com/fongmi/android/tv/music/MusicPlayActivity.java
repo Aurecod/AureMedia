@@ -117,7 +117,7 @@ public class MusicPlayActivity extends BaseActivity {
 
         @Override
         public void onProgress(long posMs, long durMs) {
-            mMain.post(MusicPlayActivity::updateProgress);
+            mMain.post(() -> updateProgress());
         }
 
         @Override

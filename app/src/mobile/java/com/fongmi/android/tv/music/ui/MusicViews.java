@@ -357,23 +357,6 @@ slp.setMargins(0, MusicTokens.dp(ctx, 2), 0, 0);
         return plCard(ctx, p, onClick);
     }
 
-    /** 3 列网格行（.ch-grid/.pl-grid/.rank-grid：3 列、gap 12px 10px） */
-    public static GridLayout grid3(Context ctx) {
-        GridLayout g = new GridLayout(ctx);
-        g.setColumnCount(3);
-        g.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        g.setUseDefaultMargins(false);
-        for (int i = 0; i < 3; i++) {
-            GridLayout.LayoutParams p = new GridLayout.LayoutParams();
-            p.width = 0;
-            p.columnSpec = GridLayout.spec(i, 1f);
-            g.setColumnDefaultLayoutParams(p);
-            g.setRowDefaultLayoutParams(new GridLayout.LayoutParams());
-        }
-        return g;
-    }
-
     /** 网格行容器（gap 10dp 左右、12dp 下） */
     public static LinearLayout gridRow(Context ctx) {
         LinearLayout row = new LinearLayout(ctx);

@@ -17,6 +17,8 @@ import androidx.fragment.app.Fragment;
 
 import com.fongmi.android.tv.music.api.MusicApi;
 import com.fongmi.android.tv.music.api.MusicNet;
+import com.fongmi.android.tv.music.MusicPlayActivity;
+import com.fongmi.android.tv.music.MusicPlaylistDetailActivity;
 import com.fongmi.android.tv.music.model.MusicPlaylist;
 import com.fongmi.android.tv.music.model.MusicSong;
 import com.fongmi.android.tv.music.play.MusicPlayer;
