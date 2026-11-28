@@ -108,7 +108,7 @@
             android:layout_width="12dp"
             android:layout_height="12dp"
             android:layout_marginStart="4dp"
-            android:src="@android:drawable/triangle"
+            android:src="@drawable/ic_music_caret_down"
             android:contentDescription="展开平台" />
     </LinearLayout>
 
