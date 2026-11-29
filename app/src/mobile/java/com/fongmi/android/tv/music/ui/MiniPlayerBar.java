@@ -39,6 +39,7 @@ public class MiniPlayerBar extends FrameLayout {
     private final TextView artistView;
     private final ImageView playBtn;
     private final MiniPlayerProgressView progressView;
+    private MusicPlayer.Listener playerListener;
     private ObjectAnimator spinAnimator;
     private float shift;
     private String currentTitle = "";
@@ -139,7 +140,7 @@ public class MiniPlayerBar extends FrameLayout {
             return false;
         });
 
-        player.addListener(new MusicPlayer.Listener() {
+        playerListener = new MusicPlayer.Listener() {
             @Override public void onPosition(long positionMs, long durationMs) {
                 float p = durationMs > 0 ? (float) positionMs / durationMs : 0f;
                 post(() -> progressView.setProgress(p));
@@ -157,6 +158,14 @@ public class MiniPlayerBar extends FrameLayout {
             @Override public void onError(String message) {}
             @Override public void onQueueChanged() {}
             @Override public void onModeChanged(MusicPlayer.Mode mode) {}
+        };
+        player.addListener(playerListener);
+        // 反复重建时反注册，避免 listener 累积（回调到已回收 view）
+        setOnDetachedFromWindowListener(new View.OnDetachedFromWindowListener() {
+            @Override public void onDetachedFromWindow() {
+                setOnDetachedFromWindowListener(null);
+                player.removeListener(playerListener);
+            }
         });
 
         // 已有曲目时同步显示

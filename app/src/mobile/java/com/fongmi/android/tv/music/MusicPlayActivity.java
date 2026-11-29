@@ -27,6 +27,7 @@ public class MusicPlayActivity extends BaseActivity {
     private ActivityMusicPlayBinding mBinding;
     private MusicPlayer player;
     private MusicPlayerView playerView;
+    private MusicPlayer.Listener playerListener;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable sleepRunnable;
 
@@ -50,7 +51,7 @@ public class MusicPlayActivity extends BaseActivity {
     protected void initView(Bundle savedInstanceState) {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         player = MusicPlayer.get();
-        player.setListener(new MusicPlayer.Listener() {
+        playerListener = new MusicPlayer.Listener() {
             @Override
             public void onPosition(long p, long d) { playerView.setProgress(p, d); }
             @Override
@@ -68,7 +69,8 @@ public class MusicPlayActivity extends BaseActivity {
             public void onQueueChanged() { }
             @Override
             public void onModeChanged(MusicPlayer.Mode mode) { updateMode(); }
-        });
+        };
+        player.addListener(playerListener);
         playerView = new MusicPlayerView(this, new MusicPlayerView.Control() {
             @Override public void onBack() { finish(); }
             @Override public void onTogglePlay() { if (player.hasTrack()) player.toggle(); }
@@ -216,7 +218,7 @@ public class MusicPlayActivity extends BaseActivity {
 
     @Override
     protected void onDestroy() {
-        if (player != null) player.setListener(null);
+        if (player != null && playerListener != null) player.removeListener(playerListener);
         super.onDestroy();
     }
 }

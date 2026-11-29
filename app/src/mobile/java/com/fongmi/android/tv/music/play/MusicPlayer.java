@@ -81,6 +81,10 @@ public final class MusicPlayer {
         if (listener != null) this.listeners.addIfAbsent(listener);
     }
 
+    public void removeListener(Listener listener) {
+        if (listener != null) this.listeners.remove(listener);
+    }
+
     // ---- 队列 ----
 
     /** 设置队列（点单曲时 [song]；点播放全部时全部列表）。 */
