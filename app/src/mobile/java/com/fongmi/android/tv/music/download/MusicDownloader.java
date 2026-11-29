@@ -119,6 +119,7 @@ public final class MusicDownloader {
         }
         setMusic(song);
         final Quality quality = qualityFor(ms);
+        final MusicSourceRecord src = source;
         new Thread(() -> {
             DownloadStore.Entry entry = new DownloadStore.Entry();
             entry.id = UUID.randomUUID().toString();
@@ -130,7 +131,7 @@ public final class MusicDownloader {
             entry.createdAt = System.currentTimeMillis();
             entry.status = "downloading";
             DownloadStore.get(App.get()).add(entry);
-            new MusicSourceManager().resolveWithSource(source.runtimeKey(), source.script,
+            new MusicSourceManager().resolveWithSource(src.runtimeKey(), src.script,
                 song, quality, new MusicSourceManager.Callback<Map<String, Object>>() {
                     @Override
                     public void onResult(Map<String, Object> value) {
