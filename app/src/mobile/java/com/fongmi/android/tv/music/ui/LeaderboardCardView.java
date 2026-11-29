@@ -41,7 +41,9 @@ public class LeaderboardCardView extends FrameLayout {
     public LeaderboardCardView(Context context, LeaderboardCatalog.Board board, int index) {
         super(context);
         this.context = context;
-        this.board = board;
+        // 防御：RecyclerView onCreateViewHolder 传 null（bind 时才 setBoard），
+        // 构造时用空占位保证 board 永非 null（R8 优化下也安全）
+        this.board = board != null ? board : new LeaderboardCatalog.Board("", "", "");
         this.holder = new BoardHolder();
         build(index);
         setOnClickListener(v -> {
