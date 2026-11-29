@@ -54,6 +54,7 @@ public class DiscoveryPage {
     private boolean featuredHasMore = true;
     private TextView loadMoreView;
     private TextView platformButtonLabel;
+    private ImageView platformIcon;
     private View platformDot;
     private TextView categoryFabLabel;
     private LinearLayout categoryFab;
@@ -111,6 +112,13 @@ public class DiscoveryPage {
         platformBtn.addView(platformDot, new LinearLayout.LayoutParams(dp(8), dp(8)));
         View gap1 = new View(context);
         platformBtn.addView(gap1, new LinearLayout.LayoutParams(dp(8), 1));
+        // ★ 平台 logo 图片（原版 MusicPlatformIcon：20×20 圆角4）
+        platformIcon = new ImageView(context);
+        platformIcon.setLayoutParams(new LinearLayout.LayoutParams(dp(20), dp(20)));
+        loadPlatformIcon(platformIcon, currentSource);
+        platformBtn.addView(platformIcon);
+        View gapLogo = new View(context);
+        platformBtn.addView(gapLogo, new LinearLayout.LayoutParams(dp(6), 1));
         platformButtonLabel = text(platformShortName(currentSource), 13, MusicTokens.ON_SURFACE, 600);
         platformButtonLabel.setWidth(dp(28));
         platformButtonLabel.setGravity(Gravity.CENTER);
@@ -260,7 +268,9 @@ public class DiscoveryPage {
         FrameLayout.LayoutParams fabLp = new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.END | Gravity.BOTTOM);
-        fabLp.setMargins(0, 0, dp(12), dp(96));
+        // ★ 原版：right=18（窄布局），bottom = extent - bottomPadding + 16 = 157（手势导航）
+        //  = dock inset 21 + dock高62 + 间距8 + mini player高50 + 16
+        fabLp.setMargins(0, 0, dp(18), dp(157));
         wrapper.addView(categoryFab, fabLp);
         return wrapper;
     }
@@ -340,6 +350,7 @@ public class DiscoveryPage {
         currentCategory = defaultCategory(source);
         if (platformButtonLabel != null) platformButtonLabel.setText(platformShortName(source));
         if (platformDot != null) platformDot.setBackground(circle(platformColor(source)));
+        if (platformIcon != null) loadPlatformIcon(platformIcon, source);
         updateCategoryFabVisibility();
         loadFeatured();
         reloadLeaderboards();
@@ -369,14 +380,32 @@ public class DiscoveryPage {
         if (spotScroll != null) spotScroll.scrollTo(0, 0);
     }
 
+    private void loadPlatformIcon(ImageView view, String code) {
+        try {
+            android.net.Uri uri = android.net.Uri.parse(
+                "file:///android_asset/platform_icons/" + code + ".png");
+            com.bumptech.glide.Glide.with(context)
+                .load(uri)
+                .override(dp(20), dp(20))
+                .into(view);
+        } catch (Throwable e) {
+            view.setImageDrawable(circle(platformColor(code)));
+        }
+    }
+
     private void showPlatformMenu() {
-        String[] items = {"网易云", "QQ", "酷狗", "酷我"};
-        final String[] codes = {"wy", "tx", "kg", "kw"};
+        String[] items = {"网易云", "QQ", "酷狗", "酷我", "咪咕", "汽水"};
+        final String[] codes = {"wy", "tx", "kg", "kw", "mg", "qs"};
+        final int[] colors = {0xFFE53935, 0xFF00C568, 0xFF0066FF, 0xFFFFC900, 0xFFF52879, 0xFF2BFF6A};
         android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(context);
         b.setTitle("平台");
         int sel = 0;
         for (int i = 0; i < codes.length; i++) if (codes[i].equals(currentSource)) sel = i;
-        b.setSingleChoiceItems(items, sel, (d, which) -> {
+        String[] rows = new String[items.length];
+        for (int i = 0; i < items.length; i++) {
+            rows[i] = (codes[i].equals(currentSource) ? "✓  " : "    ") + items[i];
+        }
+        b.setSingleChoiceItems(rows, sel, (d, which) -> {
             switchSource(codes[which], which);
             d.dismiss();
         });
@@ -385,10 +414,12 @@ public class DiscoveryPage {
 
     private int platformColor(String code) {
         switch (code == null ? "" : code) {
-            case "tx": return 0xFF31C27C;  // QQ 绿
-            case "kg": return 0xFF00A1FF;  // 酷狗蓝
-            case "kw": return 0xFF1C9CE6;  // 酷我蓝
-            default:   return 0xFFC20C0C;  // 网易红
+            case "tx": return 0xFF00C568;  // QQ 绿
+            case "kg": return 0xFF0066FF;  // 酷狗蓝
+            case "kw": return 0xFFFFC900;  // 酷我黄
+            case "mg": return 0xFFF52879;  // 咪咕玫红
+            case "qs": return 0xFF2BFF6A;  // 汽水亮绿
+            default:   return 0xFFE53935;  // 网易红
         }
     }
 
@@ -397,6 +428,8 @@ public class DiscoveryPage {
             case "tx": return "QQ";
             case "kg": return "酷狗";
             case "kw": return "酷我";
+            case "mg": return "咪咕";
+            case "qs": return "汽水";
             default: return "网易";
         }
     }
