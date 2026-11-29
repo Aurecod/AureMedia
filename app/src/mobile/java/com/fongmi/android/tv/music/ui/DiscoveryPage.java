@@ -244,7 +244,7 @@ public class DiscoveryPage {
         // 精选歌单滚动加载更多：距底 ≤200dp 触发下一页
         scroll.setOnScrollChangeListener((v, sx, sy, ox, oy) -> {
             if (!featuredHasMore || featuredLoading) return;
-            View child = v.getChildAt(0);
+            View child = ((android.view.ViewGroup) v).getChildAt(0);
             if (child != null && sy + v.getHeight() >= child.getHeight() - dp(200)) {
                 loadFeaturedPage(featuredPage + 1, true);
             }
