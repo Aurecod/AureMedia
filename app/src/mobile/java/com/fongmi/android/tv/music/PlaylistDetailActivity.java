@@ -149,14 +149,14 @@ public class PlaylistDetailActivity extends BaseActivity {
             remove.setPadding(ResUtil.dp2px(10), ResUtil.dp2px(8), ResUtil.dp2px(10), ResUtil.dp2px(8));
             remove.setOnClickListener(v -> {
                 // 简化：移除后重建（PlaylistStore 无单曲移除，重存整单）
-                List<PlaylistStore.Playlist> all = PlaylistStore.get(this).load();
+                List<PlaylistStore.Playlist> all = PlaylistStore.get(PlaylistDetailActivity.this).load();
                 for (PlaylistStore.Playlist p : all) {
                     if (p.id.equals(playlistId)) {
                         p.tracks.remove(track);
                         break;
                     }
                 }
-                PlaylistStore.get(this).saveAll(all);
+                PlaylistStore.get(PlaylistDetailActivity.this).saveAll(all);
                 refresh();
             });
             row.addView(remove);

@@ -12,6 +12,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.fongmi.android.tv.music.api.FeaturedPlaylistApi;
+import com.fongmi.android.tv.music.LeaderboardsActivity;
 import com.fongmi.android.tv.music.model.MusicSource;
 import com.fongmi.android.tv.music.model.PlaylistSummary;
 import com.fongmi.android.tv.utils.ResUtil;

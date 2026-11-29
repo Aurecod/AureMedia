@@ -146,8 +146,8 @@ public class PlaylistPage {
             rename.setTextSize(12f);
             rename.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
             rename.setPadding(ResUtil.dp2px(10), ResUtil.dp2px(8), ResUtil.dp2px(10), ResUtil.dp2px(8));
-            rename.setOnClickListener(v -> promptName("重命名歌单", playlist.name, name -> {
-                PlaylistStore.get(context).rename(playlist.id, name);
+            rename.setOnClickListener(v -> promptName("重命名歌单", playlist.name, newName -> {
+                PlaylistStore.get(context).rename(playlist.id, newName);
                 refresh();
             }));
             row.addView(rename);
