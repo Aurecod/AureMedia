@@ -84,33 +84,23 @@ public class DiscoveryPage {
         scroll.setBackgroundColor(MusicTokens.SURFACE);
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(12), dp(2), dp(12), dp(160));
+        root.setPadding(dp(12), statusBarHeight() + dp(10) + dp(52) + dp(4) + dp(2), dp(12), dp(160));
 
         // ★ ShellSectionHeader：标题「发现」22px w600
-        TextView title = new TextView(context);
-        title.setText("发现");
-        title.setTextSize(22f);
-        title.setTextColor(MusicTokens.ON_SURFACE);
-        title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
-            android.graphics.Typeface.NORMAL));
-        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        titleLp.setMargins(dp(18), statusBarHeight() + dp(10), dp(18), dp(8));
-        root.addView(title, titleLp);
-
-        // ★ 平台菜单（SearchPlatformMenu：圆点 + shortName + expand_more，点击弹下拉）
-        //   + 搜索框（NativeSearchField：52 高圆角 18）
+        // ★ 顶栏 = 平台菜单（SearchPlatformMenu）+ 搜索框（NativeSearchField）
+        //   用户要求：移除「发现」标题行；搜索框收窄 40px 让给平台按钮
         LinearLayout toolbar = new LinearLayout(context);
         toolbar.setOrientation(LinearLayout.HORIZONTAL);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
-        toolbar.setPadding(dp(12), dp(2), dp(12), dp(4));
+        toolbar.setPadding(dp(12), statusBarHeight() + dp(10), dp(12), dp(4));
 
         LinearLayout platformBtn = new LinearLayout(context);
         platformBtn.setOrientation(LinearLayout.HORIZONTAL);
-        platformBtn.setGravity(Gravity.CENTER_VERTICAL);
+        platformBtn.setGravity(Gravity.CENTER);
         platformBtn.setPadding(dp(10), 0, dp(8), 0);
         platformBtn.setMinimumHeight(dp(52));
-        platformBtn.setMinimumWidth(dp(88));
+        // 用户要求搜索框收窄 40px 让给平台按钮：88 + 40 = 128
+        platformBtn.setMinimumWidth(dp(128));
         platformDot = new View(context);
         platformDot.setBackground(circle(platformColor(currentSource)));
         platformBtn.addView(platformDot, new LinearLayout.LayoutParams(dp(8), dp(8)));
@@ -147,7 +137,7 @@ public class DiscoveryPage {
         searchLp.setMargins(dp(10), 0, 0, 0);
         toolbar.addView(searchBar, searchLp);
 
-        root.addView(toolbar);
+        // toolbar 悬浮：不加入 root（root 顶部已留出 toolbar 高度），由 wrapper 顶层承载
 
         // ★ LeaderboardSpotlight（对标原版）：标题「官方排行榜」+「查看全部」+ 横向滚动前 4 榜
         LinearLayout spotHeader = new LinearLayout(context);
@@ -250,11 +240,15 @@ public class DiscoveryPage {
             }
         });
         loadFeatured();
-        // 外层 FrameLayout：scroll + FAB 固定悬浮右下角
+        // 外层 FrameLayout：scroll + 顶栏悬浮 + FAB 固定悬浮右下角
         FrameLayout wrapper = new FrameLayout(context);
         wrapper.setBackgroundColor(MusicTokens.SURFACE);
         wrapper.addView(scroll, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // ★ 顶栏悬浮（避开状态栏，固定顶部，内容从其下滚动穿过）
+        wrapper.addView(toolbar, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP));
         FrameLayout.LayoutParams fabLp = new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.END | Gravity.BOTTOM);
