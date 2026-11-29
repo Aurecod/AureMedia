@@ -6,6 +6,7 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -54,6 +55,23 @@ public class DiscoveryPage {
     private TextView loadMoreView;
     private TextView platformButtonLabel;
     private View platformDot;
+    private TextView categoryFabLabel;
+    private LinearLayout categoryFab;
+    private String currentCategory;
+    // 平台精选歌单分类（对齐原版 playlistCatalogCategoriesFor）
+    private static final String[][] CATEGORIES = {
+        {"hot"},                                  // wy 推荐
+        {"-1", "3", "2"},                          // tx 推荐/最热/最新
+        {"5", "6", "7", "3", "8"},                 // kg 推荐/最热/最新/热藏/飙升
+        {"new", "hot"}                             // kw 最新/最热
+    };
+    private static final String[][] CATEGORY_LABELS = {
+        {"推荐"},
+        {"推荐", "最热", "最新"},
+        {"推荐", "最热", "最新", "热藏", "飙升"},
+        {"最新", "最热"}
+    };
+    private static final String[] CATEGORY_ICONS = {"✦", "🔥", "✚", "♥", "↗"};
 
     public DiscoveryPage(Context context, OnBoardTap onBoardTap, Runnable onSearch) {
         this.context = context;
@@ -85,13 +103,14 @@ public class DiscoveryPage {
         LinearLayout toolbar = new LinearLayout(context);
         toolbar.setOrientation(LinearLayout.HORIZONTAL);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
-        toolbar.setPadding(dp(18), 0, dp(18), dp(10));
+        toolbar.setPadding(dp(12), dp(2), dp(12), dp(4));
 
         LinearLayout platformBtn = new LinearLayout(context);
         platformBtn.setOrientation(LinearLayout.HORIZONTAL);
         platformBtn.setGravity(Gravity.CENTER_VERTICAL);
-        platformBtn.setPadding(dp(12), 0, dp(8), 0);
+        platformBtn.setPadding(dp(10), 0, dp(8), 0);
         platformBtn.setMinimumHeight(dp(52));
+        platformBtn.setMinimumWidth(dp(88));
         platformDot = new View(context);
         platformDot.setBackground(circle(platformColor(currentSource)));
         platformBtn.addView(platformDot, new LinearLayout.LayoutParams(dp(8), dp(8)));
@@ -125,7 +144,7 @@ public class DiscoveryPage {
         searchBar.setOnClickListener(v -> { if (onSearch != null) onSearch.run(); });
         LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(
             0, dp(52), 1f);
-        searchLp.setMargins(dp(8), 0, 0, 0);
+        searchLp.setMargins(dp(10), 0, 0, 0);
         toolbar.addView(searchBar, searchLp);
 
         root.addView(toolbar);
@@ -196,6 +215,31 @@ public class DiscoveryPage {
         playlistGrid.setOrientation(LinearLayout.VERTICAL);
         root.addView(playlistGrid);
 
+        // ★ 分类筛选 FAB（右下角固定悬浮，>1 分类时显示）
+        currentCategory = defaultCategory(currentSource);
+        categoryFabLabel = new TextView(context);
+        categoryFabLabel.setTextColor(MusicTokens.ON_SECONDARY_CONTAINER);
+        categoryFabLabel.setTextSize(13f);
+        categoryFabLabel.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+            android.graphics.Typeface.NORMAL));
+        LinearLayout fab = new LinearLayout(context);
+        fab.setOrientation(LinearLayout.HORIZONTAL);
+        fab.setGravity(Gravity.CENTER_VERTICAL);
+        fab.setBackground(rounded(MusicTokens.SECONDARY_CONTAINER, 28));
+        fab.setElevation(dp(6));
+        TextView fabIcon = new TextView(context);
+        fabIcon.setText("☰");
+        fabIcon.setTextSize(18f);
+        fabIcon.setTextColor(MusicTokens.ON_SECONDARY_CONTAINER);
+        fab.setPadding(dp(14), dp(10), dp(16), dp(10));
+        fab.addView(fabIcon);
+        View fgap = new View(context);
+        fab.addView(fgap, new LinearLayout.LayoutParams(dp(6), 1));
+        fab.addView(categoryFabLabel);
+        fab.setOnClickListener(v -> showCategoryMenu());
+        categoryFab = fab;
+        updateCategoryFabVisibility();
+
         scroll.addView(root);
         // 精选歌单滚动加载更多：距底 ≤200dp 触发下一页
         scroll.setOnScrollChangeListener((v, sx, sy, ox, oy) -> {
@@ -206,7 +250,17 @@ public class DiscoveryPage {
             }
         });
         loadFeatured();
-        return scroll;
+        // 外层 FrameLayout：scroll + FAB 固定悬浮右下角
+        FrameLayout wrapper = new FrameLayout(context);
+        wrapper.setBackgroundColor(MusicTokens.SURFACE);
+        wrapper.addView(scroll, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        FrameLayout.LayoutParams fabLp = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.END | Gravity.BOTTOM);
+        fabLp.setMargins(0, 0, dp(12), dp(96));
+        wrapper.addView(categoryFab, fabLp);
+        return wrapper;
     }
 
     private void openLeaderboards() {
@@ -232,10 +286,59 @@ public class DiscoveryPage {
         return dp(Math.min(336, Math.max(286, screenDp - 28)));
     }
 
+    private String defaultCategory(String source) {
+        switch (source == null ? "" : source) {
+            case "tx": return "-1";
+            case "kg": return "5";
+            case "kw": return "hot";
+            default: return "hot";
+        }
+    }
+
+    private int sourceIndex(String source) {
+        for (int i = 0; i < PLATFORMS.length; i++) if (PLATFORMS[i].equals(source)) return i;
+        return 0;
+    }
+
+    private void updateCategoryFabVisibility() {
+        if (categoryFab == null) return;
+        int idx = sourceIndex(currentSource);
+        boolean show = CATEGORIES[idx].length > 1;
+        categoryFab.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show) {
+            int cat = categoryIndex(currentCategory);
+            categoryFabLabel.setText(CATEGORY_LABELS[idx][Math.max(0, cat)]);
+        }
+    }
+
+    private int categoryIndex(String cat) {
+        int idx = sourceIndex(currentSource);
+        String[] ids = CATEGORIES[idx];
+        for (int i = 0; i < ids.length; i++) if (ids[i].equals(cat)) return i;
+        return 0;
+    }
+
+    private void showCategoryMenu() {
+        int idx = sourceIndex(currentSource);
+        String[] labels = CATEGORY_LABELS[idx];
+        String[] ids = CATEGORIES[idx];
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(context);
+        b.setTitle("歌单分类");
+        b.setSingleChoiceItems(labels, categoryIndex(currentCategory), (d, which) -> {
+            currentCategory = ids[which];
+            categoryFabLabel.setText(labels[which]);
+            loadFeatured();
+            d.dismiss();
+        });
+        b.show();
+    }
+
     private void switchSource(String source, int index) {
         currentSource = source;
+        currentCategory = defaultCategory(source);
         if (platformButtonLabel != null) platformButtonLabel.setText(platformShortName(source));
         if (platformDot != null) platformDot.setBackground(circle(platformColor(source)));
+        updateCategoryFabVisibility();
         loadFeatured();
     }
 
@@ -287,7 +390,7 @@ public class DiscoveryPage {
             setLoadMoreText("加载中…");
         }
         FeaturedPlaylistApi.load(musicSource(currentSource), page, 30,
-            FeaturedPlaylistApi.defaultCategory(musicSource(currentSource)),
+            currentCategory == null ? FeaturedPlaylistApi.defaultCategory(musicSource(currentSource)) : currentCategory,
             new FeaturedPlaylistApi.Callback() {
                 @Override
                 public void onResult(List<PlaylistSummary> playlists) {
