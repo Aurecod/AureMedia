@@ -124,6 +124,11 @@
             android:theme="@style/Theme.App"
             android:configChanges="orientation|screenSize|keyboardHidden" />
         <activity
+            android:name=".music.DebugLogActivity"
+            android:exported="false"
+            android:theme="@style/Theme.App"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity
             android:name=".music.PlaylistManagementActivity"
             android:exported="false"
             android:theme="@style/Theme.App"

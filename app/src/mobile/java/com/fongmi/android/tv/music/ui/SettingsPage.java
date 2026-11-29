@@ -1013,7 +1013,11 @@ public class SettingsPage {
     private int platformPosIndex() { return prefs.getBoolean("platform_button_on_left", false) ? 1 : 0; }
 
     private String logRecordLabel() {
-        String s = prefs.getString("log_categories", "全部关闭");
-        return s == null || s.isEmpty() ? "全部关闭" : s;
+        try {
+            int mask = com.github.catvod.crawler.DebugLogStore.categories();
+            return com.github.catvod.crawler.diagnostics.DiagnosticCategories.summary(mask);
+        } catch (Throwable t) {
+            return "全部关闭";
+        }
     }
 }

@@ -215,7 +215,7 @@ public class MusicActivity extends BaseActivity {
             startActivity(new Intent(MusicActivity.this, DownloadActivity.class));
         }
         @Override public void openDebugLog() {
-            com.fongmi.android.tv.utils.Notify.show("调试日志");
+            startActivity(new Intent(MusicActivity.this, DebugLogActivity.class));
         }
         @Override public void showMenu(String title, String[] options, int selected,
                                        java.util.function.Consumer<Integer> onPick) {
@@ -317,20 +317,31 @@ public class MusicActivity extends BaseActivity {
                 .show();
         }
         @Override public void showLogCategories() {
-            String[] labels = {"智能过渡", "播放", "下载", "音源", "搜索", "应用运行", "全部关闭"};
-            String[] codes = {"smartTransition", "playback", "download", "musicSource", "search", "application", "allOff"};
-            String cur = getSharedPreferences("music_prefs", MODE_PRIVATE).getString("log_categories", "全部关闭");
-            final boolean[] checked = new boolean[7];
-            for (int i = 0; i < 7; i++) checked[i] = cur.contains(codes[i]);
-            if (cur.equals("全部关闭")) checked[6] = true;
+            // 对齐现有 DebugLogStore 分类体系（catvod）
+            com.github.catvod.crawler.diagnostics.DiagnosticCategories.Category[] cats =
+                com.github.catvod.crawler.diagnostics.DiagnosticCategories.Category.values();
+            String[] labels = new String[cats.length + 1];
+            int[] codes = new int[cats.length + 1];
+            boolean[] checked = new boolean[cats.length + 1];
+            for (int i = 0; i < cats.length; i++) {
+                labels[i] = cats[i].title;
+                checked[i] = com.github.catvod.crawler.DebugLogStore.categoryEnabled(cats[i]);
+            }
+            labels[cats.length] = "全部开启/关闭";
+            checked[cats.length] = com.github.catvod.crawler.DebugLogStore.categories() ==
+                com.github.catvod.crawler.diagnostics.DiagnosticCategories.ALL;
             new android.app.AlertDialog.Builder(MusicActivity.this)
                 .setTitle("记录分类")
                 .setMultiChoiceItems(labels, checked, (d, which, isChecked) -> checked[which] = isChecked)
                 .setPositiveButton("确定", (d, w) -> {
-                    StringBuilder sb = new StringBuilder();
-                    for (int i = 0; i < 7; i++) if (checked[i]) sb.append(codes[i]).append(",");
-                    String val = sb.length() == 0 ? "全部关闭" : sb.substring(0, sb.length() - 1);
-                    getSharedPreferences("music_prefs", MODE_PRIVATE).edit().putString("log_categories", val).apply();
+                    for (int i = 0; i < cats.length; i++) {
+                        com.github.catvod.crawler.DebugLogStore.setCategory(cats[i], checked[i]);
+                    }
+                    if (checked[cats.length]) {
+                        for (com.github.catvod.crawler.diagnostics.DiagnosticCategories.Category c : cats) {
+                            com.github.catvod.crawler.DebugLogStore.setCategory(c, true);
+                        }
+                    }
                     refreshSettings();
                 })
                 .setNegativeButton("取消", null)
