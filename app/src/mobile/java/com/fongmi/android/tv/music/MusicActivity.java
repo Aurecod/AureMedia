@@ -133,6 +133,18 @@ public class MusicActivity extends BaseActivity {
 
         switchTab(0);
 
+        com.fongmi.android.tv.music.store.MusicSettings ms =
+            com.fongmi.android.tv.music.store.MusicSettings.get(this);
+        // ★ 跳过启动页（skip_startup_screen）：开启则不显示音乐版块启动封面
+        if (!ms.skipSplash()) {
+            final View splash = new View(this);
+            splash.setBackgroundColor(MusicTokens.SURFACE);
+            mBinding.getRoot().addView(splash, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            new android.os.Handler(android.os.Looper.getMainLooper())
+                .postDelayed(() -> splash.setVisibility(View.GONE), 1200);
+        }
+
         // ★ 定时关闭（sleep_timer_min）+ 开机自动播放（auto_play_on_startup）
         com.fongmi.android.tv.music.store.MusicSettings ms =
             com.fongmi.android.tv.music.store.MusicSettings.get(this);

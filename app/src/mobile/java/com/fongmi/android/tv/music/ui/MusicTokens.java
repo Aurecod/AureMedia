@@ -17,7 +17,7 @@ public final class MusicTokens {
     private MusicTokens() {}
 
     // ---- 配色（深色，fromSeed(Colors.blue) + neutralSurfaces）----
-    public static final int PRIMARY = 0xFFA8C7FF;
+    public static int PRIMARY = 0xFFA8C7FF;
     public static final int ON_PRIMARY = 0xFF00315B;
     public static final int PRIMARY_CONTAINER = 0xFF00497D;
     public static final int ON_PRIMARY_CONTAINER = 0xFFD1E4FF;
@@ -61,12 +61,18 @@ public final class MusicTokens {
             OUTLINE = 0xFF8E8E93; OUTLINE_VARIANT = 0xFF3A3A3C;
             SECONDARY_CONTAINER = 0xFF3B4A63;
         }
+        // ★ 动态配色（dynamic_color）+ 主题色种子（theme_seed_argb）：主色跟随设置
+        try {
+            com.fongmi.android.tv.music.store.MusicSettings ms =
+                com.fongmi.android.tv.music.store.MusicSettings.get(com.fongmi.android.tv.App.get());
+            if (ms.dynamicColor()) PRIMARY = ms.themeSeed();
+        } catch (Throwable ignored) { }
     }
 
     private static boolean isSystemLight() {
         try {
             int night = android.provider.Settings.Secure.getInt(
-                android.app.AppGlobals.getApplicationContext().getContentResolver(),
+                com.fongmi.android.tv.App.get().getContentResolver(),
                 "ui_night_mode");
             return night != android.app.UiModeManager.MODE_NIGHT_YES;
         } catch (Throwable t) {

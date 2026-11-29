@@ -97,16 +97,21 @@ public class LyricsPanel extends FrameLayout {
     }
 
     private void highlight(int index) {
+        // ★ 歌词字体粗细（lyric_font_weight，400 以上加粗）+ 字号（lyric_font_size，sp）
+        float size = com.fongmi.android.tv.music.store.MusicSettings.get(getContext()).lyricFontSize();
+        if (size <= 0) size = 16f;
+        boolean bold = com.fongmi.android.tv.music.store.MusicSettings.get(getContext())
+            .lyricFontWeight() >= 400;
         for (int i = 0; i < lines.size(); i++) {
             TextView tv = lines.get(i);
             if (i == index) {
                 tv.setTextColor(MusicTokens.PRIMARY);
-                tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-                tv.setTextSize(17f);
+                tv.setTypeface(Typeface.create("sans-serif-medium", bold ? Typeface.BOLD : Typeface.NORMAL));
+                tv.setTextSize(size + 1f);
             } else {
                 tv.setTextColor(0x32FFFFFF);
                 tv.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-                tv.setTextSize(16f);
+                tv.setTextSize(size);
             }
         }
         scrollTo(index);

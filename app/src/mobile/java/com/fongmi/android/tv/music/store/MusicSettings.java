@@ -38,6 +38,12 @@ public final class MusicSettings {
     public boolean flowingLight() { return p.getBoolean("flowing_light", true); }
     public boolean carPadMode() { return p.getBoolean("car_pad_mode", false); }
     public boolean carDisplay() { return p.getBoolean("car_display", false); }
+    /** 车机界面大小（0.85 紧凑 / 1.0 标准 / 1.25 更大）。 */
+    public float carDisplaySize() { return p.getFloat("car_display_size", 1.0f); }
+    /** 歌词字号（sp，原版 16-56 默认 28）。 */
+    public int lyricFontSize() { return p.getInt("lyric_font_size", 28); }
+    /** 歌词粗细（原版 100-1000 步 100 默认 200）。 */
+    public int lyricFontWeight() { return p.getInt("lyric_font_weight", 200); }
 
     // ---- 搜索 ----
     public String defaultSearchSource() { return p.getString("default_search_source", "all"); }

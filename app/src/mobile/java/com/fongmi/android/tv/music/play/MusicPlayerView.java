@@ -137,6 +137,13 @@ public class MusicPlayerView extends FrameLayout {
     }
 
     /** 车机/平板横向分栏布局（car_pad_mode）。左：封面+曲目信息；右：歌词+控制。 */
+    /** ★ 车机界面大小（car_display_size）：0.85 紧凑 / 1.0 标准 / 1.25 更大。 */
+    private int coverSize() {
+        float scale = com.fongmi.android.tv.music.store.MusicSettings.get(context).carDisplaySize();
+        if (scale <= 0) scale = 1.0f;
+        return Math.round(dp(320) * scale);
+    }
+
     private void buildCarRow() {
         setBackgroundColor(0xFF0C0C0E);
         LinearLayout row = new LinearLayout(context);
@@ -171,7 +178,9 @@ public class MusicPlayerView extends FrameLayout {
         coverWrap.setLayoutParams(new LinearLayout.LayoutParams(
             LayoutParams.MATCH_PARENT, 0, 1f));
         cover = new CoverView(context);
-        FrameLayout.LayoutParams coverLp = new FrameLayout.LayoutParams(dp(320), dp(320),
+        // ★ 车机界面大小（car_display_size）：0.85/1.0/1.25 缩放封面
+        int coverPx = coverSize();
+        FrameLayout.LayoutParams coverLp = new FrameLayout.LayoutParams(coverPx, coverPx,
             Gravity.CENTER);
         coverWrap.addView(cover, coverLp);
         cover.setOnClickListener(v -> toggleLyrics());
