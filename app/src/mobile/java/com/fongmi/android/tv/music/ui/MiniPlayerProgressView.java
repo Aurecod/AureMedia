@@ -22,8 +22,7 @@ public class MiniPlayerProgressView extends View {
     public MiniPlayerProgressView(Context context) {
         super(context);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(ResUtil.dp2px(2.4f));
-        paint.setColor(MusicTokens.PRIMARY & 0xDBFFFFFF); // primary @ 86%
+        paint.setStrokeWidth((float) (ResUtil.dp2px(2) + ResUtil.dp2px(1) * 0.4f));
         paint.setStrokeCap(Paint.Cap.ROUND);
         setClickable(false);
         setFocusable(false);

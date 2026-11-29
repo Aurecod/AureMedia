@@ -88,13 +88,13 @@ public final class MusicPlayer {
         queue.clear();
         if (songs != null) queue.addAll(songs);
         queueIndex = (songs != null && !songs.isEmpty()) ? Math.max(0, startIndex) : -1;
-        if (listener != null) listener.onQueueChanged();
+        for (Listener l : listeners) l.onQueueChanged();
     }
 
     /** 将歌曲加入队列末尾。 */
     public void addToQueue(com.fongmi.android.tv.music.model.MusicInfo song) {
         queue.add(song);
-        if (listener != null) listener.onQueueChanged();
+        for (Listener l : listeners) l.onQueueChanged();
     }
 
     public List<com.fongmi.android.tv.music.model.MusicInfo> getQueue() {
@@ -107,7 +107,7 @@ public final class MusicPlayer {
 
     public void setQueueIndex(int index) {
         this.queueIndex = index;
-        if (listener != null) listener.onQueueChanged();
+        for (Listener l : listeners) l.onQueueChanged();
     }
 
     public Mode getMode() {
@@ -121,7 +121,7 @@ public final class MusicPlayer {
             case SHUFFLE: mode = Mode.REPEAT_ONE; break;
             default: mode = Mode.SEQUENCE; break;
         }
-        if (listener != null) listener.onModeChanged(mode);
+        for (Listener l : listeners) l.onModeChanged(mode);
         return mode;
     }
 
@@ -167,7 +167,7 @@ public final class MusicPlayer {
         player.setMediaItem(item);
         player.prepare();
         player.play();
-        if (listener != null) listener.onTrack(title, artist);
+        for (Listener l : listeners) l.onTrack(title, artist);
     }
 
     public com.fongmi.android.tv.music.model.MusicInfo getCurrentMusic() {
@@ -209,7 +209,7 @@ public final class MusicPlayer {
         long position = getPosition();
         if (position != lastPosition) {
             lastPosition = position;
-            if (listener != null) listener.onPosition(position, getDuration());
+            for (Listener l : listeners) l.onPosition(position, getDuration());
         }
     }
 
