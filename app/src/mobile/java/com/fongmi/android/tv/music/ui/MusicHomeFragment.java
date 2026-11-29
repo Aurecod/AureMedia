@@ -36,6 +36,8 @@ public class MusicHomeFragment extends Fragment {
     private LinearLayout body;
     private String[] cats = new String[]{"热门"};
     private int catIndex = 0;
+    /** 频道切换防抖：并发取数会堆积请求导致卡顿 */
+    private boolean loading;
 
     @Nullable
     @Override
@@ -55,6 +57,8 @@ public class MusicHomeFragment extends Fragment {
 
     /** 取数 → 主线程整页渲染（一次往返，避免分块抖动） */
     private void load() {
+        if (loading) return;
+        loading = true;
         final String plat = MusicApi.currentPlatform(requireContext());
         final int ci = catIndex;
         MusicNet.run(() -> {
@@ -65,6 +69,7 @@ public class MusicHomeFragment extends Fragment {
             r[3] = MusicApi.ranks(requireContext(), plat);
             return r;
         }, resultObj -> {
+            loading = false;   // 必须最早重置：下方多处 return，漏了就永久卡住
             final Object[] result = (Object[]) resultObj;
             if (!isAdded() || resultObj == null || result == null) return;
             cats = MusicApi.channelCats(plat);

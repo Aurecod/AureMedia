@@ -124,6 +124,7 @@ public final class MusicViews {
                 MusicTokens.dp(ctx, 999), MusicTokens.withAlpha(0xFFFFFFFF, 0.32f), 1f));
         k.setPadding(MusicTokens.dp(ctx, 10), MusicTokens.dp(ctx, 4),
                 MusicTokens.dp(ctx, 10), MusicTokens.dp(ctx, 4));
+        k.setShadowLayer(4f, 0, 1f, 0x99000000);
         FrameLayout.LayoutParams klp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         klp.setMargins(MusicTokens.dp(ctx, 12), MusicTokens.dp(ctx, 12), 0, 0);
@@ -163,11 +164,12 @@ lp.setMargins(0, 0, MusicTokens.dp(ctx, 10), 0);
     private static android.graphics.drawable.Drawable topBottomMask() {
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{
-                        MusicTokens.withAlpha(0xFF000000, 0.08f),
+                        MusicTokens.withAlpha(0xFF000000, 0.16f),
                         MusicTokens.withAlpha(0xFF000000, 0f),
                         MusicTokens.withAlpha(0xFF000000, 0f),
-                        MusicTokens.withAlpha(0xFF000000, 0.18f),
-                        MusicTokens.withAlpha(0xFF000000, 0.42f)});
+                        MusicTokens.withAlpha(0xFF000000, 0.20f),
+                        MusicTokens.withAlpha(0xFF000000, 0.46f),
+                        MusicTokens.withAlpha(0xFF000000, 0.72f)});
         return g;
     }
 

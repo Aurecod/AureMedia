@@ -239,18 +239,25 @@ public class MusicPlayActivity extends BaseActivity {
         if (line < 0) return;
         CharSequence src = mBinding.mpLyrics.getText();
         SpannableStringBuilder sb = new SpannableStringBuilder(src);
+        // 行定位单调推进：从上次结束处继续找，避免重复歌词行错位
+        final String text = src.toString();
         int offset = 0;
         for (int i = 0; i < mLines.size(); i++) {
-            int start = src.toString().indexOf(mLines.get(i), offset);
-            if (start < 0) {
-                offset += mLines.get(i).length() + 1;
-                continue;
-            }
+            int start = text.indexOf(mLines.get(i), offset);
+            if (start < 0) continue;
             int end = Math.min(start + mLines.get(i).length(), sb.length());
-            int s = i == line ? start : start;
             if (i == line) {
-                sb.setSpan(new StyleSpan(Typeface.BOLD), s, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                sb.setSpan(new ForegroundColorSpan(MusicTokens.PINK), s, end,
+                // 当前行：主色加粗（.ly.cur）
+                sb.setSpan(new StyleSpan(Typeface.BOLD), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                sb.setSpan(new ForegroundColorSpan(MusicTokens.PINK), start, end,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            } else {
+                // 三态：近邻行 58%，其余 32%（.ly.near / .ly）
+                int dist = Math.abs(i - line);
+                int col = dist <= 2
+                        ? MusicTokens.withAlpha(0xFFEBEBF5, 0.58f)
+                        : MusicTokens.withAlpha(0xFFEBEBF5, 0.32f);
+                sb.setSpan(new ForegroundColorSpan(col), start, end,
                         Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             offset = end;
