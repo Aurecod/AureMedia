@@ -41,6 +41,8 @@ public class MusicPlatformApi {
             case "tx": tx(boardId, callback); break;
             case "kg": kg(boardId, callback); break;
             case "kw": kw(boardId, callback); break;
+            case "mg": mg(boardId, callback); break;
+            case "qs": qs(boardId, callback); break;
             case "wy": NeteaseApi.playlistDetail(boardId, new NeteaseApi.MusicNetCallback() {
                 @Override
                 public void onTracks(List<MusicInfo> result) {
@@ -373,6 +375,265 @@ public class MusicPlatformApi {
         info.meta = meta;
         info.raw = meta.raw;
         return info;
+    }
+
+    // ---- MG ----
+
+    private static final String MG_DEVICE_ID = "963B7AA0D21511ED807EE5846EC87D20";
+    private static final String MG_SIGNATURE = "6cdc72a439cef99a3418d2a78aa28c73";
+
+    private static void mg(String boardId, Callback callback) {
+        String url = "https://app.c.nf.migu.cn/MIGUM2.0/v1.0/content/"
+            + "querycontentbyId.do?columnId=" + boardId + "&needAll=0";
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Referer", "https://app.c.nf.migu.cn/");
+        headers.put("User-Agent", "Mozilla/5.0 (Linux; Android 5.1.1) AppleWebKit/537.36 Mobile Safari/537.36");
+        headers.put("channel", "0146921");
+        MusicNet.get(url, headers, new MusicNet.Callback() {
+            @Override
+            public void onResult(JSONObject json) {
+                try {
+                    if (!"000000".equals(json.optString("code"))) {
+                        callback.onError("咪咕排行榜加载失败");
+                        return;
+                    }
+                    JSONObject info = json.optJSONObject("columnInfo");
+                    if (info == null) {
+                        callback.onError("咪咕排行榜加载失败");
+                        return;
+                    }
+                    JSONArray contents = info.optJSONArray("contents");
+                    List<MusicInfo> tracks = new ArrayList<>();
+                    if (contents != null) {
+                        for (int i = 0; i < contents.length() && tracks.size() < 200; i++) {
+                            JSONObject item = contents.optJSONObject(i);
+                            if (item == null) continue;
+                            JSONObject obj = item.optJSONObject("objectInfo");
+                            MusicInfo m = parseMgTrack(obj);
+                            if (m != null && !containsId(tracks, m.id)) tracks.add(m);
+                        }
+                    }
+                    JSONObject ops = info.optJSONObject("opNumItem");
+                    String cover = info.optString("columnPicUrl", info.optString("columnSmallpicUrl", ""));
+                    String name = info.optString("columnTitle", "");
+                    callback.onResult(tracks, name, cover, "咪咕音乐");
+                } catch (Exception e) {
+                    callback.onError(e.getMessage());
+                }
+            }
+            @Override
+            public void onError(String message) {
+                callback.onError(message);
+            }
+        });
+    }
+
+    private static MusicInfo parseMgTrack(JSONObject item) {
+        if (item == null) return null;
+        Object songId = item.opt("songId");
+        String copyrightId = item.optString("copyrightId", "");
+        if (songId == null || copyrightId.isEmpty()) return null;
+        MusicInfo info = new MusicInfo();
+        info.id = String.valueOf(songId);
+        info.name = item.optString("songName", item.optString("name", ""));
+        info.source = com.fongmi.android.tv.music.model.MusicSource.MG;
+        info.interval = formatPlayTime(item.optLong("duration", 0));
+
+        MusicMeta meta = new MusicMeta();
+        meta.songId = songId;
+        meta.copyrightId = copyrightId;
+        meta.albumName = item.optString("album", "");
+        meta.albumId = item.opt("albumId");
+        String img = firstNonEmpty(item, "img3", "img2", "img1");
+        if (!img.isEmpty() && !img.startsWith("http")) img = "http://d.musicapp.migu.cn" + img;
+        meta.picUrl = img.isEmpty() ? null : img;
+        meta.lrcUrl = item.optString("lrcUrl", "");
+        meta.mrcUrl = item.optString("mrcUrl", item.optString("mrcurl", ""));
+        meta.trcUrl = item.optString("trcUrl", "");
+        List<QualityOption> qualitys = new ArrayList<>();
+        JSONArray formats = item.optJSONArray("audioFormats");
+        if (formats == null) formats = item.optJSONArray("newRateFormats");
+        if (formats == null) formats = item.optJSONArray("rateFormats");
+        if (formats != null) {
+            for (int i = 0; i < formats.length(); i++) {
+                JSONObject f = formats.optJSONObject(i);
+                if (f == null) continue;
+                Quality q = mgQuality(f.optString("formatType", ""));
+                if (q == null) continue;
+                QualityOption qo = new QualityOption();
+                qo.type = q;
+                qo.size = f.optString("size",
+                    f.optString("androidSize", f.optString("asize", f.optString("isize", ""))));
+                qualitys.add(qo);
+            }
+        }
+        meta.qualitys = qualitys;
+        meta.raw = new HashMap<>();
+        meta.raw.put("copyrightId", copyrightId);
+        meta.raw.put("songId", songId);
+        info.meta = meta;
+        info.raw = meta.raw;
+        return info;
+    }
+
+    private static Quality mgQuality(String formatType) {
+        switch (formatType) {
+            case "PQ": return Quality.K128;
+            case "HQ": return Quality.K320;
+            case "SQ": return Quality.FLAC;
+            case "ZQ":
+            case "ZQ24": return Quality.FLAC24BIT;
+            default: return null;
+        }
+    }
+
+    private static boolean containsId(List<MusicInfo> tracks, String id) {
+        for (MusicInfo m : tracks) if (id != null && id.equals(m.id)) return true;
+        return false;
+    }
+
+    // ---- QS ----
+
+    private static final Map<String, String> QS_COMMON = new HashMap<String, String>() {{
+        put("aid", "386088");
+        put("app_name", "luna_pc");
+        put("region", "cn");
+        put("geo_region", "cn");
+        put("os_region", "cn");
+        put("version_name", "3.7.0");
+        put("version_code", "3.7.0");
+        put("channel", "official");
+        put("build_mode", "master");
+        put("ac", "wifi");
+        put("tz_name", "Asia/Shanghai");
+        put("device_platform", "windows");
+        put("device_type", "Windows");
+        put("os_version", "Windows 10 Pro");
+    }};
+
+    private static void qs(String boardId, Callback callback) {
+        String nativeId = boardId.startsWith("chart:") ? boardId.substring(6) : boardId;
+        String url = qsUrl("/luna/pc/charts/" + nativeId, null);
+        MusicNet.get(url, qsHeaders(null), new MusicNet.Callback() {
+            @Override
+            public void onResult(JSONObject json) {
+                try {
+                    if (json.optInt("status_code", -1) != 0) {
+                        callback.onError("汽水音乐榜单加载失败");
+                        return;
+                    }
+                    JSONObject chart = json.optJSONObject("chart");
+                    if (chart == null || !chart.has("track_ranks")) {
+                        callback.onError("汽水音乐榜单加载失败");
+                        return;
+                    }
+                    JSONArray ranks = chart.optJSONArray("track_ranks");
+                    List<MusicInfo> tracks = new ArrayList<>();
+                    if (ranks != null) {
+                        for (int i = 0; i < ranks.length(); i++) {
+                            JSONObject rank = ranks.optJSONObject(i);
+                            JSONObject track = rank == null ? null : rank.optJSONObject("track");
+                            MusicInfo m = parseQsTrack(track);
+                            if (m != null) tracks.add(m);
+                        }
+                    }
+                    String cover = chart.optString("url_cover", "");
+                    if (cover.isEmpty() && !tracks.isEmpty() && tracks.get(0).meta != null
+                        && tracks.get(0).meta.picUrl != null) cover = tracks.get(0).meta.picUrl;
+                    callback.onResult(tracks, chart.optString("title", ""), cover, "汽水音乐");
+                } catch (Exception e) {
+                    callback.onError(e.getMessage());
+                }
+            }
+            @Override
+            public void onError(String message) {
+                callback.onError(message);
+            }
+        });
+    }
+
+    private static MusicInfo parseQsTrack(JSONObject item) {
+        if (item == null) return null;
+        String id = item.optString("id", "");
+        String name = item.optString("name", "");
+        if (id.isEmpty() || name.isEmpty()) return null;
+        MusicInfo info = new MusicInfo();
+        info.id = id;
+        info.name = name;
+        info.source = com.fongmi.android.tv.music.model.MusicSource.QS;
+        JSONArray artists = item.optJSONArray("artists");
+        StringBuilder sb = new StringBuilder();
+        if (artists != null) {
+            for (int i = 0; i < artists.length(); i++) {
+                JSONObject a = artists.optJSONObject(i);
+                if (a == null) continue;
+                String n = a.optString("name", a.optString("simple_display_name", ""));
+                if (!n.isEmpty()) { if (sb.length() > 0) sb.append("、"); sb.append(n); }
+            }
+        }
+        info.singer = sb.toString();
+        info.interval = formatPlayTime(item.optLong("duration", 0) / 1000);
+        JSONObject album = item.optJSONObject("album");
+        MusicMeta meta = new MusicMeta();
+        meta.songId = id;
+        meta.albumName = album == null ? "" : album.optString("name", "");
+        meta.albumId = album == null ? "" : album.optString("id", "");
+        meta.picUrl = album == null ? "" : qsImageUrl(album.opt("url_cover"));
+        meta.raw = new HashMap<>();
+        meta.raw.put("songId", id);
+        info.meta = meta;
+        info.raw = meta.raw;
+        return info;
+    }
+
+    public static String qsUrlFor(String path, Map<String, String> extra) {
+        return qsUrl(path, extra);
+    }
+    public static Map<String, String> qsHeadersFor(String body) {
+        return qsHeaders(body);
+    }
+    public static String qsImageUrlFor(Object value) {
+        return qsImageUrl(value);
+    }
+    private static String qsUrl(String path, Map<String, String> extra) {
+        StringBuilder sb = new StringBuilder("https://api.qishui.com").append(path).append("?");
+        Map<String, String> all = new HashMap<>(QS_COMMON);
+        if (extra != null) all.putAll(extra);
+        boolean first = true;
+        for (Map.Entry<String, String> e : all.entrySet()) {
+            if (!first) sb.append("&");
+            sb.append(java.net.URLEncoder.encode(e.getKey())).append("=")
+              .append(java.net.URLEncoder.encode(e.getValue()));
+            first = false;
+        }
+        return sb.toString();
+    }
+
+    private static Map<String, String> qsHeaders(String body) {
+        Map<String, String> h = new HashMap<>();
+        h.put("User-Agent", "LunaPC/3.7.0(official)");
+        h.put("Accept", "application/json");
+        h.put("x-luna-is-local-user", "0");
+        if (body != null) {
+            h.put("Content-Type", "application/json; charset=utf-8");
+            h.put("x-ss-stub", MusicSourceCrypto.md5(body).toUpperCase());
+        }
+        return h;
+    }
+
+    private static String qsImageUrl(Object value) {
+        if (value instanceof String) return (String) value;
+        if (value instanceof JSONObject) {
+            JSONObject img = (JSONObject) value;
+            String u = img.optString("url", "");
+            if (!u.isEmpty()) return u;
+            JSONArray urls = img.optJSONArray("urls");
+            if (urls != null && urls.length() > 0) {
+                JSONObject first = urls.optJSONObject(0);
+                if (first != null) return first.optString("url", "");
+            }
+        }
+        return "";
     }
 
     // ---- 工具 ----

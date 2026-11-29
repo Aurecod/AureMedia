@@ -78,8 +78,13 @@ public class MusicNet {
     /** POST JSON（tx musicu.fcg 用）。 */
     public static void post(String url, Map<String, Object> body,
                             Map<String, String> headers, Callback callback) {
+        postRaw(url, new org.json.JSONObject(body).toString(), headers, callback);
+    }
+
+    public static void postRaw(String url, String body,
+                               Map<String, String> headers, Callback callback) {
         RequestBody requestBody = RequestBody.create(
-            new org.json.JSONObject(body).toString(),
+            body,
             MediaType.parse("application/json; charset=utf-8"));
         Request.Builder builder = new Request.Builder().url(url).post(requestBody);
         if (headers != null) {

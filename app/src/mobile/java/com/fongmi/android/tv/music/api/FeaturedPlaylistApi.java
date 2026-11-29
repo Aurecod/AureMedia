@@ -43,6 +43,8 @@ public class FeaturedPlaylistApi {
             case TX: loadTx(page, limit, categoryId, callback); break;
             case KG: loadKg(page, limit, categoryId, callback); break;
             case KW: loadKw(page, limit, categoryId, callback); break;
+            case MG: loadMg(page, limit, callback); break;
+            case QS: loadQs(page, limit, callback); break;
             default: callback.onError("该平台暂不支持精选歌单"); break;
         }
     }
@@ -246,5 +248,133 @@ public class FeaturedPlaylistApi {
     private static String urlEncode(String s) {
         try { return java.net.URLEncoder.encode(s, "UTF-8"); }
         catch (Exception e) { return s; }
+    }
+
+    // ---- MG ----
+    private static void loadMg(int page, int limit, Callback callback) {
+        if (page > 1) { callback.onResult(new ArrayList<>()); return; }
+        String url = "https://app.c.nf.migu.cn/pc/bmw/page-data/"
+            + "playlist-square-recommend/v1.0?templateVersion=2&pageNo=" + page;
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Referer", "https://m.music.migu.cn/");
+        headers.put("User-Agent", "Mozilla/5.0 (Linux; Android 11.0.0) AppleWebKit/537.36 Mobile Safari/537.36");
+        MusicNet.get(url, headers, new MusicNet.Callback() {
+            @Override
+            public void onResult(JSONObject json) {
+                try {
+                    if (!"000000".equals(json.optString("code"))) {
+                        callback.onError("咪咕精选歌单加载失败");
+                        return;
+                    }
+                    List<PlaylistSummary> out = new ArrayList<>();
+                    JSONObject data = json.optJSONObject("data");
+                    if (data != null) visitMg(data.opt("contents"), limit, out);
+                    callback.onResult(out);
+                } catch (Exception e) {
+                    callback.onError(e.getMessage());
+                }
+            }
+            @Override
+            public void onError(String message) {
+                callback.onError(message);
+            }
+        });
+    }
+
+    private static void visitMg(Object node, int limit, List<PlaylistSummary> out) {
+        if (out.size() >= limit) return;
+        if (node instanceof JSONArray) {
+            JSONArray arr = (JSONArray) node;
+            for (int i = 0; i < arr.length(); i++) {
+                visitMg(arr.opt(i), limit, out);
+                if (out.size() >= limit) return;
+            }
+            return;
+        }
+        if (!(node instanceof JSONObject)) return;
+        JSONObject obj = (JSONObject) node;
+        if ("2021".equals(obj.optString("resType", ""))) {
+            PlaylistSummary p = new PlaylistSummary();
+            p.id = obj.optString("resId", "");
+            p.name = obj.optString("txt", "");
+            p.source = MusicSource.MG;
+            p.coverUrl = mgImage(obj.opt("img"));
+            p.description = obj.optString("txt2", "");
+            if (!p.id.isEmpty()) out.add(p);
+        }
+        visitMg(obj.opt("contents"), limit, out);
+    }
+
+    private static String mgImage(Object raw) {
+        if (raw == null) return "";
+        String v = raw.toString();
+        v = v.replace("{size}", "480");
+        if (v.startsWith("//")) return "https:" + v;
+        if (v.startsWith("http://")) return v.replaceFirst("http://", "https://");
+        return v;
+    }
+
+    // ---- QS ----
+    private static void loadQs(int page, int limit, Callback callback) {
+        if (page > 1) { callback.onResult(new ArrayList<>()); return; }
+        String url = MusicPlatformApi.qsUrlFor("/luna/pc/discover", null);
+        Map<String, String> qsHeaders = MusicPlatformApi.qsHeadersFor("{}");
+        MusicNet.postRaw(url, "{}", qsHeaders, new MusicNet.Callback() {
+            @Override
+            public void onResult(JSONObject json) {
+                try {
+                    if (json.optInt("status_code", -1) != 0) {
+                        callback.onError("汽水音乐精选歌单加载失败");
+                        return;
+                    }
+                    List<PlaylistSummary> out = new ArrayList<>();
+                    java.util.Set<String> seen = new java.util.HashSet<>();
+                    JSONArray blocks = json.optJSONArray("blocks");
+                    if (blocks != null) {
+                        for (int i = 0; i < blocks.length(); i++) {
+                            JSONObject block = blocks.optJSONObject(i);
+                            if (block == null || !"discover_feed_playlist".equals(block.optString("type", ""))) continue;
+                            JSONArray inner = block.optJSONArray("inner_block");
+                            if (inner == null) continue;
+                            for (int j = 0; j < inner.length(); j++) {
+                                JSONObject ib = inner.optJSONObject(j);
+                                if (ib == null) continue;
+                                JSONArray res = ib.optJSONArray("resources");
+                                if (res == null) continue;
+                                for (int k = 0; k < res.length(); k++) {
+                                    JSONObject r = res.optJSONObject(k);
+                                    if (r == null) continue;
+                                    JSONObject entity = r.optJSONObject("entity");
+                                    JSONObject pl = entity == null ? null : entity.optJSONObject("playlist");
+                                    if (pl == null) continue;
+                                    String id = pl.optString("id", "");
+                                    if (id.isEmpty() || !seen.add(id)) continue;
+                                    PlaylistSummary p = new PlaylistSummary();
+                                    p.id = id;
+                                    p.name = pl.optString("title", "汽水歌单");
+                                    p.source = MusicSource.QS;
+                                    p.coverUrl = MusicPlatformApi.qsImageUrlFor(pl.opt("url_cover"));
+                                    JSONObject owner = pl.optJSONObject("owner");
+                                    p.creator = owner == null ? "" : owner.optString("nickname", "");
+                                    p.description = pl.optString("desc", "");
+                                    p.trackCount = (int) pl.optLong("count_tracks", 0);
+                                    out.add(p);
+                                    if (out.size() >= limit) break;
+                                }
+                                if (out.size() >= limit) break;
+                            }
+                            if (out.size() >= limit) break;
+                        }
+                    }
+                    callback.onResult(out);
+                } catch (Exception e) {
+                    callback.onError(e.getMessage());
+                }
+            }
+            @Override
+            public void onError(String message) {
+                callback.onError(message);
+            }
+        });
     }
 }
