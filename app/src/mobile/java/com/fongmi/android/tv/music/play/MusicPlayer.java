@@ -41,7 +41,7 @@ public final class MusicPlayer {
     }
 
     private final ExoPlayer player;
-    private androidx.media3.session.MediaSession mediaSession;
+    private android.media.session.MediaSession mediaSession;
     private String btTitle = "", btArtist = "", btLine = "", btFullLyric = "";
     private boolean btLineEnabled, btFullEnabled;
     private final java.util.concurrent.CopyOnWriteArrayList<Listener> listeners =
@@ -78,10 +78,9 @@ public final class MusicPlayer {
                 for (Listener l : listeners) l.onError(msg);
             }
         });
-        // 蓝牙歌词 MediaSession（推 android.media.metadata.LYRICS）
+        // 蓝牙歌词 MediaSession（framework，推 android.media.metadata.LYRICS）
         try {
-            mediaSession = new androidx.media3.session.MediaSession.Builder(App.get())
-                .build();
+            mediaSession = new android.media.session.MediaSession(App.get(), "AureMediaMusic");
         } catch (Throwable ignored) { }
     }
 
@@ -96,20 +95,19 @@ public final class MusicPlayer {
         btLineEnabled = lineEnabled;
         btFullEnabled = fullEnabled;
         boolean showLine = btLineEnabled && !btLine.isEmpty();
-        androidx.media3.common.MediaMetadata.Builder b = new androidx.media3.common.MediaMetadata.Builder();
+        android.media.session.MediaSession.MediaMetadata.Builder b =
+            new android.media.session.MediaSession.MediaMetadata.Builder();
         if (showLine) {
-            b.setTitle(btLine);
-            b.setArtist(btTitle + " - " + btArtist);
+            b.putString(android.media.session.MediaSession.MediaMetadata.METADATA_KEY_TITLE, btLine);
+            b.putString(android.media.session.MediaSession.MediaMetadata.METADATA_KEY_ARTIST, btTitle + " - " + btArtist);
         } else {
-            b.setTitle(btTitle);
-            b.setArtist(btArtist);
+            b.putString(android.media.session.MediaSession.MediaMetadata.METADATA_KEY_TITLE, btTitle);
+            b.putString(android.media.session.MediaSession.MediaMetadata.METADATA_KEY_ARTIST, btArtist);
         }
         if (btFullEnabled && !btFullLyric.isEmpty()) {
-            android.os.Bundle bundle = new android.os.Bundle();
-            bundle.putString("android.media.metadata.LYRICS", btFullLyric);
-            b.setExtras(bundle);
+            b.putString("android.media.metadata.LYRICS", btFullLyric);
         }
-        mediaSession.setMediaMetadata(b.build());
+        mediaSession.setMetadata(b.build());
     }
 
     public void setListener(Listener listener) {

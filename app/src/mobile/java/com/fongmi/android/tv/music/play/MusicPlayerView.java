@@ -237,11 +237,11 @@ public class MusicPlayerView extends FrameLayout {
         controls.addView(modeGlyph);
         TextView prev = text("⏮", 28, 0xFFF5F5F7);
         prev.setPadding(dp(16), dp(10), dp(16), dp(10));
-        prev.setOnClickListener(v -> control.onPrev());
+        prev.setOnClickListener(v -> control.onPrevious());
         controls.addView(prev);
         playGlyph = text("▶", 40, 0xFFFFFFFF);
         playGlyph.setPadding(dp(18), dp(6), dp(18), dp(6));
-        playGlyph.setOnClickListener(v -> control.onPlayPause());
+        playGlyph.setOnClickListener(v -> control.onTogglePlay());
         controls.addView(playGlyph);
         TextView next = text("⏭", 28, 0xFFF5F5F7);
         next.setPadding(dp(16), dp(10), dp(16), dp(10));
@@ -412,6 +412,7 @@ public class MusicPlayerView extends FrameLayout {
         private float angle;
         private android.graphics.Bitmap coverBitmap;
         private int dominantColor = 0xFF3B4A63;
+        OnCoverColor onCoverLoaded;
 
         CoverView(Context context) {
             super(context);
@@ -431,7 +432,7 @@ public class MusicPlayerView extends FrameLayout {
         void setCoverUrl(String url) {
             if (url == null || url.isEmpty()) return;
             try {
-                com.fongmi.android.tv.utils.ImgUtil.load(url, new com.bumptech.glide.request.target.CustomTarget<android.graphics.Bitmap>() {
+                com.fongmi.android.tv.utils.ImgUtil.load(url, new com.fongmi.android.tv.impl.CustomTarget<android.graphics.Bitmap>() {
                     @Override public void onResourceReady(android.graphics.Bitmap resource,
                                                           com.bumptech.glide.request.transition.Transition<? super android.graphics.Bitmap> transition) {
                         coverBitmap = resource;
@@ -498,5 +499,4 @@ public class MusicPlayerView extends FrameLayout {
 
     /** 封面加载回调（flowing_light 取色用）。 */
     public interface OnCoverColor { void onColor(int color); }
-    private OnCoverColor onCoverLoaded;
 }
