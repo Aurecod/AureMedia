@@ -394,36 +394,67 @@ public final class MusicSourceManager {
 
     /** 对齐 CyShineMusic toOldMusicInfoJson：{id,name,singer,source,interval,meta}。 */
     private Map<String, Object> toOldMusicInfoJson(MusicInfo music, Quality quality) {
+        com.fongmi.android.tv.music.model.MusicMeta meta = music.meta;
         Map<String, Object> json = new HashMap<>();
-        json.put("id", music.id == null ? "" : music.id);
         json.put("name", music.name == null ? "" : music.name);
         json.put("singer", music.singer == null ? "" : music.singer);
         json.put("source", music.source.getCode());
+        json.put("songmid", meta == null || meta.songId == null ? "" : String.valueOf(meta.songId));
         if (music.interval != null) json.put("interval", music.interval);
-        Map<String, Object> meta = new HashMap<>();
-        if (music.meta != null && music.meta.raw != null) {
-            meta.putAll(music.meta.raw);
-        }
-        if (music.meta != null) {
-            meta.put("songId", music.meta.songId == null ? "" : music.meta.songId);
-            meta.put("albumName", music.meta.albumName == null ? "" : music.meta.albumName);
-            if (music.meta.picUrl != null) meta.put("picUrl", music.meta.picUrl);
-            if (music.meta.qualitys != null) {
-                List<Map<String, Object>> qualitys = new ArrayList<>();
-                for (com.fongmi.android.tv.music.model.QualityOption q : music.meta.qualitys) {
-                    qualitys.add(q.toMap());
-                }
-                meta.put("qualitys", qualitys);
-            }
-            if (music.meta.hash != null) meta.put("hash", music.meta.hash);
-            if (music.meta.strMediaMid != null) meta.put("strMediaMid", music.meta.strMediaMid);
-            if (music.meta.metaId != null) meta.put("id", music.meta.metaId);
-            if (music.meta.albumMid != null) meta.put("albumMid", music.meta.albumMid);
-            if (music.meta.copyrightId != null) meta.put("copyrightId", music.meta.copyrightId);
-            if (music.meta.lrcUrl != null) meta.put("lrcUrl", music.meta.lrcUrl);
-        }
-        json.put("meta", meta);
+        json.put("albumName", meta == null || meta.albumName == null ? "" : meta.albumName);
+        json.put("albumId", meta == null || meta.albumId == null ? "" : String.valueOf(meta.albumId));
+        json.put("img", meta == null || meta.picUrl == null ? "" : meta.picUrl);
+        json.put("hash", meta == null || meta.hash == null ? "" : meta.hash);
+        json.put("strMediaMid", meta == null || meta.strMediaMid == null ? "" : meta.strMediaMid);
+        json.put("songId", meta == null || meta.metaId == null ? "" : String.valueOf(meta.metaId));
+        json.put("albumMid", meta == null || meta.albumMid == null ? "" : meta.albumMid);
+        json.put("copyrightId", meta == null || meta.copyrightId == null ? "" : meta.copyrightId);
+        json.put("lrcUrl", meta == null || meta.lrcUrl == null ? "" : meta.lrcUrl);
+        json.put("mrcUrl", meta == null || meta.mrcUrl == null ? "" : meta.mrcUrl);
+        json.put("trcUrl", meta == null || meta.trcUrl == null ? "" : meta.trcUrl);
+        json.put("types", buildTypes(meta));
+        json.put("_types", buildTypeMap(meta));
+        json.put("typeUrl", new HashMap<String, Object>());
         return json;
+    }
+
+    private List<Map<String, Object>> buildTypes(com.fongmi.android.tv.music.model.MusicMeta meta) {
+        if (meta != null && meta.raw != null && meta.raw.get("qualitys") instanceof List) {
+            Object raw = meta.raw.get("qualitys");
+            List<Map<String, Object>> out = new ArrayList<>();
+            for (Object item : (List<?>) raw) {
+                if (item instanceof Map) {
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> m = (Map<String, Object>) item;
+                    out.add(new java.util.LinkedHashMap<>(m));
+                }
+            }
+            return out;
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (meta != null && meta.qualitys != null) {
+            for (com.fongmi.android.tv.music.model.QualityOption q : meta.qualitys) {
+                out.add(q.toMap());
+            }
+        }
+        return out;
+    }
+
+    private Map<String, Object> buildTypeMap(com.fongmi.android.tv.music.model.MusicMeta meta) {
+        if (meta != null && meta.raw != null && meta.raw.get("_qualitys") instanceof Map) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> m = (Map<String, Object>) meta.raw.get("_qualitys");
+            return new java.util.LinkedHashMap<>(m);
+        }
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        if (meta != null && meta.qualitys != null) {
+            for (com.fongmi.android.tv.music.model.QualityOption q : meta.qualitys) {
+                Map<String, Object> m = q.toMap();
+                m.remove("type");
+                out.put(q.type == null ? "128k" : q.type.getCode(), m);
+            }
+        }
+        return out;
     }
 
     private void cancelHttpRequests(String reason) {
