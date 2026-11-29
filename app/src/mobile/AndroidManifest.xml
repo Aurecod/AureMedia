@@ -114,11 +114,6 @@
             android:theme="@style/Theme.App"
             android:configChanges="orientation|screenSize|keyboardHidden" />
         <activity
-            android:name=".music.WebDavSyncActivity"
-            android:exported="false"
-            android:theme="@style/Theme.App"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
-        <activity
             android:name=".music.PlaylistManagementActivity"
             android:exported="false"
             android:theme="@style/Theme.App"
