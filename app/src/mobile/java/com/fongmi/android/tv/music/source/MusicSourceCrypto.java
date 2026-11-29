@@ -14,10 +14,10 @@ import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
-final class MusicSourceCrypto {
+public final class MusicSourceCrypto {
     private MusicSourceCrypto() {}
 
-    static String md5(String value) throws Exception {
+    public static String md5(String value) throws Exception {
         byte[] digest = MessageDigest.getInstance("MD5")
             .digest(value.getBytes(StandardCharsets.UTF_8));
         StringBuilder output = new StringBuilder(digest.length * 2);
@@ -26,13 +26,13 @@ final class MusicSourceCrypto {
     }
 
     /** AES-ECB-PKCS7（Java 映射 PKCS5Padding），输入原始字节，输出 Base64（对齐 CryptoUtil.aesEncryptEcbPkcs7）。 */
-    static String aesEcbPkcs7(byte[] data, byte[] key) throws Exception {
+    public static String aesEcbPkcs7(byte[] data, byte[] key) throws Exception {
         Cipher cipher = Cipher.getInstance("AES/ECB/PKCS5Padding");
         cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"));
         return Base64.encodeToString(cipher.doFinal(data), Base64.NO_WRAP);
     }
 
-    static String bytesToBase64(String jsonBytes) throws Exception {
+    public static String bytesToBase64(String jsonBytes) throws Exception {
         JSONArray array = new JSONArray(jsonBytes);
         byte[] bytes = new byte[array.length()];
         for (int index = 0; index < array.length(); index++) {
@@ -41,14 +41,14 @@ final class MusicSourceCrypto {
         return Base64.encodeToString(bytes, Base64.NO_WRAP);
     }
 
-    static String base64ToBytes(String value) throws Exception {
+    public static String base64ToBytes(String value) throws Exception {
         byte[] bytes = Base64.decode(value, Base64.DEFAULT);
         JSONArray array = new JSONArray();
         for (byte item : bytes) array.put(item & 0xff);
         return array.toString();
     }
 
-    static String aesEncrypt(
+    public static String aesEncrypt(
         String dataBase64,
         String keyBase64,
         String ivBase64,
@@ -70,7 +70,7 @@ final class MusicSourceCrypto {
         return Base64.encodeToString(cipher.doFinal(data), Base64.NO_WRAP);
     }
 
-    static String rsaEncrypt(String dataBase64, String publicKey, String padding)
+    public static String rsaEncrypt(String dataBase64, String publicKey, String padding)
         throws Exception {
         String normalizedKey = publicKey
             .replace("-----BEGIN PUBLIC KEY-----", "")
