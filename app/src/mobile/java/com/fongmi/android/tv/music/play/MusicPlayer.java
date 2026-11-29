@@ -41,6 +41,9 @@ public final class MusicPlayer {
     }
 
     private final ExoPlayer player;
+    private androidx.media3.session.MediaSession mediaSession;
+    private String btTitle = "", btArtist = "", btLine = "", btFullLyric = "";
+    private boolean btLineEnabled, btFullEnabled;
     private final java.util.concurrent.CopyOnWriteArrayList<Listener> listeners =
         new java.util.concurrent.CopyOnWriteArrayList<>();
     private com.fongmi.android.tv.music.model.MusicInfo currentMusic;
@@ -54,7 +57,7 @@ public final class MusicPlayer {
         androidx.media3.common.AudioAttributes.Builder aa = new androidx.media3.common.AudioAttributes.Builder()
             .setUsage(androidx.media3.common.C.USAGE_MEDIA)
             .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MUSIC);
-        if (allowMix) aa.setAllowedCapturePolicy(androidx.media3.common.AudioAttributes.ALLOW_CAPTURE_BY_ALL);
+        if (allowMix) aa.setAllowedCapturePolicy(android.media.AudioAttributes.ALLOW_CAPTURE_BY_ALL);
         player = new ExoPlayer.Builder(App.get()).setAudioAttributes(aa.build(), true).build();
         player.addListener(new Player.Listener() {
             @Override
@@ -75,6 +78,38 @@ public final class MusicPlayer {
                 for (Listener l : listeners) l.onError(msg);
             }
         });
+        // 蓝牙歌词 MediaSession（推 android.media.metadata.LYRICS）
+        try {
+            mediaSession = new androidx.media3.session.MediaSession.Builder(App.get())
+                .build();
+        } catch (Throwable ignored) { }
+    }
+
+    /** 蓝牙歌词元数据更新（对齐原版 BluetoothLyricMetadataCoordinator）。 */
+    public void updateBluetoothMetadata(String title, String artist, String activeLine,
+                                        String fullLyric, boolean lineEnabled, boolean fullEnabled) {
+        if (mediaSession == null) return;
+        btTitle = title == null ? "" : title;
+        btArtist = artist == null ? "" : artist;
+        btLine = activeLine == null ? "" : activeLine;
+        btFullLyric = fullLyric == null ? "" : fullLyric;
+        btLineEnabled = lineEnabled;
+        btFullEnabled = fullEnabled;
+        boolean showLine = btLineEnabled && !btLine.isEmpty();
+        androidx.media3.common.MediaMetadata.Builder b = new androidx.media3.common.MediaMetadata.Builder();
+        if (showLine) {
+            b.setTitle(btLine);
+            b.setArtist(btTitle + " - " + btArtist);
+        } else {
+            b.setTitle(btTitle);
+            b.setArtist(btArtist);
+        }
+        if (btFullEnabled && !btFullLyric.isEmpty()) {
+            android.os.Bundle bundle = new android.os.Bundle();
+            bundle.putString("android.media.metadata.LYRICS", btFullLyric);
+            b.setExtras(bundle);
+        }
+        mediaSession.setMediaMetadata(b.build());
     }
 
     public void setListener(Listener listener) {
@@ -104,10 +139,6 @@ public final class MusicPlayer {
     public void addToQueue(com.fongmi.android.tv.music.model.MusicInfo song) {
         queue.add(song);
         for (Listener l : listeners) l.onQueueChanged();
-    }
-
-    public void addToQueue(com.fongmi.android.tv.music.model.MusicInfo song) {
-        queue.add(song);
     }
 
     public List<com.fongmi.android.tv.music.model.MusicInfo> getQueue() {

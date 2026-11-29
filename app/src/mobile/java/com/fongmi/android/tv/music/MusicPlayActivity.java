@@ -53,14 +53,19 @@ public class MusicPlayActivity extends BaseActivity {
         player = MusicPlayer.get();
         playerListener = new MusicPlayer.Listener() {
             @Override
-            public void onPosition(long p, long d) { playerView.setProgress(p, d); }
+            public void onPosition(long p, long d) {
+                playerView.setProgress(p, d);
+                pushBluetoothLine(p);
+            }
             @Override
             public void onState(boolean playing, boolean loading, boolean ended) {
                 playerView.setPlaying(playing);
             }
             @Override
             public void onTrack(String title, String artist) {
-                playerView.setTrack(title, artist);
+                MusicInfo m = player.getCurrentMusic();
+                String pic = (m != null && m.meta != null && m.meta.picUrl != null) ? m.meta.picUrl : null;
+                playerView.setTrack(pic, title, artist);
                 loadLyric();
             }
             @Override
@@ -100,7 +105,8 @@ public class MusicPlayActivity extends BaseActivity {
         MusicInfo music = q.get(index);
         player.setQueueIndex(index);
         MusicPlayback.play(this, music, () -> {
-            playerView.setTrack(music.name, music.singer);
+            String pic = (music.meta != null && music.meta.picUrl != null) ? music.meta.picUrl : null;
+            playerView.setTrack(pic, music.name, music.singer);
             loadLyric();
         });
     }
@@ -108,6 +114,9 @@ public class MusicPlayActivity extends BaseActivity {
     private void updateMode() {
         if (playerView != null) playerView.setMode(player.getMode());
     }
+
+    private com.fongmi.android.tv.music.model.LyricInfo currentLyric = new com.fongmi.android.tv.music.model.LyricInfo();
+    private int lastBtLineIndex = -1;
 
     private void loadLyric() {
         MusicInfo music = player.getCurrentMusic();
@@ -120,11 +129,35 @@ public class MusicPlayActivity extends BaseActivity {
             new com.fongmi.android.tv.music.api.NeteaseLyricApi.Callback() {
                 @Override public void onResult(com.fongmi.android.tv.music.model.LyricInfo lyric) {
                     playerView.setLyric(lyric);
+                    currentLyric = lyric;
+                    lastBtLineIndex = -1;
+                    pushBluetoothLine(player.getPosition());
                 }
                 @Override public void onError(String message) {
                     playerView.setLyric(new com.fongmi.android.tv.music.model.LyricInfo());
+                    currentLyric = new com.fongmi.android.tv.music.model.LyricInfo();
                 }
             });
+    }
+
+    /** 蓝牙歌词推送：当前行变化或整段歌词更新时推 MediaSession。 */
+    private void pushBluetoothLine(long positionMs) {
+        try {
+            boolean fullEnabled = com.fongmi.android.tv.music.store.MusicSettings.get(this).bluetoothFullLyric();
+            boolean lineEnabled = com.fongmi.android.tv.music.store.MusicSettings.get(this).bluetoothLyric();
+            MusicInfo music = player.getCurrentMusic();
+            String title = music == null ? "" : (music.name == null ? "" : music.name);
+            String artist = music == null ? "" : (music.singer == null ? "" : music.singer);
+            String fullLyric = fullEnabled ? (currentLyric.lyric == null ? "" : currentLyric.lyric) : "";
+            String activeLine = "";
+            int idx = currentLyric.lineAt(positionMs);
+            if (lineEnabled && idx >= 0) {
+                com.fongmi.android.tv.music.model.LyricInfo.LyricLine l = currentLyric.line(idx);
+                if (l != null && l.text != null && !l.text.isEmpty()) activeLine = l.text;
+            }
+            player.updateBluetoothMetadata(title, artist, activeLine, fullLyric, lineEnabled, fullEnabled);
+            lastBtLineIndex = idx;
+        } catch (Throwable ignored) { }
     }
 
     private void showQueueSheet() {

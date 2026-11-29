@@ -97,6 +97,8 @@ public class SettingsPage {
 
     private int px(int d) { return Math.round(d * this.dp); }
 
+    private int dp(int d) { return px(d); }
+
     public View build() {
         FrameLayout root = new FrameLayout(context);
         this.root = root;
@@ -571,13 +573,6 @@ public class SettingsPage {
 
     private LinearLayout.LayoutParams lp(boolean full) {
         return new LinearLayout.LayoutParams(-1, -2);
-    }
-
-    private android.graphics.drawable.GradientDrawable rounded(int color, int radius) {
-        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
-        d.setColor(color);
-        d.setCornerRadius(radius);
-        return d;
     }
 
     private String[] localMusicDirs() {

@@ -99,7 +99,7 @@ public class EqualizerActivity extends BaseActivity {
 
         // 卡4：恢复默认
         LinearLayout resetCard = card();
-        resetCard.addView(row("↺", "恢复默认均衡器", value(""), () -> {
+        resetCard.addView(menuRow("↺", "恢复默认均衡器", value(""), () -> {
             store.reset();
             Notify.show("已恢复默认均衡器");
             recreate();
