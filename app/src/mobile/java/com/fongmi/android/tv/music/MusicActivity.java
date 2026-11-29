@@ -187,8 +187,7 @@ public class MusicActivity extends BaseActivity {
             startActivity(new Intent(MusicActivity.this, com.fongmi.android.tv.music.MusicSourceManageActivity.class));
         }
         @Override public void openWebDav() {
-            // WebDAV 同步子页待建；先占位提示
-            com.fongmi.android.tv.utils.Notify.show("WebDAV 同步页开发中");
+            startActivity(new Intent(MusicActivity.this, com.fongmi.android.tv.music.WebDavSyncActivity.class));
         }
         @Override public void openPlaylists() {
             startActivity(new Intent(MusicActivity.this, PlaylistManagementActivity.class));

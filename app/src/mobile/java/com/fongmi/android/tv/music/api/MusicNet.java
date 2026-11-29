@@ -112,4 +112,44 @@ public class MusicNet {
             }
         });
     }
+
+    /** WebDAV 方法接口：返回 HTTP 状态码。 */
+    public interface StatusCallback {
+        void onStatus(int code, String message);
+        void onError(String message);
+    }
+
+    /** WebDAV PROPFIND/MKCOL/PUT（自定义方法 + Basic Auth），回调状态码。 */
+    public static void webdav(String method, String url,
+                              Map<String, String> headers, String body,
+                              StatusCallback callback) {
+        Request.Builder builder = new Request.Builder().url(url);
+        if (body != null) {
+            RequestBody rb = RequestBody.create(
+                body, MediaType.parse("application/xml; charset=utf-8"));
+            builder.method(method, rb);
+        } else {
+            builder.method(method, null);
+        }
+        if (headers != null) {
+            for (Map.Entry<String, String> e : headers.entrySet()) {
+                builder.header(e.getKey(), e.getValue());
+            }
+        }
+        builder.header("User-Agent", "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36");
+        CLIENT.newCall(builder.build()).enqueue(new okhttp3.Callback() {
+            @Override
+            public void onFailure(Call call, IOException e) {
+                callback.onError(e.getMessage() == null ? "网络请求失败" : e.getMessage());
+            }
+
+            @Override
+            public void onResponse(Call call, Response response) throws IOException {
+                int code = response.code();
+                String msg = response.message();
+                try { if (response.body() != null) response.body().close(); } catch (Exception ignored) {}
+                callback.onStatus(code, msg);
+            }
+        });
+    }
 }
