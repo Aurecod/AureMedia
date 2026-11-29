@@ -69,7 +69,8 @@ public final class MusicPlayer {
         player = new ExoPlayer.Builder(App.get())
             .setAudioAttributes(aa.build(), true)
             .setMediaSourceFactory(new androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
-                App.get(), httpFactory, new androidx.media3.extractor.DefaultExtractorsFactory()))
+                new androidx.media3.datasource.DefaultDataSource.Factory(App.get(), httpFactory),
+                new androidx.media3.extractor.DefaultExtractorsFactory()))
             .build();
         player.addListener(new Player.Listener() {
             @Override

@@ -126,10 +126,11 @@ public class DownloadPage {
 
         private void openLocal(String path) {
             try {
+                Context c = itemView.getContext();
                 Intent i = new Intent(Intent.ACTION_VIEW);
                 i.setDataAndType(android.net.Uri.fromFile(new java.io.File(path)), "audio/*");
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                row.getContext().startActivity(i);
+                c.startActivity(i);
             } catch (Throwable t) {
                 com.fongmi.android.tv.utils.Notify.show("无法打开：" + path);
             }
