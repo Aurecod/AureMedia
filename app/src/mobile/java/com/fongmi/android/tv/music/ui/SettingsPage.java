@@ -18,6 +18,7 @@ import java.util.function.Consumer;
 
 import com.fongmi.android.tv.music.store.MusicSourceRecord;
 import com.fongmi.android.tv.music.store.MusicSourceStore;
+import com.fongmi.android.tv.music.store.WebDavStore;
 
 /**
  * ★ 设置页 —— 1:1 对标 CyShineMusic /settings。
@@ -44,6 +45,7 @@ public class SettingsPage {
         void openPlaylists();
         void openDownloads();
         void openDebugLog();
+        void openWebDav();
         void showMenu(String title, String[] options, int selected, Consumer<Integer> onPick);
         void showMenuAt(View anchor, String title, String[] options, int selected, Consumer<Integer> onPick);
         void showSourceOrderSheet(String[] codes, String[] names, Consumer<String[]> onPick);
@@ -384,8 +386,8 @@ public class SettingsPage {
             prefs.getBoolean("source_file_picker", false), b -> {
                 prefs.edit().putBoolean("source_file_picker", b).apply(); onChanged.run();
             }));
-        // WebDAV 同步
-        card.addView(actionRow("☁", "WebDAV 同步", "未配置", "▸", () -> host.toast("WebDAV 同步待接入")));
+        // WebDAV 同步（6 态副标题，对齐原版 _webDavSubtitle）
+        card.addView(actionRow("☁", "WebDAV 同步", webDavSubtitle(), "▸", () -> host.openWebDav()));
         // 网络适配器
         card.addView(actionRowAt("🔌", "网络适配器", netAdapterName(), "▸", row -> host.showMenuAt(row,"网络适配器", new String[]{"自动（推荐）", "Dio IO", "Native"}, netAdapterIndex(), i -> {
                 prefs.edit().putString("net_adapter", new String[]{"system", "io", "native"}[i]).apply();
@@ -835,6 +837,17 @@ public class SettingsPage {
             case "mg": return "咪咕"; case "qs": return "汽水";
             default: return code;
         }
+    }
+
+    private String webDavSubtitle() {
+        WebDavStore s = new WebDavStore(context);
+        if (!s.isConfigured()) {
+            return s.url().isEmpty() ? "未配置" : "已连接，尚未同步";
+        }
+        long last = s.lastSyncMs();
+        if (last <= 0) return "已连接，尚未同步";
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("M-dd HH:mm", java.util.Locale.getDefault());
+        return "上次同步 " + f.format(new java.util.Date(last));
     }
 
     private String[] searchSourceNames() { return new String[]{"酷我", "酷狗", "QQ", "网易云", "咪咕", "汽水"}; }

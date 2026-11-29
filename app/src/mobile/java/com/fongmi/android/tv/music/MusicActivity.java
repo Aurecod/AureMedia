@@ -186,6 +186,10 @@ public class MusicActivity extends BaseActivity {
             // 音源管理：当前设置页即含音源管理，跳到音源 tab 逻辑 —— 打开独立页
             startActivity(new Intent(MusicActivity.this, com.fongmi.android.tv.music.MusicSourceManageActivity.class));
         }
+        @Override public void openWebDav() {
+            // WebDAV 同步子页待建；先占位提示
+            com.fongmi.android.tv.utils.Notify.show("WebDAV 同步页开发中");
+        }
         @Override public void openPlaylists() {
             startActivity(new Intent(MusicActivity.this, PlaylistManagementActivity.class));
         }
