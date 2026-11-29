@@ -61,6 +61,8 @@ public class MusicActivity extends BaseActivity {
     private MusicSourceManager manager;
     private MusicSourceStore store;
     private int currentTab = 0;
+    // 存储权限请求回调（设置页）
+    private Runnable pendingAudioGranted, pendingAudioDenied;
 
     // 设置页（音源管理）状态
     private LinearLayout sourceList;
@@ -236,6 +238,85 @@ public class MusicActivity extends BaseActivity {
         }
         @Override public void toast(String message) {
             com.fongmi.android.tv.utils.Notify.show(message);
+        }
+        @Override public boolean hasAudioPermission() {
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    return checkSelfPermission(android.Manifest.permission.READ_MEDIA_AUDIO)
+                        == android.content.pm.PackageManager.PERMISSION_GRANTED;
+                }
+                return checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            } catch (Throwable e) { return false; }
+        }
+        @Override public void requestAudioPermission(Runnable onGranted, Runnable onDenied) {
+            final String p = android.os.Build.VERSION.SDK_INT >= 33
+                ? android.Manifest.permission.READ_MEDIA_AUDIO
+                : android.Manifest.permission.READ_EXTERNAL_STORAGE;
+            requestPermissions(new String[]{p}, 1001);
+            // 结果在 onRequestPermissionsResult 里分派
+            pendingAudioGranted = onGranted;
+            pendingAudioDenied = onDenied;
+        }
+        @Override public boolean hasAllFilesPermission() {
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    return android.os.Environment.isExternalStorageManager();
+                }
+                return checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            } catch (Throwable e) { return false; }
+        }
+        @Override public void openAllFilesSettings() {
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    Intent i = new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+                    i.setData(android.net.Uri.parse("package:" + getPackageName()));
+                    startActivity(i);
+                } else {
+                    Intent i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                    i.setData(android.net.Uri.parse("package:" + getPackageName()));
+                    startActivity(i);
+                }
+            } catch (Throwable e) { toast("请在系统设置中授予存储权限"); }
+        }
+        @Override public void checkForUpdate() {
+            toast("正在检查更新，请稍候");
+            new Thread(() -> {
+                try {
+                    java.net.URL url = new java.net.URL("https://api.github.com/repos/Aurecod/AureMedia/releases/latest");
+                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) url.openConnection();
+                    c.setConnectTimeout(8000); c.setReadTimeout(8000);
+                    c.setRequestProperty("Accept", "application/vnd.github+json");
+                    c.setRequestProperty("User-Agent", "AureMedia");
+                    java.io.BufferedReader r = new java.io.BufferedReader(
+                        new java.io.InputStreamReader(c.getInputStream()));
+                    StringBuilder sb = new StringBuilder(); String line;
+                    while ((line = r.readLine()) != null) sb.append(line);
+                    org.json.JSONObject o = new org.json.JSONObject(sb.toString());
+                    String tag = o.optString("tag_name", "");
+                    String cur = com.fongmi.android.tv.BuildConfig.VERSION_NAME;
+                    runOnUiThread(() -> {
+                        if (!tag.isEmpty() && !tag.equalsIgnoreCase("v" + cur)) {
+                            String body = "最新版本：" + tag + "\n" + o.optString("name", "");
+                            new android.app.AlertDialog.Builder(MusicActivity.this)
+                                .setTitle("发现新版本")
+                                .setMessage(body)
+                                .setPositiveButton("前往下载", (d, w) -> {
+                                    try { startActivity(new Intent(Intent.ACTION_VIEW,
+                                        android.net.Uri.parse(o.optString("html_url", "https://github.com/Aurecod/AureMedia/releases")))); }
+                                    catch (Throwable e) { }
+                                })
+                                .setNegativeButton("取消", null)
+                                .show();
+                        } else {
+                            toast("未发现可用更新");
+                        }
+                    });
+                } catch (Throwable e) {
+                    runOnUiThread(() -> toast("检查更新失败，请稍后重试"));
+                }
+            }).start();
         }
     }
 
@@ -565,5 +646,17 @@ public class MusicActivity extends BaseActivity {
     protected void onDestroy() {
         if (manager != null) manager.dispose();
         super.onDestroy();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 1001) {
+            boolean granted = grantResults.length > 0 && grantResults[0]
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            if (granted && pendingAudioGranted != null) pendingAudioGranted.run();
+            else if (pendingAudioDenied != null) pendingAudioDenied.run();
+            pendingAudioGranted = null; pendingAudioDenied = null;
+        }
     }
 }

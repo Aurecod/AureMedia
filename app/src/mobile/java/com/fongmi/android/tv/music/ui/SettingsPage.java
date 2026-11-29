@@ -49,6 +49,13 @@ public class SettingsPage {
         void showLogCategories();
         void showSwitch(String label, boolean value, Consumer<Boolean> onToggle);
         void toast(String message);
+        // 存储权限（真实检测/请求）
+        boolean hasAudioPermission();
+        void requestAudioPermission(Runnable onGranted, Runnable onDenied);
+        boolean hasAllFilesPermission();
+        void openAllFilesSettings();
+        // 检查更新（真实查 GitHub Releases）
+        void checkForUpdate();
     }
 
     // 6 分区（对齐 SettingsSection enum 顺序 + title/subtitle）
@@ -439,10 +446,27 @@ public class SettingsPage {
 
     // ================= 子页 2：权限、下载与目录 =================
     private void buildDownloads(LinearLayout col) {
-        // 存储授权卡
+        // 存储授权卡（真实检测：音乐和音频 + 所有文件访问）
         addSectionHeader(col, null);
         LinearLayout permCard = card();
-        permCard.addView(actionRow("📂", "存储权限", storagePermissionLabel(), "▸", () -> host.toast("存储权限")));
+        permCard.addView(actionRow("🎵", "音乐和音频",
+            host.hasAudioPermission() ? "✓ 已授权" : "未授权", "▸", () -> {
+                if (host.hasAudioPermission()) {
+                    host.toast("已允许读取本地音乐");
+                } else {
+                    host.requestAudioPermission(
+                        () -> { host.toast("已允许读取本地音乐"); },
+                        () -> { host.toast("未允许读取本地音乐，可稍后重新授权"); });
+                }
+            }));
+        permCard.addView(actionRow("📁", "所有文件访问（兼容）",
+            host.hasAllFilesPermission() ? "✓ 已授权" : "未授权", "▸", () -> {
+                if (host.hasAllFilesPermission()) {
+                    host.toast("已允许所有文件访问");
+                } else {
+                    host.openAllFilesSettings();
+                }
+            }));
         col.addView(permCard, cardLp());
 
         // 下载卡片
@@ -518,7 +542,7 @@ public class SettingsPage {
     private void buildAbout(LinearLayout col) {
         addSectionHeader(col, null);
         LinearLayout card = card();
-        card.addView(actionRow("🔄", "检查更新", versionLabel(), "▸", () -> host.toast("正在检查更新，请稍候")));
+        card.addView(actionRow("🔄", "检查更新", versionLabel(), "▸", () -> host.checkForUpdate()));
         col.addView(card, cardLp());
     }
 
@@ -639,7 +663,7 @@ public class SettingsPage {
         if (m == 0) return 0; if (m <= 10) return 1; if (m <= 30) return 2; return 3;
     }
 
-    private String storagePermissionLabel() { return "已授权"; }
+    private String storagePermissionLabel() { return host.hasAudioPermission() ? "✓ 已授权" : "未授权"; }
     private String fileNamingName() {
         return prefs.getString("file_naming", "artist_title").equals("artist_title") ? "歌手 - 歌名" : "歌名 - 歌手";
     }
