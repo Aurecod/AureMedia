@@ -35,6 +35,8 @@ public class MusicPlayerView extends FrameLayout {
         void onNext();
         void onMode();
         void onQueue();
+        void onSleepTimer();
+        void onCoverMenu();
     }
 
     private final Context context;
@@ -47,9 +49,11 @@ public class MusicPlayerView extends FrameLayout {
     private TextView durationText;
     private SeekBar seekBar;
     private CoverView cover;
+    private LyricsPanel lyricsPanel;
     private TextView playGlyph;
     private TextView modeGlyph;
     private boolean playing;
+    private boolean showingLyrics;
     private boolean dragging;
     private long dragPosition;
 
@@ -57,7 +61,7 @@ public class MusicPlayerView extends FrameLayout {
         super(context);
         this.context = context;
         this.control = control;
-        build();
+        buildColumn();
     }
 
     public void setTrack(String title, String artist) {
@@ -66,6 +70,7 @@ public class MusicPlayerView extends FrameLayout {
     }
 
     public void setProgress(long positionMs, long durationMs) {
+        if (lyricsPanel != null) lyricsPanel.update(positionMs);
         if (dragging || durationMs <= 0) return;
         if (durationText != null) durationText.setText(format(durationMs));
         if (positionText != null) positionText.setText(format(positionMs));
@@ -80,7 +85,29 @@ public class MusicPlayerView extends FrameLayout {
         if (playGlyph != null) playGlyph.setText(isPlaying ? "❚❚" : "▶");
     }
 
-    private void build() {
+    /** 设置歌词（播放页拉取后调用）。 */
+    public void setLyric(com.fongmi.android.tv.music.model.LyricInfo lyric) {
+        if (lyricsPanel != null) lyricsPanel.setLyric(lyric);
+    }
+
+    /** 切换封面/歌词视图。 */
+    public void toggleLyrics() {
+        showingLyrics = !showingLyrics;
+        if (cover != null) cover.setVisibility(showingLyrics ? GONE : VISIBLE);
+        if (lyricsPanel != null) lyricsPanel.setVisibility(showingLyrics ? VISIBLE : GONE);
+    }
+
+    /** 更新播放模式图标（顺序/随机/单曲循环）。 */
+    public void setMode(MusicPlayer.Mode mode) {
+        if (modeGlyph == null) return;
+        switch (mode) {
+            case SHUFFLE: modeGlyph.setText("⤨"); break;
+            case REPEAT_ONE: modeGlyph.setText("↻1"); break;
+            default: modeGlyph.setText("≣"); break;
+        }
+    }
+
+    private void buildColumn() {
         setBackgroundColor(0xFF0C0C0E);
 
         LinearLayout column = new LinearLayout(context);
@@ -103,12 +130,19 @@ public class MusicPlayerView extends FrameLayout {
             android.graphics.Typeface.NORMAL));
         chrome.addView(titleText, new LinearLayout.LayoutParams(0,
             LayoutParams.WRAP_CONTENT, 1f));
+        // 定时关闭按钮（timer 胶囊）
+        TextView timer = text("⏱", 22, 0xFFF5F5F7);
+        timer.setPadding(dp(12), 0, dp(8), 0);
+        timer.setOnClickListener(v -> control.onSleepTimer());
+        chrome.addView(timer);
+        // 封面操作菜单
         TextView menu = text("⋮", 24, 0xFFF5F5F7);
-        menu.setPadding(dp(16), 0, dp(8), 0);
+        menu.setPadding(dp(8), 0, dp(8), 0);
+        menu.setOnClickListener(v -> control.onCoverMenu());
         chrome.addView(menu);
         column.addView(chrome);
 
-        // 封面区（权重 1）
+        // 封面区（权重 1）—— 封面 + 歌词面板（点击封面切换）
         FrameLayout coverWrap = new FrameLayout(context);
         coverWrap.setLayoutParams(new LinearLayout.LayoutParams(
             LayoutParams.MATCH_PARENT, 0, 1f));
@@ -116,6 +150,11 @@ public class MusicPlayerView extends FrameLayout {
         FrameLayout.LayoutParams coverLp = new FrameLayout.LayoutParams(dp(300), dp(300),
             Gravity.CENTER);
         coverWrap.addView(cover, coverLp);
+        lyricsPanel = new LyricsPanel(context);
+        lyricsPanel.setVisibility(GONE);
+        coverWrap.addView(lyricsPanel, new LayoutParams(
+            LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        cover.setOnClickListener(v -> toggleLyrics());
         column.addView(coverWrap);
 
         // 专辑名 + 歌手
@@ -177,8 +216,7 @@ public class MusicPlayerView extends FrameLayout {
         modeGlyph = text("≣", 20, 0xFFF5F5F7);
         modeGlyph.setPadding(dp(10), 0, dp(10), 0);
         modeGlyph.setOnClickListener(v -> control.onMode());
-        controls.addView(modeGlyph);
-        TextView prev = text("⏮", 30, 0xFFF5F5F7);
+        controls.addView(modeGlyph);        TextView prev = text("⏮", 30, 0xFFF5F5F7);
         prev.setPadding(dp(14), 0, dp(14), 0);
         prev.setOnClickListener(v -> control.onPrevious());
         controls.addView(prev);

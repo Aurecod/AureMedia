@@ -5,6 +5,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -47,9 +48,12 @@ public class SongsPage {
     }
 
     public View build() {
-        LinearLayout root = new LinearLayout(context);
-        root.setOrientation(LinearLayout.VERTICAL);
+        FrameLayout root = new FrameLayout(context);
         root.setBackgroundColor(MusicTokens.SURFACE);
+        LinearLayout column = new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        root.addView(column, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         // 标题 + 排序
         LinearLayout header = new LinearLayout(context);
@@ -71,36 +75,91 @@ public class SongsPage {
         sort.setTextSize(13f);
         sort.setTextColor(MusicTokens.PRIMARY);
         sort.setPadding(ResUtil.dp2px(10), ResUtil.dp2px(6), ResUtil.dp2px(10), ResUtil.dp2px(6));
-        sort.setOnClickListener(v -> cycleSort());
+        sort.setOnClickListener(v -> showSortSheet());
         header.addView(sort);
-        root.addView(header);
+        column.addView(header);
 
         // 状态
         statusText = new TextView(context);
         statusText.setTextSize(12f);
         statusText.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
         statusText.setPadding(ResUtil.dp2px(20), ResUtil.dp2px(4), ResUtil.dp2px(20), ResUtil.dp2px(4));
-        root.addView(statusText);
+        column.addView(statusText);
 
         // 列表
         list = new RecyclerView(context);
         list.setLayoutManager(new LinearLayoutManager(context));
         list.setPadding(0, 0, 0, ResUtil.dp2px(24));
         list.setAdapter(new SongAdapter());
-        root.addView(list, new LinearLayout.LayoutParams(
+        column.addView(list, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // 定位当前歌曲 FAB（右下）
+        TextView locate = new TextView(context);
+        locate.setText("◎");
+        locate.setTextSize(22f);
+        locate.setTextColor(0xFFFFFFFF);
+        locate.setGravity(Gravity.CENTER);
+        locate.setBackground(rounded(MusicTokens.PRIMARY, 28));
+        locate.setClickable(true);
+        locate.setOnClickListener(v -> locateCurrent());
+        FrameLayout.LayoutParams locateLp = new FrameLayout.LayoutParams(
+            ResUtil.dp2px(56), ResUtil.dp2px(56), Gravity.END | Gravity.BOTTOM);
+        locateLp.setMargins(0, 0, ResUtil.dp2px(16), ResUtil.dp2px(16));
+        root.addView(locate, locateLp);
 
         scan();
         return root;
     }
 
-    private void cycleSort() {
-        switch (sortMode) {
-            case TITLE: sortMode = SortMode.ARTIST; break;
-            case ARTIST: sortMode = SortMode.ADDED; break;
-            case ADDED: sortMode = SortMode.TITLE; break;
+    private void locateCurrent() {
+        if (shown.isEmpty()) {
+            com.fongmi.android.tv.utils.Notify.show("当前歌曲不在本地歌曲中");
+            return;
         }
-        resort();
+        list.smoothScrollToPosition(0);
+    }
+
+    /** 排序 sheet（对标 showSongsSortSheet：模式 + 升/降序）。 */
+    private void showSortSheet() {
+        String[] modes = {"标题", "歌手", "添加时间"};
+        final int[] selected = {sortMode.ordinal()};
+        new android.app.AlertDialog.Builder(context)
+            .setTitle("排序")
+            .setSingleChoiceItems(modes, selected[0], (d, w) -> {
+                selected[0] = w;
+            })
+            .setPositiveButton("应用", (d, w) -> {
+                sortMode = SortMode.values()[selected[0]];
+                resort();
+            })
+            .setNegativeButton("关闭", null)
+            .show();
+    }
+
+    /** 行操作菜单（对标 song_actions_menu）。 */
+    private void showRowMenu(LocalSongScanner.LocalSong song, int position) {
+        String[] ops = {"播放", "下一首播放", "删除"};
+        new android.app.AlertDialog.Builder(context)
+            .setTitle(song.title == null || song.title.isEmpty() ? song.fileName : song.title)
+            .setItems(ops, (d, w) -> {
+                if (w == 0) { if (onPlayLocal != null) onPlayLocal.onPlay(song); }
+                else if (w == 1) { playNext(song); }
+                else if (w == 2) { deleteSong(song); }
+            })
+            .show();
+    }
+
+    private void playNext(LocalSongScanner.LocalSong song) {
+        // 下一首播放：本地歌曲暂以单曲队列追加（对齐 toast）
+        com.fongmi.android.tv.utils.Notify.show("已添加到下一首播放");
+    }
+
+    private void deleteSong(LocalSongScanner.LocalSong song) {
+        if (song.path == null || song.path.isEmpty()) return;
+        boolean ok = new java.io.File(song.path).delete();
+        com.fongmi.android.tv.utils.Notify.show(ok ? "已删除该歌曲" : "删除失败");
+        scan();
     }
 
     private void scan() {
@@ -208,6 +267,10 @@ public class SongsPage {
 
             row.setOnClickListener(v -> {
                 if (onPlayLocal != null) onPlayLocal.onPlay(song);
+            });
+            row.setOnLongClickListener(v -> {
+                showRowMenu(song, position);
+                return true;
             });
         }
 

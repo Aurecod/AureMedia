@@ -134,6 +134,20 @@ public class MusicActivity extends BaseActivity {
             contentContainer.addView(wrap, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         } else if (index == 1) {
+            LinearLayout songsWrap = new LinearLayout(this);
+            songsWrap.setOrientation(LinearLayout.VERTICAL);
+            songsWrap.setBackgroundColor(MusicTokens.SURFACE);
+            LinearLayout downloadEntry = new LinearLayout(this);
+            downloadEntry.setOrientation(LinearLayout.HORIZONTAL);
+            downloadEntry.setGravity(Gravity.CENTER_VERTICAL);
+            downloadEntry.setPadding(dp(20), dp(12), dp(20), dp(4));
+            TextView dlTitle = text("下载", 15, MusicTokens.PRIMARY);
+            downloadEntry.addView(dlTitle, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView dlChevron = text("›", 20, MusicTokens.ON_SURFACE_VARIANT);
+            downloadEntry.addView(dlChevron);
+            downloadEntry.setOnClickListener(v -> showDownload());
+            songsWrap.addView(downloadEntry);
             SongsPage songsPage = new SongsPage(this, song -> {
                 // 本地歌曲：直接播放 content:// uri
                 MusicPlayer.get().play(song.dataUri, null,
@@ -141,7 +155,9 @@ public class MusicActivity extends BaseActivity {
                     song.artist == null || song.artist.isEmpty() ? "未知歌手" : song.artist);
                 startActivity(new Intent(MusicActivity.this, MusicPlayActivity.class));
             });
-            contentContainer.addView(songsPage.build(), new FrameLayout.LayoutParams(
+            songsWrap.addView(songsPage.build(), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+            contentContainer.addView(songsWrap, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         } else {
             contentContainer.addView(buildSettingsPage(), new FrameLayout.LayoutParams(
@@ -157,6 +173,10 @@ public class MusicActivity extends BaseActivity {
         contentContainer.removeAllViews();
         contentContainer.addView(page.build(), new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void showDownload() {
+        startActivity(new Intent(this, DownloadActivity.class));
     }
 
     private void playMusic(MusicInfo music) {
@@ -187,7 +207,7 @@ public class MusicActivity extends BaseActivity {
                             Notify.show("音源没有返回播放地址");
                             return;
                         }
-                        MusicPlayer.get().play(url, headersFor(music.source), music.name, music.singer);
+                        MusicPlayer.get().play(url, headersFor(music.source), music.name, music.singer, music);
                         startActivity(new Intent(MusicActivity.this, MusicPlayActivity.class));
                     });
                 }
@@ -227,6 +247,16 @@ public class MusicActivity extends BaseActivity {
         column.setOrientation(LinearLayout.VERTICAL);
         column.setPadding(dp(20), dp(24), dp(20), dp(160));
         column.setBackgroundColor(MusicTokens.SURFACE);
+
+        // 播放列表入口
+        TextView playlistTitle = text("播放列表", 20, MusicTokens.ON_SURFACE);
+        column.addView(playlistTitle);
+        Button playlistBtn = button("管理播放列表", v ->
+            startActivity(new Intent(this, PlaylistManagementActivity.class)));
+        column.addView(playlistBtn);
+        TextView divider = text("──────", 14, 0xFF3A3A3C);
+        divider.setPadding(0, dp(20), 0, dp(8));
+        column.addView(divider);
 
         TextView title = text("音乐音源（lx-music 脚本）", 20, MusicTokens.ON_SURFACE);
         column.addView(title);

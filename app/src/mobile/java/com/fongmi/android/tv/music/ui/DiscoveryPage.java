@@ -1,28 +1,26 @@
 package com.fongmi.android.tv.music.ui;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
-import androidx.recyclerview.widget.GridLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
-
+import com.fongmi.android.tv.music.api.FeaturedPlaylistApi;
+import com.fongmi.android.tv.music.model.MusicSource;
+import com.fongmi.android.tv.music.model.PlaylistSummary;
 import com.fongmi.android.tv.utils.ResUtil;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
- * ★ 发现页（排行榜）—— 对标 CyShineMusic LeaderboardsPage。
- *
- * 结构：沉浸 header（状态栏 + 72，标题「排行榜」）+ 平台切换胶囊（发现/网易云/QQ/酷狗/酷我）
- * + 板块头卡（40×40 r12 icon + 「{平台}排行榜」w700 + 收录 N 个榜单）
- * + 排行榜网格（列数按宽度 ≥1000:5 / ≥720:4 / ≥500:3 / 默认2，间距12，aspectRatio 0.82）。
+ * ★ 发现页（发现 tab）—— 对标 CyShineMusic DiscoveryContent。
+ * 平台切换胶囊 + LeaderboardSpotlight（排行榜入口 → LeaderboardsPage）+ 精选歌单网格。
  */
 public class DiscoveryPage {
 
@@ -35,12 +33,12 @@ public class DiscoveryPage {
 
     private final Context context;
     private final OnBoardTap onBoardTap;
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private String currentSource = "wy";
-    private RecyclerView grid;
-    private TextView headerTitle;
-    private TextView headerSub;
     private LinearLayout chipRow;
     private TextView[] chipLabels;
+    private LinearLayout playlistGrid;
+    private TextView playlistHeader;
 
     public DiscoveryPage(Context context, OnBoardTap onBoardTap) {
         this.context = context;
@@ -48,33 +46,27 @@ public class DiscoveryPage {
     }
 
     public View build() {
+        ScrollView scroll = new ScrollView(context);
+        scroll.setBackgroundColor(MusicTokens.SURFACE);
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(MusicTokens.SURFACE);
+        root.setPadding(dp(14), statusBarHeight() + dp(10), dp(14), dp(160));
 
-        // 沉浸 header
-        int statusBar = statusBarHeight();
-        LinearLayout header = new LinearLayout(context);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(ResUtil.dp2px(16), statusBar + ResUtil.dp2px(MusicTokens.HEADER_EXTRA_TOP),
-            ResUtil.dp2px(16), ResUtil.dp2px(8));
+        // 标题「发现」
         TextView title = new TextView(context);
-        title.setText("排行榜");
-        title.setTextSize(MusicTokens.TITLE_SIZE);
+        title.setText("发现");
+        title.setTextSize(22f);
         title.setTextColor(MusicTokens.ON_SURFACE);
-        title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+        title.setTypeface(android.graphics.Typeface.create("sans-serif-bold",
             android.graphics.Typeface.NORMAL));
-        header.addView(title, new LinearLayout.LayoutParams(0,
-            ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        root.addView(header);
+        root.addView(title);
 
-        // 平台切换胶囊（横向滚动）
+        // 平台切换胶囊
         HorizontalScrollView chipScroll = new HorizontalScrollView(context);
         chipScroll.setHorizontalScrollBarEnabled(false);
-        chipScroll.setPadding(ResUtil.dp2px(14), 0, ResUtil.dp2px(14), 0);
         chipRow = new LinearLayout(context);
         chipRow.setOrientation(LinearLayout.HORIZONTAL);
+        chipRow.setPadding(0, dp(10), 0, dp(4));
         chipLabels = new TextView[PLATFORMS.length];
         for (int i = 0; i < PLATFORMS.length; i++) {
             final int index = i;
@@ -82,58 +74,68 @@ public class DiscoveryPage {
             chip.setText(PLATFORM_LABELS[i]);
             chip.setTextSize(13f);
             chip.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
-            chip.setPadding(ResUtil.dp2px(16), ResUtil.dp2px(8), ResUtil.dp2px(16), ResUtil.dp2px(8));
+            chip.setPadding(dp(16), dp(8), dp(16), dp(8));
             chip.setBackground(rounded(0x00000000, 20));
             chip.setOnClickListener(v -> switchSource(PLATFORMS[index], index));
             chipLabels[i] = chip;
-            LinearLayout.LayoutParams chipLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            chipLp.setMargins(0, 0, ResUtil.dp2px(8), 0);
-            chipRow.addView(chip, chipLp);
+            lp.setMargins(0, 0, dp(8), 0);
+            chipRow.addView(chip, lp);
         }
         chipScroll.addView(chipRow);
         root.addView(chipScroll);
 
-        // 板块头卡
-        LinearLayout boardHeader = new LinearLayout(context);
-        boardHeader.setOrientation(LinearLayout.HORIZONTAL);
-        boardHeader.setGravity(Gravity.CENTER_VERTICAL);
-        boardHeader.setPadding(ResUtil.dp2px(14), ResUtil.dp2px(6),
-            ResUtil.dp2px(14), ResUtil.dp2px(16));
-        View icon = new View(context);
-        icon.setBackground(rounded(MusicTokens.SECONDARY_CONTAINER, MusicTokens.BOARD_ICON_RADIUS));
-        boardHeader.addView(icon, new LinearLayout.LayoutParams(
-            ResUtil.dp2px(MusicTokens.BOARD_ICON_SIZE), ResUtil.dp2px(MusicTokens.BOARD_ICON_SIZE)));
-        LinearLayout iconText = new LinearLayout(context);
-        iconText.setOrientation(LinearLayout.VERTICAL);
-        iconText.setPadding(ResUtil.dp2px(12), 0, 0, 0);
-        headerTitle = new TextView(context);
-        headerTitle.setText("网易云排行榜");
-        headerTitle.setTextSize(15f);
-        headerTitle.setTextColor(MusicTokens.ON_SURFACE);
-        headerTitle.setTypeface(android.graphics.Typeface.create("sans-serif-bold",
+        // LeaderboardSpotlight：排行榜入口（横向卡片）
+        LinearLayout spotlight = new LinearLayout(context);
+        spotlight.setOrientation(LinearLayout.HORIZONTAL);
+        spotlight.setGravity(Gravity.CENTER_VERTICAL);
+        spotlight.setBackground(rounded(MusicTokens.SURFACE_CONTAINER, 20));
+        spotlight.setPadding(dp(16), dp(14), dp(16), dp(14));
+        spotlight.setOnClickListener(v -> openLeaderboards());
+        TextView spotTitle = new TextView(context);
+        spotTitle.setText("官方排行榜");
+        spotTitle.setTextSize(15f);
+        spotTitle.setTextColor(MusicTokens.ON_SURFACE);
+        spotTitle.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
             android.graphics.Typeface.NORMAL));
-        iconText.addView(headerTitle);
-        headerSub = new TextView(context);
-        headerSub.setTextSize(11f);
-        headerSub.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
-        headerSub.setPadding(0, ResUtil.dp2px(2), 0, 0);
-        iconText.addView(headerSub);
-        boardHeader.addView(iconText, new LinearLayout.LayoutParams(0,
+        spotlight.addView(spotTitle, new LinearLayout.LayoutParams(0,
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        root.addView(boardHeader);
+        TextView spotSub = new TextView(context);
+        spotSub.setText("收录 N 个榜单 · 实时掌握流行趋势 ›");
+        spotSub.setTextSize(11f);
+        spotSub.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
+        spotlight.addView(spotSub);
+        LinearLayout.LayoutParams spotLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        spotLp.setMargins(0, dp(8), 0, dp(8));
+        root.addView(spotlight, spotLp);
 
-        // 网格
-        grid = new RecyclerView(context);
-        grid.setLayoutManager(new GridLayoutManager(context, columnsFor(context)));
-        grid.setPadding(ResUtil.dp2px(12), 0, ResUtil.dp2px(12), ResUtil.dp2px(156));
-        grid.setClipToPadding(false);
-        grid.setBackgroundColor(MusicTokens.SURFACE);
-        root.addView(grid, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        // 精选歌单标题
+        playlistHeader = new TextView(context);
+        playlistHeader.setText("精选歌单");
+        playlistHeader.setTextSize(16f);
+        playlistHeader.setTextColor(MusicTokens.ON_SURFACE);
+        playlistHeader.setTypeface(android.graphics.Typeface.create("sans-serif-bold",
+            android.graphics.Typeface.NORMAL));
+        playlistHeader.setPadding(0, dp(8), 0, dp(8));
+        root.addView(playlistHeader);
 
-        refreshGrid();
-        return root;
+        // 精选歌单网格（手动填充）
+        playlistGrid = new LinearLayout(context);
+        playlistGrid.setOrientation(LinearLayout.VERTICAL);
+        root.addView(playlistGrid);
+
+        scroll.addView(root);
+        loadFeatured();
+        return scroll;
+    }
+
+    private void openLeaderboards() {
+        android.content.Intent i = new android.content.Intent(context, LeaderboardsActivity.class);
+        i.putExtra("source", currentSource);
+        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        context.startActivity(i);
     }
 
     private void switchSource(String source, int index) {
@@ -141,31 +143,76 @@ public class DiscoveryPage {
         for (int i = 0; i < chipLabels.length; i++) {
             chipLabels[i].setTextColor(i == index ? MusicTokens.PRIMARY : MusicTokens.ON_SURFACE_VARIANT);
         }
-        refreshGrid();
+        loadFeatured();
     }
 
-    private void refreshGrid() {
-        List<LeaderboardCatalog.Board> boards = LeaderboardCatalog.forSource(currentSource);
-        if (headerTitle != null) {
-            String label = platformLabel(currentSource);
-            headerTitle.setText(label + "排行榜");
-            headerSub.setText("收录 " + boards.size() + " 个榜单 · 实时掌握流行趋势");
+    private void loadFeatured() {
+        playlistGrid.removeAllViews();
+        playlistHeader.setText("精选歌单 · 加载中");
+        FeaturedPlaylistApi.load(musicSource(currentSource), 1, 20,
+            FeaturedPlaylistApi.defaultCategory(musicSource(currentSource)),
+            new FeaturedPlaylistApi.Callback() {
+                @Override
+                public void onResult(List<PlaylistSummary> playlists) {
+                    handler.post(() -> renderFeatured(playlists));
+                }
+                @Override
+                public void onError(String message) {
+                    handler.post(() -> {
+                        playlistHeader.setText("精选歌单 · " + message);
+                    });
+                }
+            });
+    }
+
+    private void renderFeatured(List<PlaylistSummary> playlists) {
+        playlistHeader.setText("精选歌单");
+        playlistGrid.removeAllViews();
+        if (playlists == null || playlists.isEmpty()) {
+            TextView empty = new TextView(context);
+            empty.setText("暂时没有精选歌单\n换个分类，或稍后再来");
+            empty.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
+            empty.setTextSize(13f);
+            empty.setGravity(Gravity.CENTER);
+            empty.setPadding(0, dp(32), 0, dp(32));
+            playlistGrid.addView(empty);
+            return;
         }
-        if (grid != null) {
-            grid.setAdapter(new BoardAdapter(boards, onBoardTap));
+        int columns = columnsFor(context);
+        for (int row = 0; row < (playlists.size() + columns - 1) / columns; row++) {
+            LinearLayout rowWrap = new LinearLayout(context);
+            rowWrap.setOrientation(LinearLayout.HORIZONTAL);
+            for (int col = 0; col < columns; col++) {
+                int idx = row * columns + col;
+                if (idx >= playlists.size()) break;
+                PlaylistSummary p = playlists.get(idx);
+                PlaylistSummaryCard card = new PlaylistSummaryCard(context, p);
+                card.setOnTap(pl -> { /* 点击歌单：进详情（可后续接） */ });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                lp.setMargins(col == 0 ? 0 : dp(6), dp(6), 0, dp(6));
+                rowWrap.addView(card, lp);
+            }
+            playlistGrid.addView(rowWrap);
         }
     }
 
-    private String platformLabel(String source) {
-        for (int i = 0; i < PLATFORMS.length; i++) {
-            if (PLATFORMS[i].equals(source)) return PLATFORM_LABELS[i];
+    private MusicSource musicSource(String code) {
+        switch (code) {
+            case "tx": return MusicSource.TX;
+            case "kg": return MusicSource.KG;
+            case "kw": return MusicSource.KW;
+            default: return MusicSource.WY;
         }
-        return "网易云";
     }
 
     private int statusBarHeight() {
         int id = context.getResources().getIdentifier("status_bar_height", "dimen", "android");
         return id > 0 ? context.getResources().getDimensionPixelSize(id) : 0;
+    }
+
+    private int dp(int v) {
+        return ResUtil.dp2px(v);
     }
 
     private static int columnsFor(Context context) {
@@ -179,45 +226,7 @@ public class DiscoveryPage {
     private android.graphics.drawable.GradientDrawable rounded(int color, int radius) {
         android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
         d.setColor(color);
-        d.setCornerRadius(ResUtil.dp2px(radius));
+        d.setCornerRadius(dp(radius));
         return d;
-    }
-
-    private static class BoardAdapter extends RecyclerView.Adapter<BoardAdapter.VH> {
-        private final List<LeaderboardCatalog.Board> boards;
-        private final OnBoardTap onBoardTap;
-
-        BoardAdapter(List<LeaderboardCatalog.Board> boards, OnBoardTap onBoardTap) {
-            this.boards = boards;
-            this.onBoardTap = onBoardTap;
-        }
-
-        @Override
-        public VH onCreateViewHolder(ViewGroup parent, int viewType) {
-            LeaderboardCardView card = new LeaderboardCardView(parent.getContext(), null, 0);
-            return new VH(card);
-        }
-
-        @Override
-        public void onBindViewHolder(VH holder, int position) {
-            LeaderboardCatalog.Board board = boards.get(position);
-            holder.card.setBoard(board);
-            holder.card.setOnBoardTap(v -> {
-                if (onBoardTap != null) onBoardTap.onTap(board);
-            });
-        }
-
-        @Override
-        public int getItemCount() {
-            return boards.size();
-        }
-
-        static class VH extends RecyclerView.ViewHolder {
-            final LeaderboardCardView card;
-            VH(LeaderboardCardView card) {
-                super(card);
-                this.card = card;
-            }
-        }
     }
 }

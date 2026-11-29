@@ -10,20 +10,27 @@ import androidx.media3.exoplayer.ExoPlayer;
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.player.PlayerHelper;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
  * ★ 音乐播放引擎（ExoPlayer 单例，对标 CyShineMusic player_audio_handler）。
- * 播放/暂停/seek/进度/状态回调；headers（平台 Referer/UA）经 RequestMetadata extras。
+ * 播放/暂停/seek/进度/状态回调；headers（平台 Referer/UA）经 RequestMetadata extras；
+ * 队列 + 播放模式（sequence 顺序 / shuffle 随机 / repeatOne 单曲循环）。
  */
 public final class MusicPlayer {
+
+    public enum Mode { SEQUENCE, SHUFFLE, REPEAT_ONE }
 
     public interface Listener {
         void onPosition(long positionMs, long durationMs);
         void onState(boolean playing, boolean loading, boolean ended);
         void onTrack(String title, String artist);
         void onError(String message);
+        void onQueueChanged();
+        void onModeChanged(Mode mode);
     }
 
     private static MusicPlayer instance;
@@ -35,7 +42,11 @@ public final class MusicPlayer {
 
     private final ExoPlayer player;
     private Listener listener;
+    private com.fongmi.android.tv.music.model.MusicInfo currentMusic;
     private long lastPosition;
+    private final List<com.fongmi.android.tv.music.model.MusicInfo> queue = new ArrayList<>();
+    private int queueIndex = -1;
+    private Mode mode = Mode.SEQUENCE;
 
     private MusicPlayer() {
         player = new ExoPlayer.Builder(App.get()).build();
@@ -66,7 +77,76 @@ public final class MusicPlayer {
         this.listener = listener;
     }
 
+    // ---- 队列 ----
+
+    /** 设置队列（点单曲时 [song]；点播放全部时全部列表）。 */
+    public void setQueue(List<com.fongmi.android.tv.music.model.MusicInfo> songs, int startIndex) {
+        queue.clear();
+        if (songs != null) queue.addAll(songs);
+        queueIndex = (songs != null && !songs.isEmpty()) ? Math.max(0, startIndex) : -1;
+        if (listener != null) listener.onQueueChanged();
+    }
+
+    /** 将歌曲加入队列末尾。 */
+    public void addToQueue(com.fongmi.android.tv.music.model.MusicInfo song) {
+        queue.add(song);
+        if (listener != null) listener.onQueueChanged();
+    }
+
+    public List<com.fongmi.android.tv.music.model.MusicInfo> getQueue() {
+        return queue;
+    }
+
+    public int getQueueIndex() {
+        return queueIndex;
+    }
+
+    public void setQueueIndex(int index) {
+        this.queueIndex = index;
+        if (listener != null) listener.onQueueChanged();
+    }
+
+    public Mode getMode() {
+        return mode;
+    }
+
+    /** 循环切换播放模式：顺序 → 随机 → 单曲循环 → 顺序。 */
+    public Mode cycleMode() {
+        switch (mode) {
+            case SEQUENCE: mode = Mode.SHUFFLE; break;
+            case SHUFFLE: mode = Mode.REPEAT_ONE; break;
+            default: mode = Mode.SEQUENCE; break;
+        }
+        if (listener != null) listener.onModeChanged(mode);
+        return mode;
+    }
+
+    /** 计算下一首队列下标（-1 表示无）。shuffle 随机、repeatOne 留在当前。 */
+    public int nextIndex() {
+        if (queue.isEmpty() || queueIndex < 0) return -1;
+        if (mode == Mode.REPEAT_ONE) return queueIndex;
+        if (mode == Mode.SHUFFLE) {
+            return (queue.size() <= 1) ? queueIndex : (int) (Math.random() * queue.size());
+        }
+        int next = queueIndex + 1;
+        return next < queue.size() ? next : -1;
+    }
+
+    /** 计算上一首队列下标（-1 表示无）。 */
+    public int prevIndex() {
+        if (queue.isEmpty() || queueIndex < 0) return -1;
+        if (mode == Mode.REPEAT_ONE) return queueIndex;
+        int prev = queueIndex - 1;
+        return prev >= 0 ? prev : -1;
+    }
+
     public void play(String url, Map<String, String> headers, String title, String artist) {
+        play(url, headers, title, artist, null);
+    }
+
+    public void play(String url, Map<String, String> headers, String title, String artist,
+                     com.fongmi.android.tv.music.model.MusicInfo musicInfo) {
+        this.currentMusic = musicInfo;
         Map<String, String> safeHeaders = headers == null ? new HashMap<>() : headers;
         MediaItem.RequestMetadata metadata = new MediaItem.RequestMetadata.Builder()
             .setMediaUri(Uri.parse(url))
@@ -84,6 +164,10 @@ public final class MusicPlayer {
         player.prepare();
         player.play();
         if (listener != null) listener.onTrack(title, artist);
+    }
+
+    public com.fongmi.android.tv.music.model.MusicInfo getCurrentMusic() {
+        return currentMusic;
     }
 
     public void toggle() {

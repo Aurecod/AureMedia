@@ -157,7 +157,7 @@ public class LeaderboardDetailActivity extends BaseActivity {
                             return;
                         }
                         statusText.setText("");
-                        MusicPlayer.get().play(url, headersFor(music.source), music.name, music.singer);
+                        MusicPlayer.get().play(url, headersFor(music.source), music.name, music.singer, music);
                         startActivity(new Intent(LeaderboardDetailActivity.this, MusicPlayActivity.class));
                     });
                 }

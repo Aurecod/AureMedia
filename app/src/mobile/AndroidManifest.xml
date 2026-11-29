@@ -102,6 +102,30 @@
             android:theme="@style/Theme.App"
             android:configChanges="orientation|screenSize|keyboardHidden" />
 
+        <activity
+            android:name=".music.PlaylistDetailActivity"
+            android:exported="false"
+            android:theme="@style/Theme.App"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+
+        <activity
+            android:name=".music.PlaylistManagementActivity"
+            android:exported="false"
+            android:theme="@style/Theme.App"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+
+        <activity
+            android:name=".music.DownloadActivity"
+            android:exported="false"
+            android:theme="@style/Theme.App"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+
+        <activity
+            android:name=".music.LeaderboardsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.App"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+
         <activity-alias
             android:name=".ui.activity.HomeActivityCurrent"
             android:enabled="true"
