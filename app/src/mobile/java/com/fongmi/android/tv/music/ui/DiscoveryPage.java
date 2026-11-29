@@ -133,7 +133,8 @@ public class DiscoveryPage {
         TextView expand = text("▾", 16, MusicTokens.ON_SURFACE_VARIANT, 400);
         platformBtn.addView(expand);
         platformBtn.setOnClickListener(v -> showPlatformMenu());
-        toolbar.addView(platformBtn);
+        // ★ 平台按钮位置（platform_button_on_left）：右侧模式先占位，待搜索框之后插入
+        if (platformOnLeft()) toolbar.addView(platformBtn);
 
         // 搜索框（点击进入搜索页）
         LinearLayout searchBar = new LinearLayout(context);
@@ -154,6 +155,8 @@ public class DiscoveryPage {
             0, dp(52), 1f);
         searchLp.setMargins(dp(10), 0, 0, 0);
         toolbar.addView(searchBar, searchLp);
+        // ★ 平台按钮默认在右：搜索框之后插入
+        if (!platformOnLeft()) toolbar.addView(platformBtn);
 
         // toolbar 悬浮：不加入 root（root 顶部已留出 toolbar 高度），由 wrapper 顶层承载
 
@@ -281,6 +284,11 @@ public class DiscoveryPage {
     }
 
     /** 原版 preview 卡宽 = min(336, max(286, 屏宽-28))。 */
+    /** ★ 平台按钮位置（platform_button_on_left，原版默认 false=右侧）。 */
+    private boolean platformOnLeft() {
+        return com.fongmi.android.tv.music.store.MusicSettings.get(context).platformButtonOnLeft();
+    }
+
     private int spotCardWidth() {
         int screenDp = ResUtil.getScreenWidth(context) / Math.max(1, ResUtil.dp2px(1));
         return dp(Math.min(336, Math.max(286, screenDp - 28)));

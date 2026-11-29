@@ -56,6 +56,8 @@ public class MusicActivity extends BaseActivity {
     private ActivityMusicBinding mBinding;
     private SideNavController sideNav;
     private FloatingNavBar navBar;
+    private android.widget.LinearLayout navTopTabs;
+    private android.widget.TextView[] navTopLabels;
     private FrameLayout contentContainer;
     private SettingsPage activeSettingsPage;
 
@@ -89,6 +91,8 @@ public class MusicActivity extends BaseActivity {
 
     @Override
     protected void initView(Bundle savedInstanceState) {
+        // ★ 主题模式（theme_mode）：light/dark 两套 token，在构建任何 UI 前生效
+        MusicTokens.applyThemeMode(com.fongmi.android.tv.music.store.MusicSettings.get(this).themeMode());
         manager = new MusicSourceManager();
         store = new MusicSourceStore(this);
         sideNav = SideNavController.attach(this, mBinding.getRoot(), mBinding.sideNavRoot.getRoot(), "music", id -> {
@@ -112,6 +116,9 @@ public class MusicActivity extends BaseActivity {
             Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         navLp.bottomMargin = MusicTokens.dp(this, 21);
         root.addView(navBar, navLp);
+        // ★ 导航模式（nav_mode）：floating=底部悬浮胶囊（原版默认）；native=顶部标签栏，隐藏底栏
+        navBar.setVisibility(nativeNav ? View.GONE : View.VISIBLE);
+        if (nativeNav) buildNativeTabRow();
 
         // ★ 悬浮 mini player：恒定位置，dock 上方（宽=dock-74，高 50，圆角胶囊）
         MiniPlayerBar miniPlayer = new MiniPlayerBar(this, () ->
@@ -131,9 +138,49 @@ public class MusicActivity extends BaseActivity {
     protected void initEvent() {
     }
 
+    private int statusBarHeight() {
+        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        return id > 0 ? getResources().getDimensionPixelSize(id) : 0;
+    }
+
+    /** ★ native 导航模式：顶部标签栏（原版 AppNavigationMode.native）。 */    private void buildNativeTabRow() {
+        navTopTabs = new android.widget.LinearLayout(this);
+        navTopTabs.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        navTopTabs.setBackgroundColor(MusicTokens.SURFACE);
+        navTopTabs.setPadding(0, statusBarHeight(), 0, 0);
+        FrameLayout root = mBinding.getRoot();
+        navTopLabels = new android.widget.TextView[3];
+        String[] names = {"发现", "歌曲", "设置"};
+        for (int i = 0; i < 3; i++) {
+            final int idx = i;
+            android.widget.TextView label = new android.widget.TextView(this);
+            label.setText(names[i]);
+            label.setTextSize(15f);
+            label.setGravity(android.view.Gravity.CENTER);
+            label.setPadding(MusicTokens.dp(this, 20), MusicTokens.dp(this, 8),
+                MusicTokens.dp(this, 20), MusicTokens.dp(this, 14));
+            label.setOnClickListener(v -> switchTab(idx));
+            navTopLabels[i] = label;
+            navTopTabs.addView(label, new android.widget.LinearLayout.LayoutParams(0,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        root.addView(navTopTabs, new FrameLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+    }
+
     private void switchTab(int index) {
         currentTab = index;
         navBar.setSelected(index);
+        // ★ native 模式：顶部标签栏选中态（主色 + 加粗）
+        if (navTopLabels != null) {
+            for (int i = 0; i < navTopLabels.length; i++) {
+                boolean sel = i == index;
+                navTopLabels[i].setTextColor(sel ? MusicTokens.PRIMARY : MusicTokens.ON_SURFACE_VARIANT);
+                navTopLabels[i].setTypeface(null, sel
+                    ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+            }
+        }
         contentContainer.removeAllViews();
         if (index == 0) {
             // 发现 tab：DiscoveryPage 自带标题 + 平台菜单 + 搜索框 + 排行榜 + 精选歌单

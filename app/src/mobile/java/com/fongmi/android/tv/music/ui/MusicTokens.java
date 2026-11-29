@@ -22,23 +22,57 @@ public final class MusicTokens {
     public static final int PRIMARY_CONTAINER = 0xFF00497D;
     public static final int ON_PRIMARY_CONTAINER = 0xFFD1E4FF;
 
-    public static final int SECONDARY_CONTAINER = 0xFF3B4A63;
     public static final int ON_SECONDARY_CONTAINER = 0xFFD6E3FF;
     public static final int TERTIARY_CONTAINER = 0xFF4F3B5A;
     public static final int TERTIARY = 0xFFE8BBFF;
     public static final int ON_TERTIARY_CONTAINER = 0xFFFFD8F8;
 
-    public static final int SURFACE = 0xFF101012;
-    public static final int SURFACE_LOWEST = 0xFF0C0C0E;
-    public static final int SURFACE_LOW = 0xFF1C1C1E;
-    public static final int SURFACE_CONTAINER = 0xFF242426;
-    public static final int SURFACE_HIGH = 0xFF2C2C2E;
-    public static final int SURFACE_HIGHEST = 0xFF363639;
+    public static int SURFACE = 0xFF101012;
+    public static int SURFACE_LOWEST = 0xFF0C0C0E;
+    public static int SURFACE_LOW = 0xFF1C1C1E;
+    public static int SURFACE_CONTAINER = 0xFF242426;
+    public static int SURFACE_HIGH = 0xFF2C2C2E;
+    public static int SURFACE_HIGHEST = 0xFF363639;
 
-    public static final int ON_SURFACE = 0xFFF5F5F7;
-    public static final int ON_SURFACE_VARIANT = 0xFFAEAEB2;
-    public static final int OUTLINE = 0xFF8E8E93;
-    public static final int OUTLINE_VARIANT = 0xFF3A3A3C;
+    public static int ON_SURFACE = 0xFFF5F5F7;
+    public static int ON_SURFACE_VARIANT = 0xFFAEAEB2;
+    public static int OUTLINE = 0xFF8E8E93;
+    public static int OUTLINE_VARIANT = 0xFF3A3A3C;
+    public static int SECONDARY_CONTAINER = 0xFF3B4A63;
+
+    /**
+     * ★ 主题模式（theme_mode）真生效：light/dark 两套 token。
+     * system 跟随 {@link android.os.Build.VERSION} 的 dark-mode 配置。
+     */
+    public static void applyThemeMode(String mode) {
+        boolean light = "light".equals(mode) || ("system".equals(mode) && isSystemLight());
+        if (light) {
+            SURFACE = 0xFFFCFCFC; SURFACE_LOWEST = 0xFFF6F6F8;
+            SURFACE_LOW = 0xFFF2F2F5; SURFACE_CONTAINER = 0xFFE9E9ED;
+            SURFACE_HIGH = 0xFFE0E0E4; SURFACE_HIGHEST = 0xFFD6D6DA;
+            ON_SURFACE = 0xFF101014; ON_SURFACE_VARIANT = 0xFF6E6E73;
+            OUTLINE = 0xFFC7C7CC; OUTLINE_VARIANT = 0xFFE5E5EA;
+            SECONDARY_CONTAINER = 0xFFDCE7F5;
+        } else {
+            SURFACE = 0xFF101012; SURFACE_LOWEST = 0xFF0C0C0E;
+            SURFACE_LOW = 0xFF1C1C1E; SURFACE_CONTAINER = 0xFF242426;
+            SURFACE_HIGH = 0xFF2C2C2E; SURFACE_HIGHEST = 0xFF363639;
+            ON_SURFACE = 0xFFF5F5F7; ON_SURFACE_VARIANT = 0xFFAEAEB2;
+            OUTLINE = 0xFF8E8E93; OUTLINE_VARIANT = 0xFF3A3A3C;
+            SECONDARY_CONTAINER = 0xFF3B4A63;
+        }
+    }
+
+    private static boolean isSystemLight() {
+        try {
+            int night = android.provider.Settings.Secure.getInt(
+                android.app.AppGlobals.getApplicationContext().getContentResolver(),
+                "ui_night_mode");
+            return night != android.app.UiModeManager.MODE_NIGHT_YES;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
 
     // ---- 尺寸（dp）----
     public static final int CARD_RADIUS = 20;
