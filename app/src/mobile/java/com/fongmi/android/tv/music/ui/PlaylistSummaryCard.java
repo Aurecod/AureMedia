@@ -12,8 +12,9 @@ import com.fongmi.android.tv.music.model.PlaylistSummary;
 import com.fongmi.android.tv.utils.ResUtil;
 
 /**
- * ★ 精选歌单卡片 —— 对标 CyShineMusic _PlaylistGridCard。
- * 封面 1:1 圆角 + 名称（2 行）+ 创建者 · 播放数。
+ * ★ 精选歌单卡片 —— 对标 CyShineMusic _PlaylistDiscoveryCard（瀑布流卡）。
+ * 封面贴顶（上两角圆 18，高=列宽/coverRatio）+ 文本区 padding(13,12,13,13)：
+ * 名称 13.5 w600 maxLines2 高38 + 5px + 元信息 11px。圆角 18。
  */
 public class PlaylistSummaryCard extends FrameLayout {
 
@@ -24,63 +25,90 @@ public class PlaylistSummaryCard extends FrameLayout {
     private final Context context;
     private final PlaylistSummary playlist;
 
-    public PlaylistSummaryCard(Context context, PlaylistSummary playlist) {
+    public PlaylistSummaryCard(Context context, PlaylistSummary playlist, float coverRatio, int columnWidth) {
         super(context);
         this.context = context;
         this.playlist = playlist;
-        build();
+        build(coverRatio, columnWidth);
     }
 
     public void setOnTap(OnTap onTap) {
         setOnClickListener(v -> { if (onTap != null) onTap.onClick(playlist); });
     }
 
-    private void build() {
-        setBackground(rounded(MusicTokens.SURFACE_CONTAINER, MusicTokens.CARD_RADIUS));
+    private void build(float coverRatio, int columnWidth) {
+        setBackground(rounded(MusicTokens.SURFACE_CONTAINER, 18));
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
-        column.setPadding(dp(8), dp(8), dp(8), dp(8));
         addView(column, new LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // 封面（1:1，圆角裁剪，Glide 加载网络图，失败回退文字）
+        // 封面贴顶：上两角圆 18，高 = 列宽/coverRatio
+        int coverH = (int) (columnWidth / Math.max(0.1f, coverRatio));
         FrameLayout cover = new FrameLayout(context);
-        cover.setBackground(rounded(MusicTokens.SECONDARY_CONTAINER, MusicTokens.CARD_RADIUS - 4));
+        GradientDrawable coverBg = new GradientDrawable();
+        coverBg.setColor(0xFF2C2C2E);
+        coverBg.setCornerRadii(new float[]{
+            dp(18), dp(18), dp(18), dp(18), 0, 0, 0, 0});
+        cover.setBackground(coverBg);
         ImageView coverImg = new ImageView(context);
         coverImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        coverImg.setClipToOutline(true);
-        coverImg.setBackground(rounded(MusicTokens.SECONDARY_CONTAINER, MusicTokens.CARD_RADIUS - 4));
-        coverImg.setLayoutParams(new FrameLayout.LayoutParams(
+        cover.addView(coverImg, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        cover.addView(coverImg);
         String coverUrl = playlist == null || playlist.coverUrl == null ? "" : playlist.coverUrl;
-        com.fongmi.android.tv.utils.ImgUtil.load(
-            playlist == null || playlist.name == null ? "" : playlist.name,
-            coverUrl, coverImg);
+        String name = playlist == null || playlist.name == null ? "" : playlist.name;
+        com.fongmi.android.tv.utils.ImgUtil.load(name, coverUrl, coverImg);
         column.addView(cover, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+            ViewGroup.LayoutParams.MATCH_PARENT, coverH));
 
-        // 名称（2 行）+ 创建者
-        TextView name = new TextView(context);
-        name.setText(playlist == null || playlist.name == null ? "" : playlist.name);
-        name.setTextColor(MusicTokens.ON_SURFACE);
-        name.setTextSize(13f);
-        name.setMaxLines(2);
-        name.setPadding(0, dp(6), 0, 0);
-        column.addView(name);
+        // 文本区 padding(13,12,13,13)
+        LinearLayout textCol = new LinearLayout(context);
+        textCol.setOrientation(LinearLayout.VERTICAL);
+        textCol.setPadding(dp(13), dp(12), dp(13), dp(13));
 
+        // 名称 13.5 w600 maxLines2（高 38）
+        TextView nameView = new TextView(context);
+        nameView.setText(name);
+        nameView.setTextColor(MusicTokens.ON_SURFACE);
+        nameView.setTextSize(13.5f);
+        nameView.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+            android.graphics.Typeface.NORMAL));
+        nameView.setMaxLines(2);
+        nameView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        nameView.setLineSpacing(0, 1.12f);
+        textCol.addView(nameView, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(38)));
+
+        // 元信息 11px（creator / N首 / 播放次数 / {平台}精选）
         TextView sub = new TextView(context);
-        String creator = playlist == null || playlist.creator == null ? "" : playlist.creator;
-        String count = playlist != null && playlist.playCount > 0
-            ? " · " + formatCount(playlist.playCount) : "";
-        sub.setText((creator.isEmpty() ? "未知" : creator) + count);
+        sub.setText(summaryMeta());
         sub.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
-        sub.setTextSize(10.5f);
-        sub.setPadding(0, dp(2), 0, 0);
-        column.addView(sub);
+        sub.setTextSize(11f);
+        sub.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+            android.graphics.Typeface.NORMAL));
+        sub.setSingleLine(true);
+        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        subLp.setMargins(0, dp(5), 0, 0);
+        textCol.addView(sub, subLp);
+
+        column.addView(textCol, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    private String summaryMeta() {
+        if (playlist == null) return "";
+        if (playlist.creator != null && !playlist.creator.trim().isEmpty()) {
+            return playlist.creator.trim();
+        }
+        if (playlist.trackCount > 0) return playlist.trackCount + " 首";
+        if (playlist.playCount > 0) return formatCount(playlist.playCount) + " 次播放";
+        return (playlist.source == null ? "平台" : playlist.source.getLabel()) + "精选";
     }
 
     private static String formatCount(int n) {
+        if (n >= 100000000) return (n / 100000000f) + "亿";
         if (n >= 10000) return (n / 10000f) + "万";
         return String.valueOf(n);
     }

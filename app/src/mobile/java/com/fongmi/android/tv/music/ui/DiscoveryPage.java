@@ -44,6 +44,10 @@ public class DiscoveryPage {
     private LinearLayout playlistGrid;
     private TextView playlistHeader;
     private ScrollView scroll;
+    private LinearLayout leftCol;
+    private LinearLayout rightCol;
+    private float leftH;
+    private float rightH;
     private int featuredPage = 1;
     private boolean featuredLoading = false;
     private boolean featuredHasMore = true;
@@ -62,7 +66,7 @@ public class DiscoveryPage {
         scroll.setBackgroundColor(MusicTokens.SURFACE);
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(14), statusBarHeight() + dp(10), dp(14), dp(160));
+        root.setPadding(dp(12), statusBarHeight() + dp(10), dp(12), dp(160));
 
         // ★ ShellSectionHeader：标题「发现」22px w600
         TextView title = new TextView(context);
@@ -174,14 +178,17 @@ public class DiscoveryPage {
         spotScroll.addView(spotRow);
         root.addView(spotScroll);
 
-        // 精选歌单标题
+        // 精选歌单标题（原版：spotlight 下方 SizedBox 20 + 标题 padding(2,0,2,10) titleMedium 16 w700）
+        View gapBefore = new View(context);
+        root.addView(gapBefore, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(20)));
         playlistHeader = new TextView(context);
         playlistHeader.setText("精选歌单");
         playlistHeader.setTextSize(16f);
         playlistHeader.setTextColor(MusicTokens.ON_SURFACE);
         playlistHeader.setTypeface(android.graphics.Typeface.create("sans-serif-bold",
             android.graphics.Typeface.NORMAL));
-        playlistHeader.setPadding(0, dp(8), 0, dp(8));
+        playlistHeader.setPadding(dp(2), 0, dp(2), dp(10));
         root.addView(playlistHeader);
 
         // 精选歌单网格（手动填充）
@@ -327,37 +334,59 @@ public class DiscoveryPage {
         updateLoadMore();
     }
 
-    /** 追加精选歌单行到网格。clear=true 时先清空（首屏）。 */
+    /** 瀑布流：两列（原版 gridWidth<700→2 列），间距 10，封面高=列宽/coverRatio。 */
     private void renderRows(List<PlaylistSummary> playlists, boolean clear) {
-        if (clear) playlistGrid.removeAllViews();
-        int columns = columnsFor(context);
-        for (int row = 0; row < (playlists.size() + columns - 1) / columns; row++) {
-            LinearLayout rowWrap = new LinearLayout(context);
-            rowWrap.setOrientation(LinearLayout.HORIZONTAL);
-            for (int col = 0; col < columns; col++) {
-                int idx = row * columns + col;
-                if (idx >= playlists.size()) break;
-                PlaylistSummary p = playlists.get(idx);
-                PlaylistSummaryCard card = new PlaylistSummaryCard(context, p);
-                card.setOnTap(pl -> {
-                    // 点精选歌单 → 打开歌单详情（kind=playlist）
-                    android.content.Intent i = new android.content.Intent(
-                        context, com.fongmi.android.tv.music.LeaderboardDetailActivity.class);
-                    i.putExtra("boardId", pl.id);
-                    i.putExtra("boardName", pl.name == null ? "" : pl.name);
-                    i.putExtra("source", pl.source == null ? "wy" : pl.source.getCode());
-                    i.putExtra("kind", "playlist");
-                    i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                    context.startActivity(i);
-                });
-                int colW = (ResUtil.getScreenWidth(context) - dp(28) - dp(6) * (columns - 1)) / columns;
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
-                    colW + dp(54), 1f);
-                lp.setMargins(col == 0 ? 0 : dp(6), dp(6), 0, dp(6));
-                rowWrap.addView(card, lp);
-            }
-            playlistGrid.addView(rowWrap);
+        if (clear) {
+            playlistGrid.removeAllViews();
+            leftH = 0;
+            rightH = 0;
+            LinearLayout masonry = new LinearLayout(context);
+            masonry.setOrientation(LinearLayout.HORIZONTAL);
+            leftCol = new LinearLayout(context);
+            leftCol.setOrientation(LinearLayout.VERTICAL);
+            rightCol = new LinearLayout(context);
+            rightCol.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams lLp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            lLp.setMargins(0, 0, dp(5), 0);
+            masonry.addView(leftCol, lLp);
+            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            rLp.setMargins(dp(5), 0, 0, 0);
+            masonry.addView(rightCol, rLp);
+            playlistGrid.addView(masonry);
         }
+        if (leftCol == null || rightCol == null) return;
+        int contentW = ResUtil.getScreenWidth(context) - dp(12) * 2;
+        int colW = (contentW - dp(10)) / 2;
+        float[] ratios = {0.76f, 0.88f, 1f, 1.12f, 1.24f};
+        for (PlaylistSummary p : playlists) {
+            float ratio = ratios[Math.abs(p.id.hashCode()) % ratios.length];
+            int cardH = (int) (colW / ratio) + dp(82);
+            PlaylistSummaryCard card = new PlaylistSummaryCard(context, p, ratio, colW);
+            card.setOnTap(pl -> openPlaylistDetail(pl));
+            LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, cardH);
+            cardLp.setMargins(0, 0, 0, dp(10));
+            if (leftH <= rightH) {
+                leftCol.addView(card, cardLp);
+                leftH += cardH + dp(10);
+            } else {
+                rightCol.addView(card, cardLp);
+                rightH += cardH + dp(10);
+            }
+        }
+    }
+
+    private void openPlaylistDetail(PlaylistSummary pl) {
+        android.content.Intent i = new android.content.Intent(
+            context, com.fongmi.android.tv.music.LeaderboardDetailActivity.class);
+        i.putExtra("boardId", pl.id);
+        i.putExtra("boardName", pl.name == null ? "" : pl.name);
+        i.putExtra("source", pl.source == null ? "wy" : pl.source.getCode());
+        i.putExtra("kind", "playlist");
+        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        context.startActivity(i);
     }
 
     /** 底部加载更多指示器。 */
