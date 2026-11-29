@@ -120,7 +120,7 @@ public class MusicSourceManageActivity extends BaseActivity {
     }
 
     private String nameOf(String id) {
-        for (MusicSourceRecord r : records) if (r.id.equals(id)) return r.name;
+        for (MusicSourceRecord r : records) if (r.id != null && r.id.equals(id)) return r.name;
         return id;
     }
 
