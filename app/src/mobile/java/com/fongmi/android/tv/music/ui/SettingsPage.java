@@ -753,7 +753,49 @@ public class SettingsPage {
             swatchWrap.addView(dot, dl);
         }
         row.addView(swatchWrap);
+        // 「+」自定义颜色（hex 输入）
+        android.widget.Button addBtn = new android.widget.Button(context);
+        addBtn.setText("+");
+        addBtn.setTextSize(16f);
+        addBtn.setTextColor(MusicTokens.ON_SURFACE);
+        addBtn.setAllCaps(false);
+        addBtn.setMinWidth(px(36));
+        addBtn.setMinHeight(px(36));
+        addBtn.setPadding(0, 0, 0, 0);
+        addBtn.setBackground(rounded(0x14FFFFFF, px(18)));
+        addBtn.setOnClickListener(v -> showCustomColorEditor());
+        LinearLayout.LayoutParams addLp = new LinearLayout.LayoutParams(px(36), px(36));
+        addLp.leftMargin = px(4);
+        row.addView(addBtn, addLp);
         return row;
+    }
+
+    private void showCustomColorEditor() {
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(context);
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(px(24), px(16), px(24), px(8));
+        TextView hint = new TextView(context);
+        hint.setText("输入十六进制颜色（如 #007AFF）");
+        hint.setTextSize(13f);
+        hint.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
+        box.addView(hint);
+        android.widget.EditText input = new android.widget.EditText(context);
+        input.setText("#007AFF");
+        input.setTextColor(MusicTokens.ON_SURFACE);
+        box.addView(input);
+        b.setTitle("自定义颜色");
+        b.setView(box);
+        b.setPositiveButton("应用", (d, w) -> {
+            try {
+                int color = android.graphics.Color.parseColor(input.getText().toString().trim());
+                prefs.edit().putInt("theme_seed_argb", color)
+                    .putBoolean("dynamic_color", false).apply();
+                onChanged.run();
+            } catch (Exception e) { host.toast("颜色格式无效"); }
+        });
+        b.setNegativeButton("取消", null);
+        b.show();
     }
     private String colorStyleName() {
         String s = prefs.getString("theme_color_style", "soft");

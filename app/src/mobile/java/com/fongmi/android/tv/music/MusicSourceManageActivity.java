@@ -98,6 +98,11 @@ public class MusicSourceManageActivity extends BaseActivity {
         List<String> enabledIds = store.enabledIds();
         if (sourceList == null) return;
         sourceList.removeAllViews();
+        // 「已启用 n/5」计数（对齐原版 上限 5）
+        if (statusText != null) {
+            statusText.setText("已启用 " + enabledIds.size() + "/" + MusicSourceStore.MAX_ENABLED + " · 首选："
+                + (enabledIds.isEmpty() ? "无" : nameOf(enabledIds.get(0))));
+        }
         if (records.isEmpty()) {
             TextView empty = text("尚未导入音源。\n点击下方按钮从本地文件导入 lx-music 音源脚本。",
                 14, 0xFF8A8A8E);
@@ -107,6 +112,11 @@ public class MusicSourceManageActivity extends BaseActivity {
                 sourceList.addView(buildSourceRow(record, enabledIds.contains(record.id)));
             }
         }
+    }
+
+    private String nameOf(String id) {
+        for (MusicSourceRecord r : records) if (r.id.equals(id)) return r.name;
+        return id;
     }
 
     private View buildSourceRow(MusicSourceRecord record, boolean enabled) {
