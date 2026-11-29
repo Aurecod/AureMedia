@@ -98,11 +98,11 @@ public final class MusicPlayer {
         android.media.session.MediaSession.MediaMetadata.Builder b =
             new android.media.session.MediaSession.MediaMetadata.Builder();
         if (showLine) {
-            b.putString(android.media.session.MediaSession.MediaMetadata.METADATA_KEY_TITLE, btLine);
-            b.putString(android.media.session.MediaSession.MediaMetadata.METADATA_KEY_ARTIST, btTitle + " - " + btArtist);
+            b.putString("android.media.metadata.TITLE", btLine);
+            b.putString("android.media.metadata.ARTIST", btTitle + " - " + btArtist);
         } else {
-            b.putString(android.media.session.MediaSession.MediaMetadata.METADATA_KEY_TITLE, btTitle);
-            b.putString(android.media.session.MediaSession.MediaMetadata.METADATA_KEY_ARTIST, btArtist);
+            b.putString("android.media.metadata.TITLE", btTitle);
+            b.putString("android.media.metadata.ARTIST", btArtist);
         }
         if (btFullEnabled && !btFullLyric.isEmpty()) {
             b.putString("android.media.metadata.LYRICS", btFullLyric);
