@@ -616,7 +616,11 @@ public class MusicPlatformApi {
         h.put("x-luna-is-local-user", "0");
         if (body != null) {
             h.put("Content-Type", "application/json; charset=utf-8");
-            h.put("x-ss-stub", MusicSourceCrypto.md5(body).toUpperCase());
+            try {
+                h.put("x-ss-stub", MusicSourceCrypto.md5(body).toUpperCase());
+            } catch (Exception e) {
+                h.put("x-ss-stub", "");
+            }
         }
         return h;
     }
