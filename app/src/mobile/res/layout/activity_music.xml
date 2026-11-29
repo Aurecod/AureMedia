@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/musicRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000">
+
+    <!-- 内容区（后续由 Fragment 填充） -->
+    <FrameLayout
+        android:id="@+id/musicContent"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- 占位提示（核心层移植期间） -->
+    <TextView
+        android:id="@+id/musicPlaceholder"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:text="音乐版块（CyShineMusic 移植中）"
+        android:textColor="#8A8A8E"
+        android:textSize="14sp" />
+
+    <!-- 侧边版块导航遮罩 -->
+    <View
+        android:id="@+id/musicSideOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#80000000"
+        android:visibility="gone" />
+
+    <!-- 侧边版块导航 -->
+    <LinearLayout
+        android:id="@+id/musicSideNav"
+        android:layout_width="280dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="start"
+        android:background="@drawable/bg_side_nav"
+        android:orientation="vertical"
+        android:paddingTop="40dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/musicSideVod"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_side_nav_item"
+            android:elevation="3dp"
+            android:gravity="center"
+            android:singleLine="true"
+            android:text="视频"
+            android:textColor="@color/white"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/musicSideRead"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_side_nav_item"
+            android:elevation="3dp"
+            android:gravity="center"
+            android:singleLine="true"
+            android:text="阅读"
+            android:textColor="@color/white"
+            android:textSize="16sp" />
+    </LinearLayout>
+</FrameLayout>

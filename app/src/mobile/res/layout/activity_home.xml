@@ -101,6 +101,20 @@
                     android:textSize="16sp" />
 
                 <TextView
+                    android:id="@+id/sideMusic"
+                    android:layout_width="match_parent"
+                    android:layout_height="64dp"
+                    android:layout_marginBottom="6dp"
+                    android:background="@drawable/bg_side_nav_item"
+                    android:elevation="3dp"
+                    android:gravity="center"
+                    android:singleLine="true"
+                    android:ellipsize="end"
+                    android:text="音乐"
+                    android:textColor="@color/white"
+                    android:textSize="16sp" />
+
+                <TextView
                     android:id="@+id/sideRead"
                     android:layout_width="match_parent"
                     android:layout_height="64dp"
