@@ -25,6 +25,13 @@ final class MusicSourceCrypto {
         return output.toString();
     }
 
+    /** AES-ECB-PKCS7（Java 映射 PKCS5Padding），输入原始字节，输出 Base64（对齐 CryptoUtil.aesEncryptEcbPkcs7）。 */
+    static String aesEcbPkcs7(byte[] data, byte[] key) throws Exception {
+        Cipher cipher = Cipher.getInstance("AES/ECB/PKCS5Padding");
+        cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"));
+        return Base64.encodeToString(cipher.doFinal(data), Base64.NO_WRAP);
+    }
+
     static String bytesToBase64(String jsonBytes) throws Exception {
         JSONArray array = new JSONArray(jsonBytes);
         byte[] bytes = new byte[array.length()];

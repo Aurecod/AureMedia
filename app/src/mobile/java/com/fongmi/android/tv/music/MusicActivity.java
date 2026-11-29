@@ -18,16 +18,20 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.databinding.ActivityMusicBinding;
+import com.fongmi.android.tv.music.model.MusicInfo;
 import com.fongmi.android.tv.music.model.MusicSource;
 import com.fongmi.android.tv.music.model.Quality;
 import com.fongmi.android.tv.music.source.MusicSourceManager;
 import com.fongmi.android.tv.music.source.MusicSourceMetadataParser;
 import com.fongmi.android.tv.music.store.MusicSourceRecord;
 import com.fongmi.android.tv.music.store.MusicSourceStore;
+import com.fongmi.android.tv.music.play.MusicPlayer;
 import com.fongmi.android.tv.music.ui.DiscoveryPage;
 import com.fongmi.android.tv.music.ui.FloatingNavBar;
 import com.fongmi.android.tv.music.ui.LeaderboardCatalog;
 import com.fongmi.android.tv.music.ui.MusicTokens;
+import com.fongmi.android.tv.music.ui.SearchPage;
+import com.fongmi.android.tv.music.ui.SongsPage;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
@@ -108,11 +112,36 @@ public class MusicActivity extends BaseActivity {
         navBar.setSelected(index);
         contentContainer.removeAllViews();
         if (index == 0) {
+            // 发现 tab：搜索 + 排行榜
+            LinearLayout wrap = new LinearLayout(this);
+            wrap.setOrientation(LinearLayout.VERTICAL);
+            wrap.setBackgroundColor(MusicTokens.SURFACE);
+
+            // 搜索入口（切换搜索页）
+            LinearLayout searchBar = new LinearLayout(this);
+            searchBar.setOrientation(LinearLayout.HORIZONTAL);
+            searchBar.setGravity(Gravity.CENTER_VERTICAL);
+            searchBar.setPadding(dp(16), dp(12), dp(16), dp(4));
+            TextView searchHint = text("搜索歌曲", 15, 0xFF8A8A8E);
+            searchBar.addView(searchHint, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            wrap.addView(searchBar);
+            searchBar.setOnClickListener(v -> showSearch());
+
             DiscoveryPage page = new DiscoveryPage(this, this::openBoard);
-            contentContainer.addView(page.build(), new FrameLayout.LayoutParams(
+            wrap.addView(page.build(), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+            contentContainer.addView(wrap, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         } else if (index == 1) {
-            contentContainer.addView(buildSongsPlaceholder(), new FrameLayout.LayoutParams(
+            SongsPage songsPage = new SongsPage(this, song -> {
+                // 本地歌曲：直接播放 content:// uri
+                MusicPlayer.get().play(song.dataUri, null,
+                    song.title == null || song.title.isEmpty() ? song.fileName : song.title,
+                    song.artist == null || song.artist.isEmpty() ? "未知歌手" : song.artist);
+                startActivity(new Intent(this, MusicPlayActivity.class));
+            });
+            contentContainer.addView(songsPage.build(), new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         } else {
             contentContainer.addView(buildSettingsPage(), new FrameLayout.LayoutParams(
@@ -120,21 +149,74 @@ public class MusicActivity extends BaseActivity {
         }
     }
 
-    private void openBoard(LeaderboardCatalog.Board board) {
-        Notify.show(board.name + "（榜单详情待接入）");
+    private void showSearch() {
+        SearchPage page = new SearchPage(this, music -> {
+            // 搜索结果点歌 → 解析播放
+            playMusic(music);
+        });
+        contentContainer.removeAllViews();
+        contentContainer.addView(page.build(), new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
-    private View buildSongsPlaceholder() {
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setGravity(Gravity.CENTER);
-        col.setBackgroundColor(MusicTokens.SURFACE);
-        TextView title = text("歌曲", 20, MusicTokens.ON_SURFACE);
-        col.addView(title);
-        TextView sub = text("本地歌曲库（后续接入 MediaStore + jaudiotagger）", 13, MusicTokens.ON_SURFACE_VARIANT);
-        sub.setPadding(0, dp(8), 0, 0);
-        col.addView(sub);
-        return col;
+    private void playMusic(MusicInfo music) {
+        List<String> enabledIds = store.enabledIds();
+        MusicSourceRecord source = null;
+        for (String id : enabledIds) {
+            for (MusicSourceRecord record : store.load()) {
+                if (record.id.equals(id) && record.supports(music.source)) {
+                    source = record;
+                    break;
+                }
+            }
+            if (source != null) break;
+        }
+        if (source == null) {
+            Notify.show("请先在设置页导入并启用支持" + music.source.getLabel() + "的音源");
+            return;
+        }
+        Quality quality = music.meta == null || music.meta.bestQuality() == null
+            ? Quality.K128 : music.meta.bestQuality();
+        manager.resolveWithSource(source.runtimeKey(), source.script, music, quality,
+            new MusicSourceManager.Callback<Map<String, Object>>() {
+                @Override
+                public void onResult(Map<String, Object> value) {
+                    runOnUiThread(() -> {
+                        String url = value.get("url") == null ? "" : String.valueOf(value.get("url"));
+                        if (url.isEmpty()) {
+                            Notify.show("音源没有返回播放地址");
+                            return;
+                        }
+                        MusicPlayer.get().play(url, headersFor(music.source), music.name, music.singer);
+                        startActivity(new Intent(this, MusicPlayActivity.class));
+                    });
+                }
+
+                @Override
+                public void onError(String code, String message) {
+                    runOnUiThread(() -> Notify.show(message));
+                }
+            });
+    }
+
+    private Map<String, String> headersFor(MusicSource source) {
+        Map<String, String> headers = new java.util.HashMap<>();
+        switch (source) {
+            case WY: headers.put("Referer", "https://music.163.com/"); break;
+            case TX: headers.put("Referer", "https://y.qq.com/"); break;
+            case KW: headers.put("Referer", "http://www.kuwo.cn/"); break;
+            case KG: headers.put("Referer", "http://www.kugou.com/"); break;
+            default: break;
+        }
+        return headers;
+    }
+
+    private void openBoard(LeaderboardCatalog.Board board) {
+        Intent intent = new Intent(this, LeaderboardDetailActivity.class);
+        intent.putExtra("boardId", board.boardId);
+        intent.putExtra("boardName", board.name);
+        intent.putExtra("source", board.source);
+        startActivity(intent);
     }
 
     // ---- 设置页：音源管理（导入/列表/初始化/启用）----

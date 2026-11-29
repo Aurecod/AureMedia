@@ -3,10 +3,7 @@ package com.fongmi.android.tv.music.ui;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.RectF;
-import android.graphics.Shader;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
@@ -128,14 +125,17 @@ public class LeaderboardCardView extends FrameLayout {
     private class CoverView extends View {
         private final int[] colors;
         private final int index;
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF rect = new RectF();
 
         CoverView(Context context, int[] colors, int index) {
             super(context);
             this.colors = colors;
             this.index = index;
+            // 背景提供渐变 + 顶部圆角 20（无需 Canvas 裁剪，跨 API 兼容）
+            GradientDrawable bg = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR, colors);
+            bg.setCornerRadius(dp(MusicTokens.CARD_RADIUS));
+            setBackground(bg);
         }
 
         @Override
@@ -144,13 +144,6 @@ public class LeaderboardCardView extends FrameLayout {
             int w = getWidth();
             int h = getHeight();
             if (w == 0 || h == 0) return;
-            // 顶部圆角 20，底部直角
-            float radius = dp(MusicTokens.CARD_RADIUS);
-            rect.set(0, 0, w, h);
-            paint.setShader(new LinearGradient(0, 0, w, h, colors[0], colors[1], Shader.TileMode.CLAMP));
-            canvas.save();
-            canvas.clipRoundRect(rect, radius, radius);
-            canvas.drawRect(rect, paint);
             // 右下 equalizer 图标（3 条竖线）
             textPaint.setColor((colors[1] & 0xFFFFFF) | 0x1F000000);
             textPaint.setStrokeWidth(dp(8));
@@ -173,7 +166,6 @@ public class LeaderboardCardView extends FrameLayout {
             textPaint.setLetterSpacing(0f);
             // 名称换行最多 2 行（用 boardName 简化）
             canvas.drawText(boardName(), dp(12), h - dp(24), textPaint);
-            canvas.restore();
         }
     }
 

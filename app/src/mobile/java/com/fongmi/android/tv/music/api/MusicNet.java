@@ -1,0 +1,110 @@
+package com.fongmi.android.tv.music.api;
+
+import org.json.JSONObject;
+
+import java.io.IOException;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+
+import okhttp3.Call;
+import okhttp3.Callback;
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
+
+/**
+ * 音乐 HTTP 工具（OkHttp GET/POST JSON，对齐 CyShineMusic sdk_http）。
+ */
+public class MusicNet {
+
+    public interface Callback {
+        void onResult(JSONObject json);
+        void onError(String message);
+    }
+
+    private static final OkHttpClient CLIENT = new OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
+        .build();
+
+    private MusicNet() {}
+
+    public static void get(String url, Map<String, String> headers, Callback callback) {
+        Request.Builder builder = new Request.Builder().url(url);
+        if (headers != null) {
+            for (Map.Entry<String, String> e : headers.entrySet()) {
+                builder.header(e.getKey(), e.getValue());
+            }
+        }
+        builder.header("User-Agent", "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36");
+        CLIENT.newCall(builder.build()).enqueue(new Callback() {
+            @Override
+            public void onFailure(Call call, IOException e) {
+                callback.onError(e.getMessage() == null ? "网络请求失败" : e.getMessage());
+            }
+
+            @Override
+            public void onResponse(Call call, Response response) throws IOException {
+                try (Response r = response) {
+                    String body = r.body() == null ? "" : r.body().string();
+                    try {
+                        callback.onResult(new JSONObject(body));
+                    } catch (Exception e) {
+                        callback.onError("响应解析失败");
+                    }
+                }
+            }
+        });
+    }
+
+    /** 同步 GET（用于串行流程）。 */
+    public static JSONObject getSync(String url, Map<String, String> headers) throws Exception {
+        Request.Builder builder = new Request.Builder().url(url);
+        if (headers != null) {
+            for (Map.Entry<String, String> e : headers.entrySet()) {
+                builder.header(e.getKey(), e.getValue());
+            }
+        }
+        builder.header("User-Agent", "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36");
+        try (Response response = CLIENT.newCall(builder.build()).execute()) {
+            String body = response.body() == null ? "" : response.body().string();
+            return new JSONObject(body);
+        }
+    }
+
+    /** POST JSON（tx musicu.fcg 用）。 */
+    public static void post(String url, Map<String, Object> body,
+                            Map<String, String> headers, Callback callback) {
+        RequestBody requestBody = RequestBody.create(
+            new org.json.JSONObject(body).toString(),
+            MediaType.parse("application/json; charset=utf-8"));
+        Request.Builder builder = new Request.Builder().url(url).post(requestBody);
+        if (headers != null) {
+            for (Map.Entry<String, String> e : headers.entrySet()) {
+                builder.header(e.getKey(), e.getValue());
+            }
+        }
+        builder.header("User-Agent", "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36");
+        CLIENT.newCall(builder.build()).enqueue(new okhttp3.Callback() {
+            @Override
+            public void onFailure(Call call, IOException e) {
+                callback.onError(e.getMessage() == null ? "网络请求失败" : e.getMessage());
+            }
+
+            @Override
+            public void onResponse(Call call, Response response) throws IOException {
+                try (Response r = response) {
+                    String bodyStr = r.body() == null ? "" : r.body().string();
+                    try {
+                        callback.onResult(new JSONObject(bodyStr));
+                    } catch (Exception e) {
+                        callback.onError("响应解析失败");
+                    }
+                }
+            }
+        });
+    }
+}

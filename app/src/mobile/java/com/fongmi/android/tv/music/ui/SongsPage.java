@@ -1,0 +1,227 @@
+package com.fongmi.android.tv.music.ui;
+
+import android.content.Context;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.fongmi.android.tv.music.play.MusicPlayer;
+import com.fongmi.android.tv.music.store.LocalSongScanner;
+import com.fongmi.android.tv.utils.ResUtil;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+
+/**
+ * ★ 歌曲库页 —— 对标 CyShineMusic SongsPage。
+ * 本地歌曲扫描（MediaStore）+ 排序（标题/歌手/添加时间）+ 点歌本地播放。
+ * 行：序号/封面 + 标题（14sp w500）+ 歌手·专辑（11sp）+ 时长。
+ */
+public class SongsPage {
+
+    public enum SortMode { TITLE, ARTIST, ADDED }
+
+    public interface OnPlayLocal {
+        void onPlay(LocalSongScanner.LocalSong song);
+    }
+
+    private final Context context;
+    private final OnPlayLocal onPlayLocal;
+    private final List<LocalSongScanner.LocalSong> songs = new ArrayList<>();
+    private final List<LocalSongScanner.LocalSong> shown = new ArrayList<>();
+    private SortMode sortMode = SortMode.TITLE;
+    private RecyclerView list;
+    private TextView statusText;
+
+    public SongsPage(Context context, OnPlayLocal onPlayLocal) {
+        this.context = context;
+        this.onPlayLocal = onPlayLocal;
+    }
+
+    public View build() {
+        LinearLayout root = new LinearLayout(context);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(MusicTokens.SURFACE);
+
+        // 标题 + 排序
+        LinearLayout header = new LinearLayout(context);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        int statusBar = statusBarHeight();
+        header.setPadding(ResUtil.dp2px(16), statusBar + ResUtil.dp2px(MusicTokens.HEADER_EXTRA_TOP),
+            ResUtil.dp2px(16), ResUtil.dp2px(8));
+        TextView title = new TextView(context);
+        title.setText("歌曲");
+        title.setTextSize(MusicTokens.TITLE_SIZE);
+        title.setTextColor(MusicTokens.ON_SURFACE);
+        title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+            android.graphics.Typeface.NORMAL));
+        header.addView(title, new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView sort = new TextView(context);
+        sort.setText("标题排序 ▾");
+        sort.setTextSize(13f);
+        sort.setTextColor(MusicTokens.PRIMARY);
+        sort.setPadding(ResUtil.dp2px(10), ResUtil.dp2px(6), ResUtil.dp2px(10), ResUtil.dp2px(6));
+        sort.setOnClickListener(v -> cycleSort());
+        header.addView(sort);
+        root.addView(header);
+
+        // 状态
+        statusText = new TextView(context);
+        statusText.setTextSize(12f);
+        statusText.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
+        statusText.setPadding(ResUtil.dp2px(20), ResUtil.dp2px(4), ResUtil.dp2px(20), ResUtil.dp2px(4));
+        root.addView(statusText);
+
+        // 列表
+        list = new RecyclerView(context);
+        list.setLayoutManager(new LinearLayoutManager(context));
+        list.setPadding(0, 0, 0, ResUtil.dp2px(24));
+        list.setAdapter(new SongAdapter());
+        root.addView(list, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        scan();
+        return root;
+    }
+
+    private void cycleSort() {
+        switch (sortMode) {
+            case TITLE: sortMode = SortMode.ARTIST; break;
+            case ARTIST: sortMode = SortMode.ADDED; break;
+            case ADDED: sortMode = SortMode.TITLE; break;
+        }
+        resort();
+    }
+
+    private void scan() {
+        if (statusText != null) statusText.setText("正在扫描本地歌曲…");
+        new Thread(() -> {
+            List<LocalSongScanner.LocalSong> result = LocalSongScanner.scan(context);
+            context.getMainExecutor().execute(() -> {
+                songs.clear();
+                songs.addAll(result);
+                if (statusText != null) statusText.setText("共 " + songs.size() + " 首本地歌曲");
+                resort();
+            });
+        }).start();
+    }
+
+    private void resort() {
+        shown.clear();
+        shown.addAll(songs);
+        Comparator<LocalSongScanner.LocalSong> comparator = null;
+        switch (sortMode) {
+            case TITLE: comparator = (a, b) -> String.valueOf(a.title).compareTo(String.valueOf(b.title)); break;
+            case ARTIST: comparator = (a, b) -> String.valueOf(a.artist).compareTo(String.valueOf(b.artist)); break;
+            case ADDED: comparator = (a, b) -> Long.compare(b.modifiedAt, a.modifiedAt); break;
+        }
+        if (comparator != null) Collections.sort(shown, comparator);
+        if (list != null) list.getAdapter().notifyDataSetChanged();
+    }
+
+    private int statusBarHeight() {
+        int id = context.getResources().getIdentifier("status_bar_height", "dimen", "android");
+        return id > 0 ? context.getResources().getDimensionPixelSize(id) : 0;
+    }
+
+    private GradientDrawable rounded(int color, int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(ResUtil.dp2px(radius));
+        return d;
+    }
+
+    private String format(long ms) {
+        long totalSec = ms / 1000;
+        long m = totalSec / 60;
+        long s = totalSec % 60;
+        return m + ":" + String.format("%02d", s);
+    }
+
+    private class SongAdapter extends RecyclerView.Adapter<SongAdapter.VH> {
+        @Override
+        public VH onCreateViewHolder(ViewGroup parent, int viewType) {
+            LinearLayout row = new LinearLayout(parent.getContext());
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(ResUtil.dp2px(12), ResUtil.dp2px(8), ResUtil.dp2px(8), ResUtil.dp2px(8));
+            return new VH(row);
+        }
+
+        @Override
+        public void onBindViewHolder(VH holder, int position) {
+            LocalSongScanner.LocalSong song = shown.get(position);
+            LinearLayout row = holder.row;
+            row.removeAllViews();
+
+            // 序号
+            TextView index = new TextView(row.getContext());
+            index.setText(String.valueOf(position + 1));
+            index.setTextSize(13f);
+            index.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
+            index.setGravity(Gravity.CENTER);
+            index.setWidth(ResUtil.dp2px(32));
+            row.addView(index);
+
+            // 标题 + 歌手·专辑
+            LinearLayout info = new LinearLayout(row.getContext());
+            info.setOrientation(LinearLayout.VERTICAL);
+            info.setPadding(ResUtil.dp2px(4), 0, 0, 0);
+            TextView name = new TextView(row.getContext());
+            name.setText(song.title == null || song.title.isEmpty() ? song.fileName : song.title);
+            name.setTextSize(14f);
+            name.setTextColor(MusicTokens.ON_SURFACE);
+            name.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+                android.graphics.Typeface.NORMAL));
+            name.setMaxLines(1);
+            info.addView(name);
+            TextView sub = new TextView(row.getContext());
+            String artist = song.artist == null || song.artist.isEmpty()
+                ? "未知歌手" : song.artist;
+            String album = song.album == null || song.album.isEmpty()
+                ? "" : song.album;
+            sub.setText(artist + (album.isEmpty() ? "" : " · " + album));
+            sub.setTextSize(11f);
+            sub.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
+            sub.setMaxLines(1);
+            sub.setPadding(0, ResUtil.dp2px(3), 0, 0);
+            info.addView(sub);
+            row.addView(info, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            // 时长
+            TextView duration = new TextView(row.getContext());
+            duration.setText(format(song.durationMs));
+            duration.setTextSize(12f);
+            duration.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
+            row.addView(duration);
+
+            row.setOnClickListener(v -> {
+                if (onPlayLocal != null) onPlayLocal.onPlay(song);
+            });
+        }
+
+        @Override
+        public int getItemCount() {
+            return shown.size();
+        }
+
+        class VH extends RecyclerView.ViewHolder {
+            final LinearLayout row;
+            VH(LinearLayout row) {
+                super(row);
+                this.row = row;
+            }
+        }
+    }
+}

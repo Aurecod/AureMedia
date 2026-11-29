@@ -181,6 +181,12 @@ public final class MusicSourceManager {
                 @SuppressWarnings("unchecked")
                 Map<String, Object> result = value instanceof Map
                     ? (Map<String, Object>) value : new HashMap<>();
+                String url = result.get("url") == null ? "" : String.valueOf(result.get("url"));
+                if (url.trim().isEmpty()) {
+                    callback.onError("RESOLVE_FAILED", "音源没有返回播放地址");
+                    finish();
+                    return;
+                }
                 callback.onResult(result);
                 finish();
             }
@@ -262,7 +268,7 @@ public final class MusicSourceManager {
                 .build()
                 .newCall(builder.build());
             inFlight.put(requestId, call);
-            call.enqueue(new Callback() {
+            call.enqueue(new okhttp3.Callback() {
                 @Override
                 public void onFailure(Call call, IOException e) {
                     inFlight.remove(requestId);
