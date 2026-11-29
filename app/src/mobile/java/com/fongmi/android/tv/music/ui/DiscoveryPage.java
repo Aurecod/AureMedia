@@ -33,8 +33,8 @@ public class DiscoveryPage {
         void onTap(LeaderboardCatalog.Board board);
     }
 
-    private static final String[] PLATFORMS = {"wy", "tx", "kg", "kw"};
-    private static final String[] PLATFORM_LABELS = {"网易云", "QQ", "酷狗", "酷我"};
+    private static final String[] PLATFORMS = {"wy", "tx", "kg", "kw", "mg", "qs"};
+    private static final String[] PLATFORM_LABELS = {"网易云", "QQ", "酷狗", "酷我", "咪咕", "汽水"};
     private final Context context;
     private final OnBoardTap onBoardTap;
     private final Runnable onSearch;
@@ -67,13 +67,17 @@ public class DiscoveryPage {
         {"hot"},                                  // wy 推荐
         {"-1", "3", "2"},                          // tx 推荐/最热/最新
         {"5", "6", "7", "3", "8"},                 // kg 推荐/最热/最新/热藏/飙升
-        {"new", "hot"}                             // kw 最新/最热
+        {"new", "hot"},                            // kw 最新/最热
+        {"15127315"},                              // mg 推荐
+        {"recommend"}                              // qs 推荐
     };
     private static final String[][] CATEGORY_LABELS = {
         {"推荐"},
         {"推荐", "最热", "最新"},
         {"推荐", "最热", "最新", "热藏", "飙升"},
-        {"最新", "最热"}
+        {"最新", "最热"},
+        {"推荐"},                                  // mg
+        {"推荐"}                                   // qs
     };
     private static final String[] CATEGORY_ICONS = {"✦", "🔥", "✚", "♥", "↗"};
 
@@ -302,8 +306,10 @@ public class DiscoveryPage {
         switch (source == null ? "" : source) {
             case "tx": return "-1";
             case "kg": return "5";
-            case "kw": return "hot";
-            default: return "hot";
+            case "kw": return "new";         // 原版 kw 首个 = new(最新)
+            case "mg": return "15127315";    // 原版 mg 首个 = 15127315(推荐)
+            case "qs": return "recommend";   // 原版 qs 首个 = recommend(推荐)
+            default: return "hot";           // wy
         }
     }
 
@@ -577,10 +583,12 @@ public class DiscoveryPage {
     }
 
     private MusicSource musicSource(String code) {
-        switch (code) {
+        switch (code == null ? "" : code) {
             case "tx": return MusicSource.TX;
             case "kg": return MusicSource.KG;
             case "kw": return MusicSource.KW;
+            case "mg": return MusicSource.MG;
+            case "qs": return MusicSource.QS;
             default: return MusicSource.WY;
         }
     }

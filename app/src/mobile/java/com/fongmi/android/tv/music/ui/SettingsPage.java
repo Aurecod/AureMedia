@@ -13,8 +13,6 @@ import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 
-import com.fongmi.android.tv.music.model.Quality;
-
 import java.util.function.Consumer;
 
 /**
@@ -342,7 +340,7 @@ public class SettingsPage {
         card.addView(actionRow("🎵", "音源管理", sourceSummary(), "▸", () -> host.openSources()));
         // 音源内置文件选择器
         card.addView(switchRow("📄", "音源内置文件选择器",
-            prefs.getBoolean("source_file_picker", true), b -> {
+            prefs.getBoolean("source_file_picker", false), b -> {
                 prefs.edit().putBoolean("source_file_picker", b).apply(); onChanged.run();
             }));
         // WebDAV 同步
@@ -394,11 +392,11 @@ public class SettingsPage {
                     onChanged.run();
                 })));
         // 在线播放音质
-        card.addView(actionRow("✦", "在线播放音质", qualityName(prefs.getString("play_quality", "flac")), "▸", () ->
-            host.showMenu("在线播放音质", qualityNames(), qualityIndex(), i -> {
-                prefs.edit().putString("play_quality", Quality.RANK.get(i).getCode()).apply();
+        card.addView(actionRow("✦", "在线播放音质", qualityName(prefs.getString("play_quality", "highest")), "▸", () ->
+            host.showMenu("在线播放音质", qualityNames(), qualityIndex(prefs.getString("play_quality", "highest")), i -> {
+                prefs.edit().putString("play_quality", QUALITY_CODES[i]).apply();
                 onChanged.run();
-                host.toast("在线播放音质已设为 " + qualityNames()[i]);
+                host.toast("在线播放音质已设为 " + QUALITY_LABELS[i]);
             })));
         // 均衡器
         card.addView(actionRow("🎚", "均衡器", equalizerSummary(), "▸", () -> host.toast("均衡器待接入")));
@@ -413,7 +411,7 @@ public class SettingsPage {
             prefs.getBoolean("auto_play", false), b -> { prefs.edit().putBoolean("auto_play", b).apply(); onChanged.run(); }));
         // 智能过渡
         card.addView(switchRow("✨", "智能过渡",
-            prefs.getBoolean("groove_shift", true), b -> { prefs.edit().putBoolean("groove_shift", b).apply(); onChanged.run(); }));
+            prefs.getBoolean("groove_shift", false), b -> { prefs.edit().putBoolean("groove_shift", b).apply(); onChanged.run(); }));
         // 允许与其他 APP 共同播放
         card.addView(switchRow("🎧", "允许与其他 APP 共同播放",
             prefs.getBoolean("allow_mix", false), b -> { prefs.edit().putBoolean("allow_mix", b).apply(); onChanged.run(); }));
@@ -437,9 +435,9 @@ public class SettingsPage {
         // 下载卡片
         addSectionHeader(col, "下载");
         LinearLayout dlCard = card();
-        dlCard.addView(actionRow("⬇", "批量下载音质", qualityName(prefs.getString("download_quality", "flac")), "▸", () ->
-            host.showMenu("批量下载音质", qualityNames(), qualityIndex(), i -> {
-                prefs.edit().putString("download_quality", Quality.RANK.get(i).getCode()).apply(); onChanged.run();
+        dlCard.addView(actionRow("⬇", "批量下载音质", qualityName(prefs.getString("download_quality", "highest")), "▸", () ->
+            host.showMenu("批量下载音质", qualityNames(), qualityIndex(prefs.getString("download_quality", "highest")), i -> {
+                prefs.edit().putString("download_quality", QUALITY_CODES[i]).apply(); onChanged.run();
             })));
         dlCard.addView(actionRow("✎", "文件命名方式", fileNamingName(), "▸", () ->
             host.showMenu("文件命名方式", new String[]{"歌手 - 歌名", "歌名 - 歌手"}, fileNamingIndex(), i -> {
@@ -584,20 +582,18 @@ public class SettingsPage {
     }
     private String defaultSearchName() { return defaultSearchOptions()[defaultSearchIndex()]; }
 
+    // 在线/批量下载音质 5 档（对齐原版 OnlinePlaybackQuality：highest/hires/flac/320k/128k）
+    private static final String[] QUALITY_LABELS = {"最高可用", "Hi-Res", "无损FLAC", "高品质320K", "标准128K"};
+    private static final String[] QUALITY_CODES = {"highest", "hires", "flac", "320k", "128k"};
     private String qualityName(String code) {
-        for (Quality q : Quality.RANK) if (q.getCode().equals(code)) return q.getCode();
-        return code == null ? "flac" : code;
+        for (int i = 0; i < QUALITY_CODES.length; i++) if (QUALITY_CODES[i].equals(code)) return QUALITY_LABELS[i];
+        return "最高可用";
     }
-    private int qualityIndex() {
-        String s = prefs.getString("play_quality", "flac");
-        for (int i = 0; i < Quality.RANK.size(); i++) if (Quality.RANK.get(i).getCode().equals(s)) return i;
-        return Math.min(5, Quality.RANK.size() - 1);
+    private int qualityIndex(String code) {
+        for (int i = 0; i < QUALITY_CODES.length; i++) if (QUALITY_CODES[i].equals(code)) return i;
+        return 0;
     }
-    private String[] qualityNames() {
-        String[] names = new String[Quality.RANK.size()];
-        for (int i = 0; i < Quality.RANK.size(); i++) names[i] = Quality.RANK.get(i).getCode();
-        return names;
-    }
+    private String[] qualityNames() { return QUALITY_LABELS; }
 
     private String equalizerSummary() { return "平直"; }
     private String sleepLabel() {
