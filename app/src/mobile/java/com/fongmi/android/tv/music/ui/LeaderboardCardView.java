@@ -154,18 +154,24 @@ public class LeaderboardCardView extends FrameLayout {
                 float top = cy - dp(6) - i * dp(4);
                 canvas.drawLine(x, cy + dp(16), x, top, textPaint);
             }
-            // 左下 TOP + 名称
+            // 左下 TOP + 名称（名称换行最多 2 行，StaticLayout）
             textPaint.setColor(0xB8FFFFFF);
             textPaint.setTextSize(dp(10));
             textPaint.setFakeBoldText(true);
             textPaint.setLetterSpacing(0.15f);
-            canvas.drawText("TOP", dp(12), h - dp(44), textPaint);
-            textPaint.setColor(Color.WHITE);
-            textPaint.setTextSize(dp(16));
-            textPaint.setFakeBoldText(true);
-            textPaint.setLetterSpacing(0f);
-            // 名称换行最多 2 行（用 boardName 简化）
-            canvas.drawText(boardName(), dp(12), h - dp(24), textPaint);
+            canvas.drawText("TOP", dp(12), h - dp(46), textPaint);
+            android.text.TextPaint namePaint = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
+            namePaint.setColor(Color.WHITE);
+            namePaint.setTextSize(dp(16));
+            namePaint.setFakeBoldText(true);
+            namePaint.setLetterSpacing(0f);
+            android.text.StaticLayout sl = new android.text.StaticLayout(
+                boardName(), namePaint, w - dp(24),
+                android.text.Layout.Alignment.ALIGN_NORMAL, 1f, 0f, false);
+            canvas.save();
+            canvas.translate(dp(12), h - dp(24) - sl.getHeight());
+            sl.draw(canvas);
+            canvas.restore();
         }
     }
 

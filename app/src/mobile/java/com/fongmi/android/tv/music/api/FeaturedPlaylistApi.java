@@ -89,37 +89,55 @@ public class FeaturedPlaylistApi {
         });
     }
 
-    /** QQ：/musicu.fcg 的 get_category_content（post）。 */
+    /** QQ：GET /cgi-bin/musicu.fcg?data={双 module}（对齐 CyShineMusic _featuredTx）。 */
     private static void loadTx(int page, int limit, String categoryId, Callback callback) {
         int cat = Integer.parseInt(categoryId);
-        int recommend = cat == -1 ? 1 : 0;
-        int num = recommend == 1 ? 2 : limit;
-        String url = "https://u6.y.qq.com/cgi-bin/musicu.fcg";
+        boolean recommend = cat == -1;
+        Map<String, Object> req0 = new HashMap<>();
+        if (recommend) {
+            Map<String, Object> param = new HashMap<>();
+            Map<String, Object> feedReq = new HashMap<>();
+            feedReq.put("From", (page - 1) * limit);
+            feedReq.put("Size", limit);
+            param.put("IsReqFeed", true);
+            param.put("FeedReq", feedReq);
+            req0.put("module", "music.playlist.PlaylistSquare");
+            req0.put("method", "GetRecommendWhole");
+            req0.put("param", param);
+        } else {
+            Map<String, Object> param = new HashMap<>();
+            param.put("titleid", cat);
+            param.put("caller", "0");
+            param.put("category_id", cat);
+            param.put("size", limit);
+            param.put("page", page - 1);
+            param.put("use_page", 1);
+            req0.put("module", "playlist.PlayListCategoryServer");
+            req0.put("method", "get_category_content");
+            req0.put("param", param);
+        }
+        Map<String, Object> request = new HashMap<>();
+        Map<String, Object> comm = new HashMap<>();
+        comm.put("cv", 1602);
+        comm.put("ct", 20);
+        request.put("comm", comm);
+        request.put("playlist", req0);
+        String data = new JSONObject(request).toString();
+        String url = "https://u.y.qq.com/cgi-bin/musicu.fcg?loginUin=0&hostUin=0&format=json"
+            + "&inCharset=utf-8&outCharset=utf-8&notice=0&platform=wk_v15.json&needNewCode=0"
+            + "&data=" + android.net.Uri.encode(data);
         Map<String, String> headers = new HashMap<>();
         headers.put("Referer", "https://y.qq.com/");
         headers.put("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
-        Map<String, Object> body = new HashMap<>();
-        try {
-            java.util.List<Map<String, Object>> reqs = new java.util.ArrayList<>();
-            Map<String, Object> r = new HashMap<>();
-            Map<String, Object> param = new HashMap<>();
-            param.put("titleid", recommend == 1 ? 1 : cat);
-            param.put("category_id", cat);
-            param.put("page", page);
-            param.put("num", num);
-            r.put("method", "get_category_content");
-            r.put("module", "music.musiclist.PlaylistCategorySearch");
-            r.put("param", param);
-            reqs.add(r);
-            body.put("req_0", reqs);
-        } catch (Exception e) { callback.onError("QQ 精选歌单加载失败"); return; }
-        MusicNet.post(url, body, headers, new MusicNet.Callback() {
+        MusicNet.get(url, headers, new MusicNet.Callback() {
             @Override
             public void onResult(JSONObject json) {
-                JSONObject data = json.optJSONObject("req_0");
-                if (data == null) { callback.onError("QQ 精选歌单加载失败"); return; }
-                JSONObject body = data.optJSONObject("data");
-                JSONArray list = body == null ? null : body.optJSONArray("list");
+                JSONObject playlist = json.optJSONObject("playlist");
+                JSONObject data = playlist == null ? null : playlist.optJSONObject("data");
+                JSONObject content = data == null ? null : data.optJSONObject(
+                    recommend ? "FeedRsp" : "content");
+                JSONArray list = content == null ? null : content.optJSONArray(
+                    recommend ? "List" : "v_item");
                 if (list == null) { callback.onError("QQ 精选歌单加载失败"); return; }
                 List<PlaylistSummary> out = new ArrayList<>();
                 for (int i = 0; i < list.length(); i++) {
@@ -141,29 +159,30 @@ public class FeaturedPlaylistApi {
         });
     }
 
-    /** 酷狗：/rank/list?is_ajax=1&cdn=cdn&t={cat}&c=&p={page}。 */
+    /** 酷狗：GET www2.kugou.kugou.com/yueku/v9/special/getSpecial（对齐 _featuredKg）。 */
     private static void loadKg(int page, int limit, String categoryId, Callback callback) {
-        String url = "https://www.kugou.com/rank/list?is_ajax=1&cdn=cdn&t=" + categoryId
-            + "&c=&p=" + page;
+        String url = "http://www2.kugou.kugou.com/yueku/v9/special/getSpecial?is_ajax=1&cdn=cdn"
+            + "&t=" + categoryId + "&c=&p=" + page;
         Map<String, String> headers = new HashMap<>();
-        headers.put("Referer", "https://www.kugou.com/");
+        headers.put("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
         MusicNet.get(url, headers, new MusicNet.Callback() {
             @Override
             public void onResult(JSONObject json) {
-                JSONObject data = json.optJSONObject("data");
-                JSONObject info = data == null ? null : data.optJSONObject("info");
-                JSONArray ranks = info == null ? null : info.optJSONArray("rank");
-                if (ranks == null) { callback.onError("酷狗精选歌单加载失败"); return; }
+                JSONArray items = json.optJSONArray("special_db");
+                if (json.optInt("status", 0) != 1 || items == null) {
+                    callback.onError("酷狗精选歌单加载失败");
+                    return;
+                }
                 List<PlaylistSummary> out = new ArrayList<>();
-                for (int i = 0; i < ranks.length(); i++) {
-                    JSONObject it = ranks.optJSONObject(i);
+                for (int i = 0; i < items.length() && i < limit; i++) {
+                    JSONObject it = items.optJSONObject(i);
                     if (it == null) continue;
                     PlaylistSummary p = new PlaylistSummary();
-                    p.id = it.optString("rankid");
-                    p.name = it.optString("rankname");
+                    p.id = it.optString("specialid");
+                    p.name = it.optString("specialname");
                     p.source = MusicSource.KG;
                     p.coverUrl = it.optString("img");
-                    p.trackCount = it.optInt("songs_total");
+                    p.trackCount = it.optInt("songcount");
                     out.add(p);
                 }
                 callback.onResult(out);
@@ -174,18 +193,23 @@ public class FeaturedPlaylistApi {
         });
     }
 
-    /** 酷我：/api/www/playlist/wan/list?pn={page}&rn={limit}&order={cat}。 */
+    /** 酷我：GET wapi.kuwo.cn/api/pc/classify/playlist/getRcmPlayList（对齐 _featuredKw）。 */
     private static void loadKw(int page, int limit, String categoryId, Callback callback) {
-        String url = "https://www.kuwo.cn/api/www/playlist/wan/list?pn=" + page
+        String url = "http://wapi.kuwo.cn/api/pc/classify/playlist/getRcmPlayList"
+            + "?loginUid=0&loginSid=0&appUid=76039576&pn=" + page
             + "&rn=" + limit + "&order=" + categoryId;
         Map<String, String> headers = new HashMap<>();
         headers.put("Referer", "https://www.kuwo.cn/");
+        headers.put("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
         MusicNet.get(url, headers, new MusicNet.Callback() {
             @Override
             public void onResult(JSONObject json) {
                 JSONObject data = json.optJSONObject("data");
-                JSONArray list = data == null ? null : data.optJSONArray("list");
-                if (list == null) { callback.onError("酷我精选歌单加载失败"); return; }
+                JSONArray list = data == null ? null : data.optJSONArray("data");
+                if (json.optInt("code", 0) != 200 || list == null) {
+                    callback.onError("酷我精选歌单加载失败");
+                    return;
+                }
                 List<PlaylistSummary> out = new ArrayList<>();
                 for (int i = 0; i < list.length(); i++) {
                     JSONObject it = list.optJSONObject(i);
@@ -194,8 +218,8 @@ public class FeaturedPlaylistApi {
                     p.id = it.optString("id");
                     p.name = it.optString("name");
                     p.source = MusicSource.KW;
-                    p.coverUrl = it.optString("pic");
-                    p.trackCount = it.optInt("musicnum");
+                    p.coverUrl = it.optString("img");
+                    p.trackCount = it.optInt("total");
                     out.add(p);
                 }
                 callback.onResult(out);

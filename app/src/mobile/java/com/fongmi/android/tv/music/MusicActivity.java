@@ -31,6 +31,7 @@ import com.fongmi.android.tv.music.ui.FloatingNavBar;
 import com.fongmi.android.tv.music.ui.LeaderboardCatalog;
 import com.fongmi.android.tv.music.ui.MusicTokens;
 import com.fongmi.android.tv.music.ui.SearchPage;
+import com.fongmi.android.tv.music.ui.SettingsPage;
 import com.fongmi.android.tv.music.ui.SongsPage;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.utils.Notify;
@@ -160,8 +161,57 @@ public class MusicActivity extends BaseActivity {
             contentContainer.addView(songsWrap, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         } else {
-            contentContainer.addView(buildSettingsPage(), new FrameLayout.LayoutParams(
+            SettingsPage sp = new SettingsPage(this, getSharedPreferences("music_prefs", MODE_PRIVATE),
+                this::refreshSettings, new SettingsHost());
+            contentContainer.addView(sp.build(), new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+    }
+
+    private void refreshSettings() {
+        // 设置变化后刷新（若设置页可见会由 onChanged 重建）
+        if (currentTab == 2) {
+            contentContainer.removeAllViews();
+            SettingsPage sp = new SettingsPage(this, getSharedPreferences("music_prefs", MODE_PRIVATE),
+                this::refreshSettings, new SettingsHost());
+            contentContainer.addView(sp.build(), new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+    }
+
+    /** SettingsPage 宿主实现（子页跳转 / 菜单 / toast）。 */
+    private class SettingsHost implements SettingsPage.SettingsHost {
+        @Override public void openSources() {
+            // 音源管理：当前设置页即含音源管理，跳到音源 tab 逻辑 —— 打开独立页
+            startActivity(new Intent(MusicActivity.this, com.fongmi.android.tv.music.MusicSourceManageActivity.class));
+        }
+        @Override public void openPlaylists() {
+            startActivity(new Intent(MusicActivity.this, PlaylistManagementActivity.class));
+        }
+        @Override public void openDownloads() {
+            startActivity(new Intent(MusicActivity.this, DownloadActivity.class));
+        }
+        @Override public void openDebugLog() {
+            com.fongmi.android.tv.utils.Notify.show("调试日志");
+        }
+        @Override public void showMenu(String title, String[] options, int selected,
+                                       java.util.function.Consumer<Integer> onPick) {
+            new android.app.AlertDialog.Builder(MusicActivity.this)
+                .setTitle(title)
+                .setItems(options, (d, which) -> onPick.accept(which))
+                .show();
+        }
+        @Override public void showSwitch(String label, boolean value,
+                                         java.util.function.Consumer<Boolean> onToggle) {
+            new android.app.AlertDialog.Builder(MusicActivity.this)
+                .setTitle(label)
+                .setMessage(value ? "开启？" : "关闭？")
+                .setPositiveButton("确定", (d, w) -> onToggle.accept(!value))
+                .setNegativeButton("取消", null)
+                .show();
+        }
+        @Override public void toast(String message) {
+            com.fongmi.android.tv.utils.Notify.show(message);
         }
     }
 

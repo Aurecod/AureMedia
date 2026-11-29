@@ -2,9 +2,9 @@ package com.fongmi.android.tv.music.ui;
 
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
-import android.view.Gravity;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -23,7 +23,6 @@ public class PlaylistSummaryCard extends FrameLayout {
 
     private final Context context;
     private final PlaylistSummary playlist;
-    private TextView coverTitle;
 
     public PlaylistSummaryCard(Context context, PlaylistSummary playlist) {
         super(context);
@@ -40,20 +39,24 @@ public class PlaylistSummaryCard extends FrameLayout {
         setBackground(rounded(MusicTokens.SURFACE_CONTAINER, MusicTokens.CARD_RADIUS));
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
+        column.setPadding(dp(8), dp(8), dp(8), dp(8));
         addView(column, new LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // 封面（1:1）
+        // 封面（1:1，圆角裁剪，Glide 加载网络图，失败回退文字）
         FrameLayout cover = new FrameLayout(context);
-        cover.setBackground(rounded(MusicTokens.SECONDARY_CONTAINER, MusicTokens.CARD_RADIUS));
-        coverTitle = new TextView(context);
-        coverTitle.setText(playlist == null || playlist.name == null ? "" : playlist.name);
-        coverTitle.setTextColor(MusicTokens.ON_SURFACE);
-        coverTitle.setTextSize(13f);
-        coverTitle.setGravity(Gravity.CENTER);
-        coverTitle.setPadding(dp(8), 0, dp(8), 0);
-        cover.addView(coverTitle, new FrameLayout.LayoutParams(
+        cover.setBackground(rounded(MusicTokens.SECONDARY_CONTAINER, MusicTokens.CARD_RADIUS - 4));
+        ImageView coverImg = new ImageView(context);
+        coverImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        coverImg.setClipToOutline(true);
+        coverImg.setBackground(rounded(MusicTokens.SECONDARY_CONTAINER, MusicTokens.CARD_RADIUS - 4));
+        coverImg.setLayoutParams(new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        cover.addView(coverImg);
+        String coverUrl = playlist == null || playlist.coverUrl == null ? "" : playlist.coverUrl;
+        com.fongmi.android.tv.utils.ImgUtil.load(
+            playlist == null || playlist.name == null ? "" : playlist.name,
+            coverUrl, coverImg);
         column.addView(cover, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 

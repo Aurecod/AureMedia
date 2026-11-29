@@ -188,9 +188,20 @@ public class DiscoveryPage {
                 if (idx >= playlists.size()) break;
                 PlaylistSummary p = playlists.get(idx);
                 PlaylistSummaryCard card = new PlaylistSummaryCard(context, p);
-                card.setOnTap(pl -> { /* 点击歌单：进详情（可后续接） */ });
+                card.setOnTap(pl -> {
+                    // 点精选歌单 → 打开歌单详情（复用 LeaderboardDetailActivity，boardId=歌单id）
+                    android.content.Intent i = new android.content.Intent(
+                        context, com.fongmi.android.tv.music.LeaderboardDetailActivity.class);
+                    i.putExtra("boardId", pl.id);
+                    i.putExtra("boardName", pl.name == null ? "" : pl.name);
+                    i.putExtra("source", pl.source == null ? "wy" : pl.source.getCode());
+                    i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                    context.startActivity(i);
+                });
+                // 卡片固定高 = 列宽（封面1:1）+ 文本区 ~52dp，保证封面 weight 1 不塌陷
+                int colW = (ResUtil.getScreenWidth(context) - dp(28) - dp(6) * (columns - 1)) / columns;
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                    colW + dp(54), 1f);
                 lp.setMargins(col == 0 ? 0 : dp(6), dp(6), 0, dp(6));
                 rowWrap.addView(card, lp);
             }
