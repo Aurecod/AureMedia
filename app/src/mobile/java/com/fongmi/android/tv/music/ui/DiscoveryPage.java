@@ -58,6 +58,9 @@ public class DiscoveryPage {
     private TextView categoryFabLabel;
     private LinearLayout categoryFab;
     private String currentCategory;
+    private HorizontalScrollView spotScroll;
+    private LinearLayout spotRow;
+    private int spotCardWidthPx;
     // 平台精选歌单分类（对齐原版 playlistCatalogCategoriesFor）
     private static final String[][] CATEGORIES = {
         {"hot"},                                  // wy 推荐
@@ -163,13 +166,16 @@ public class DiscoveryPage {
 
         // 横向滚动排行榜预览卡（高 154，前 4 榜）
         HorizontalScrollView spotScroll = new HorizontalScrollView(context);
+        this.spotScroll = spotScroll;
         spotScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout spotRow = new LinearLayout(context);
+        this.spotRow = spotRow;
         spotRow.setOrientation(LinearLayout.HORIZONTAL);
         spotRow.setPadding(dp(2), 0, dp(2), 0);
         List<LeaderboardCatalog.Board> boards = LeaderboardCatalog.forSource(currentSource);
         int spotlightCount = Math.min(4, boards.size());
         int cardW = spotCardWidth();
+        this.spotCardWidthPx = cardW;
         for (int i = 0; i < spotlightCount; i++) {
             final LeaderboardCatalog.Board b = boards.get(i);
             LeaderboardPreviewCard card = new LeaderboardPreviewCard(context, b, i);
@@ -334,6 +340,31 @@ public class DiscoveryPage {
         if (platformDot != null) platformDot.setBackground(circle(platformColor(source)));
         updateCategoryFabVisibility();
         loadFeatured();
+        reloadLeaderboards();
+    }
+
+    /** 平台切换后重建排行榜横向卡（原版 LeaderboardSpotlight 跟随 source 切换）。 */
+    private void reloadLeaderboards() {
+        if (spotRow == null) return;
+        spotRow.removeAllViews();
+        List<LeaderboardCatalog.Board> boards = LeaderboardCatalog.forSource(currentSource);
+        int count = Math.min(4, boards.size());
+        for (int i = 0; i < count; i++) {
+            final LeaderboardCatalog.Board b = boards.get(i);
+            LeaderboardPreviewCard card = new LeaderboardPreviewCard(context, b, i);
+            card.setOnTap(this::openLeaderboardDetail);
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                spotCardWidthPx > 0 ? spotCardWidthPx : spotCardWidth(), dp(154));
+            clp.setMargins(0, 0, dp(10), 0);
+            spotRow.addView(card, clp);
+            LeaderboardPreviewLoader.load(currentSource, b, 3, new LeaderboardPreviewLoader.Callback() {
+                @Override public void onResult(LeaderboardCatalog.Board board) {
+                    handler.post(card::refresh);
+                }
+                @Override public void onError(String message) { /* 保留渐变封面 */ }
+            });
+        }
+        if (spotScroll != null) spotScroll.scrollTo(0, 0);
     }
 
     private void showPlatformMenu() {
