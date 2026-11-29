@@ -596,10 +596,81 @@ public class SettingsPage {
         // 车机显示适配
         card2.addView(switchRow("📺", "车机显示适配",
             prefs.getBoolean("car_display", false), b -> { prefs.edit().putBoolean("car_display", b).apply(); onChanged.run(); }));
+        // 车机界面大小（仅 car_display 开启时显示，原版条件行）
+        if (prefs.getBoolean("car_display", false)) {
+            card2.addView(actionRowAt("🔍", "车机界面大小", carDisplaySizeName(), "▸", row ->
+                host.showMenuAt(row, "车机界面大小", new String[]{"紧凑", "标准", "更大"},
+                    carDisplaySizeIndex(), i -> {
+                        prefs.edit().putFloat("car_display_size", new float[]{0.85f, 1.0f, 1.25f}[i]).apply();
+                        onChanged.run();
+                    })));
+        }
         // 动态流光
         card2.addView(switchRow("💧", "动态流光",
             prefs.getBoolean("flowing_light", true), b -> { prefs.edit().putBoolean("flowing_light", b).apply(); onChanged.run(); }));
         col.addView(card2, cardLp());
+        // 播放界面设置卡（原版 player_appearance_settings：关闭歌词模糊 + 方形封面）
+        addSectionHeader(col, "播放界面设置");
+        LinearLayout playCard = card();
+        playCard.addView(switchRow("🌫", "关闭歌词视图模糊",
+            prefs.getBoolean("lyric_view_blur_disabled", false), b -> { prefs.edit().putBoolean("lyric_view_blur_disabled", b).apply(); onChanged.run(); }));
+        playCard.addView(switchRow("⬜", "方形专辑封面",
+            prefs.getBoolean("square_album_cover", false), b -> { prefs.edit().putBoolean("square_album_cover", b).apply(); onChanged.run(); }));
+        col.addView(playCard, cardLp());
+        // 歌词界面设置卡（字体粗细/大小）
+        addSectionHeader(col, "歌词界面设置");
+        LinearLayout lyricCard = card();
+        lyricCard.addView(actionRowAt("🔠", "歌词字体粗细", lyricWeightName(), "▸", row ->
+            host.showMenuAt(row, "歌词字体粗细", new String[]{"超细(100)", "细(200)", "常规(400)", "中(500)", "粗(700)"},
+                lyricWeightIndex(), i -> {
+                    prefs.edit().putInt("lyric_font_weight", new int[]{100, 200, 400, 500, 700}[i]).apply();
+                    onChanged.run();
+                })));
+        lyricCard.addView(actionRowAt("A", "歌词字体大小", lyricSizeName(), "▸", row ->
+            host.showMenuAt(row, "歌词字体大小", new String[]{"小(20)", "中(28)", "大(36)", "特大(48)"},
+                lyricSizeIndex(), i -> {
+                    prefs.edit().putInt("lyric_font_size", new int[]{20, 28, 36, 48}[i]).apply();
+                    onChanged.run();
+                })));
+        col.addView(lyricCard, cardLp());
+    }
+
+    private String carDisplaySizeName() {
+        float v = prefs.getFloat("car_display_size", 1.0f);
+        return v <= 0.9f ? "紧凑" : (v >= 1.2f ? "更大" : "标准");
+    }
+    private int carDisplaySizeIndex() {
+        float v = prefs.getFloat("car_display_size", 1.0f);
+        return v <= 0.9f ? 0 : (v >= 1.2f ? 2 : 1);
+    }
+    private String lyricWeightName() {
+        int v = prefs.getInt("lyric_font_weight", 200);
+        switch (v) {
+            case 100: return "超细(100)"; case 400: return "常规(400)";
+            case 500: return "中(500)"; case 700: return "粗(700)";
+            default: return "细(200)";
+        }
+    }
+    private int lyricWeightIndex() {
+        int v = prefs.getInt("lyric_font_weight", 200);
+        switch (v) {
+            case 100: return 0; case 400: return 2; case 500: return 3;
+            case 700: return 4; default: return 1;
+        }
+    }
+    private String lyricSizeName() {
+        int v = prefs.getInt("lyric_font_size", 28);
+        switch (v) {
+            case 20: return "小(20)"; case 36: return "大(36)";
+            case 48: return "特大(48)"; default: return "中(28)";
+        }
+    }
+    private int lyricSizeIndex() {
+        int v = prefs.getInt("lyric_font_size", 28);
+        switch (v) {
+            case 20: return 0; case 36: return 2; case 48: return 3;
+            default: return 1;
+        }
     }
 
     // ================= 主题色彩区块 =================
