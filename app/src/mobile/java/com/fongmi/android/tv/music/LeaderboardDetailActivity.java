@@ -253,21 +253,7 @@ public class LeaderboardDetailActivity extends BaseActivity {
 
     private void loadHeaderImage(String url) {
         try {
-            ImgUtil.load(this, url, new com.bumptech.glide.request.target.CustomTarget<android.graphics.drawable.Drawable>() {
-                @Override
-                public void onResourceReady(android.graphics.drawable.Drawable resource,
-                    com.bumptech.glide.request.transition.Transition<? super android.graphics.drawable.Drawable> t) {
-                    headerImage.setImageDrawable(resource);
-                }
-                @Override
-                public void onLoadFailed(android.graphics.drawable.Drawable d) {
-                    headerImage.setImageDrawable(null);
-                }
-                @Override
-                public void onLoadCleared(android.graphics.drawable.Drawable d) {
-                    headerImage.setImageDrawable(null);
-                }
-            });
+            ImgUtil.load(boardName == null ? "" : boardName, url, headerImage);
         } catch (Throwable e) {
             headerImage.setImageDrawable(null);
         }
@@ -320,22 +306,7 @@ public class LeaderboardDetailActivity extends BaseActivity {
         img.setBackground(rounded(0xFF2C2C2E, 8));
         if (music.meta != null && music.meta.picUrl != null && !music.meta.picUrl.isEmpty()) {
             try {
-                ImgUtil.load(this, music.meta.picUrl, dp(48), dp(48),
-                    new com.bumptech.glide.request.target.CustomTarget<android.graphics.drawable.Drawable>(dp(48), dp(48)) {
-                        @Override
-                        public void onResourceReady(android.graphics.drawable.Drawable resource,
-                            com.bumptech.glide.request.transition.Transition<? super android.graphics.drawable.Drawable> t) {
-                            img.setImageDrawable(resource);
-                        }
-                        @Override
-                        public void onLoadFailed(android.graphics.drawable.Drawable d) {
-                            img.setImageDrawable(null);
-                        }
-                        @Override
-                        public void onLoadCleared(android.graphics.drawable.Drawable d) {
-                            img.setImageDrawable(null);
-                        }
-                    });
+                ImgUtil.load(music.name == null ? "" : music.name, music.meta.picUrl, img);
             } catch (Throwable e) {
                 img.setImageDrawable(null);
             }

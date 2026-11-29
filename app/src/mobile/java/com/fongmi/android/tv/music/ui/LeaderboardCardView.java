@@ -77,22 +77,7 @@ public class LeaderboardCardView extends FrameLayout {
         coverImage.setImageDrawable(null);
         if (board != null && board.coverUrl != null && !board.coverUrl.isEmpty()) {
             coverImage.setVisibility(View.VISIBLE);
-            ImgUtil.load(context, board.coverUrl,
-                new com.bumptech.glide.request.target.CustomTarget<android.graphics.drawable.Drawable>() {
-                    @Override
-                    public void onResourceReady(android.graphics.drawable.Drawable resource,
-                        com.bumptech.glide.request.transition.Transition<? super android.graphics.drawable.Drawable> t) {
-                        coverImage.setImageDrawable(resource);
-                    }
-                    @Override
-                    public void onLoadFailed(android.graphics.drawable.Drawable d) {
-                        coverImage.setImageDrawable(null);
-                    }
-                    @Override
-                    public void onLoadCleared(android.graphics.drawable.Drawable d) {
-                        coverImage.setImageDrawable(null);
-                    }
-                });
+            ImgUtil.load(board.name == null ? "" : board.name, board.coverUrl, coverImage);
         } else {
             coverImage.setVisibility(View.GONE);
         }

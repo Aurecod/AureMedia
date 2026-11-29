@@ -16,6 +16,7 @@ import androidx.viewbinding.ViewBinding;
 import com.fongmi.android.tv.databinding.ActivityMusicPlayBinding;
 import com.fongmi.android.tv.music.ui.LeaderboardCardView;
 import com.fongmi.android.tv.music.ui.LeaderboardCatalog;
+import com.fongmi.android.tv.music.ui.LeaderboardPreviewLoader;
 import com.fongmi.android.tv.music.ui.MusicTokens;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.utils.ResUtil;
@@ -130,7 +131,7 @@ public class LeaderboardsActivity extends BaseActivity {
         grid.setPadding(dp(12), 0, dp(12), dp(80));
         grid.setClipToPadding(false);
         grid.setBackgroundColor(MusicTokens.SURFACE);
-        grid.setAdapter(new Adapter(all, board -> openDetail(board)));
+        grid.setAdapter(new Adapter(source, all, board -> openDetail(board)));
         root.addView(grid, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 

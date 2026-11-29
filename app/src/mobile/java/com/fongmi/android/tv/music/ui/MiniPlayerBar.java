@@ -119,22 +119,7 @@ public class MiniPlayerBar extends LinearLayout {
         MusicInfo cur = player.getCurrentMusic();
         if (cur != null && cur.meta != null && cur.meta.picUrl != null && !cur.meta.picUrl.isEmpty()) {
             try {
-                ImgUtil.load(context, cur.meta.picUrl, dp(40), dp(40),
-                    new com.bumptech.glide.request.target.CustomTarget<android.graphics.drawable.Drawable>(dp(40), dp(40)) {
-                        @Override
-                        public void onResourceReady(android.graphics.drawable.Drawable resource,
-                            com.bumptech.glide.request.transition.Transition<? super android.graphics.drawable.Drawable> t) {
-                            cover.setImageDrawable(resource);
-                        }
-                        @Override
-                        public void onLoadFailed(android.graphics.drawable.Drawable d) {
-                            cover.setImageDrawable(null);
-                        }
-                        @Override
-                        public void onLoadCleared(android.graphics.drawable.Drawable d) {
-                            cover.setImageDrawable(null);
-                        }
-                    });
+                ImgUtil.load(cur.name == null ? "" : cur.name, cur.meta.picUrl, cover);
             } catch (Throwable e) {
                 cover.setImageDrawable(null);
             }
