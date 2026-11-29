@@ -45,6 +45,8 @@ public class SettingsPage {
         void openDownloads();
         void openDebugLog();
         void showMenu(String title, String[] options, int selected, Consumer<Integer> onPick);
+        void showMenuAt(View anchor, String title, String[] options, int selected, Consumer<Integer> onPick);
+        void showSourceOrderSheet(String[] codes, String[] names, Consumer<String[]> onPick);
         void showMultiSelect(String title, String[] options, int[] selectedFlags, Consumer<int[]> onPick);
         void showLogCategories();
         void showSwitch(String label, boolean value, Consumer<Boolean> onToggle);
@@ -301,6 +303,14 @@ public class SettingsPage {
         return row;
     }
 
+    private View actionRowAt(String icon, String title, String value, String chevron, Consumer<View> onTap) {
+        View row = actionRow(icon, title, value, chevron, null);
+        if (onTap != null) {
+            row.setOnClickListener(v -> onTap.accept(row));
+        }
+        return row;
+    }
+
     /** 开关行：左图标 + 标题 + Switch。 */
     private View switchRow(String icon, String title, boolean value, Consumer<Boolean> onToggle) {
         LinearLayout row = new LinearLayout(context);
@@ -358,16 +368,15 @@ public class SettingsPage {
         // WebDAV 同步
         card.addView(actionRow("☁", "WebDAV 同步", "未配置", "▸", () -> host.toast("WebDAV 同步待接入")));
         // 网络适配器
-        card.addView(actionRow("🔌", "网络适配器", netAdapterName(), "▸", () ->
-            host.showMenu("网络适配器", new String[]{"自动（推荐）", "Dio IO", "Native"}, netAdapterIndex(), i -> {
+        card.addView(actionRowAt("🔌", "网络适配器", netAdapterName(), "▸", row -> host.showMenuAt(row,"网络适配器", new String[]{"自动（推荐）", "Dio IO", "Native"}, netAdapterIndex(), i -> {
                 prefs.edit().putString("net_adapter", new String[]{"system", "io", "native"}[i]).apply();
                 onChanged.run();
                 host.toast("网络适配器已切换为 " + new String[]{"自动（推荐）", "Dio IO", "Native"}[i]);
             })));
-        // 发现页平台顺序
-        card.addView(actionRow("🧭", "发现页平台顺序", platformOrder(), "▸", () ->
-            host.showMenu("发现页平台顺序", platformOrderOptions(), platformOrderIndex(), i -> {
-                prefs.edit().putInt("discovery_source_order", i).apply();
+        // 发现页平台顺序（底部 sheet 拖拽排序）
+        card.addView(actionRowAt("🧭", "发现页平台顺序", platformOrderSummary(), "▸", row ->
+            host.showSourceOrderSheet(platformOrderCodes(), platformOrderNames(), newCodes -> {
+                prefs.edit().putString("discovery_source_order_codes", String.join(",", newCodes)).apply();
                 onChanged.run();
             })));
         col.addView(card, cardLp());
@@ -397,23 +406,22 @@ public class SettingsPage {
                     onChanged.run();
                 })));
         // 默认搜索平台
-        card.addView(actionRow("⭕", "默认搜索平台", defaultSearchName(), "▸", () ->
-            host.showMenu("默认搜索平台", defaultSearchOptions(), defaultSearchIndex(), i -> {
+        card.addView(actionRowAt("⭕", "默认搜索平台", defaultSearchName(), "▸", row -> host.showMenuAt(row,"默认搜索平台", defaultSearchOptions(), defaultSearchIndex(), i -> {
                 prefs.edit().putString("default_search_source", defaultSearchCodes()[i]).apply();
                 onChanged.run();
             })));
         // 点击搜索结果内单曲时
-        card.addView(actionRow("▶", "点击搜索结果内单曲时",
-            prefs.getBoolean("replace_queue_on_search_play", true) ? "播放歌曲并替换播放列表" : "播放歌曲", "▸", () ->
-            host.showMenu("点击搜索结果内单曲时",
+        card.addView(actionRowAt("▶", "点击搜索结果内单曲时",
+            prefs.getBoolean("replace_queue_on_search_play", true) ? "播放歌曲并替换播放列表" : "播放歌曲", "▸", row ->
+            host.showMenuAt(row, "点击搜索结果内单曲时",
                 new String[]{"播放歌曲", "播放歌曲并替换播放列表"},
                 prefs.getBoolean("replace_queue_on_search_play", true) ? 1 : 0, i -> {
                     prefs.edit().putBoolean("replace_queue_on_search_play", i == 1).apply();
                     onChanged.run();
                 })));
         // 在线播放音质
-        card.addView(actionRow("✦", "在线播放音质", qualityName(prefs.getString("play_quality", "highest")), "▸", () ->
-            host.showMenu("在线播放音质", qualityNames(), qualityIndex(prefs.getString("play_quality", "highest")), i -> {
+        card.addView(actionRowAt("✦", "在线播放音质", qualityName(prefs.getString("play_quality", "highest")), "▸", row ->
+            host.showMenuAt(row, "在线播放音质", qualityNames(), qualityIndex(prefs.getString("play_quality", "highest")), i -> {
                 prefs.edit().putString("play_quality", QUALITY_CODES[i]).apply();
                 onChanged.run();
                 host.toast("在线播放音质已设为 " + QUALITY_LABELS[i]);
@@ -421,8 +429,7 @@ public class SettingsPage {
         // 均衡器
         card.addView(actionRow("🎚", "均衡器", equalizerSummary(), "▸", () -> host.toast("均衡器待接入")));
         // 定时关闭音乐
-        card.addView(actionRow("⏱", "定时关闭音乐", sleepLabel(), "▸", () ->
-            host.showMenu("定时关闭音乐", new String[]{"未开启", "10 分钟", "30 分钟", "60 分钟"}, sleepIndex(), i -> {
+        card.addView(actionRowAt("⏱", "定时关闭音乐", sleepLabel(), "▸", row -> host.showMenuAt(row,"定时关闭音乐", new String[]{"未开启", "10 分钟", "30 分钟", "60 分钟"}, sleepIndex(), i -> {
                 int[] mins = {0, 10, 30, 60};
                 prefs.edit().putInt("sleep_timer_min", mins[i]).apply(); onChanged.run();
             })));
@@ -472,16 +479,14 @@ public class SettingsPage {
         // 下载卡片
         addSectionHeader(col, "下载");
         LinearLayout dlCard = card();
-        dlCard.addView(actionRow("⬇", "批量下载音质", qualityName(prefs.getString("download_quality", "highest")), "▸", () ->
-            host.showMenu("批量下载音质", qualityNames(), qualityIndex(prefs.getString("download_quality", "highest")), i -> {
+        dlCard.addView(actionRowAt("⬇", "批量下载音质", qualityName(prefs.getString("download_quality", "highest")), "▸", row ->
+            host.showMenuAt(row, "批量下载音质", qualityNames(), qualityIndex(prefs.getString("download_quality", "highest")), i -> {
                 prefs.edit().putString("download_quality", QUALITY_CODES[i]).apply(); onChanged.run();
             })));
-        dlCard.addView(actionRow("✎", "文件命名方式", fileNamingName(), "▸", () ->
-            host.showMenu("文件命名方式", new String[]{"歌手 - 歌名", "歌名 - 歌手"}, fileNamingIndex(), i -> {
+        dlCard.addView(actionRowAt("✎", "文件命名方式", fileNamingName(), "▸", row -> host.showMenuAt(row,"文件命名方式", new String[]{"歌手 - 歌名", "歌名 - 歌手"}, fileNamingIndex(), i -> {
                 prefs.edit().putString("file_naming", i == 0 ? "artist_title" : "title_artist").apply(); onChanged.run();
             })));
-        dlCard.addView(actionRow("📁", "下载位置", downloadDirLabel(), "▸", () ->
-            host.showMenu("下载位置", new String[]{"Music/AureMedia", "Music"}, 0, i -> {
+        dlCard.addView(actionRowAt("📁", "下载位置", downloadDirLabel(), "▸", row -> host.showMenuAt(row,"下载位置", new String[]{"Music/AureMedia", "Music"}, 0, i -> {
                 prefs.edit().putString("download_dir", i == 0 ? "/storage/emulated/0/Music/AureMedia" : "/storage/emulated/0/Music").apply();
                 onChanged.run(); host.toast("下载目录已切换");
             })));
@@ -500,8 +505,7 @@ public class SettingsPage {
         addSectionHeader(col, null);
         LinearLayout card = card();
         // 主题模式
-        card.addView(actionRow("🌗", "主题模式", themeModeName(), "▸", () ->
-            host.showMenu("主题模式", new String[]{"跟随系统", "浅色", "深色"}, themeModeIndex(), i -> {
+        card.addView(actionRowAt("🌗", "主题模式", themeModeName(), "▸", row -> host.showMenuAt(row,"主题模式", new String[]{"跟随系统", "浅色", "深色"}, themeModeIndex(), i -> {
                 prefs.edit().putString("theme_mode", new String[]{"system", "light", "dark"}[i]).apply(); onChanged.run();
             })));
         // 动态配色
@@ -516,14 +520,12 @@ public class SettingsPage {
         card.addView(switchRow("🖌", "歌单详情动态配色",
             prefs.getBoolean("playlist_artwork_colors", true), b -> { prefs.edit().putBoolean("playlist_artwork_colors", b).apply(); onChanged.run(); }));
         // 导航模式
-        card.addView(actionRow("📊", "导航模式", navModeName(), "▸", () ->
-            host.showMenu("导航模式", new String[]{"悬浮胶囊", "原生底栏"}, navModeIndex(), i -> {
+        card.addView(actionRowAt("📊", "导航模式", navModeName(), "▸", row -> host.showMenuAt(row,"导航模式", new String[]{"悬浮胶囊", "原生底栏"}, navModeIndex(), i -> {
                 prefs.edit().putString("nav_mode", i == 0 ? "floatingCapsule" : "native").apply();
                 onChanged.run(); host.toast(i == 0 ? "导航模式已切换为悬浮胶囊" : "导航模式已切换为原生底栏");
             })));
         // 平台按钮位置
-        card.addView(actionRow("⇄", "平台按钮位置", platformPosName(), "▸", () ->
-            host.showMenu("平台按钮位置", new String[]{"搜索框右侧", "搜索框左侧"}, platformPosIndex(), i -> {
+        card.addView(actionRowAt("⇄", "平台按钮位置", platformPosName(), "▸", row -> host.showMenuAt(row,"平台按钮位置", new String[]{"搜索框右侧", "搜索框左侧"}, platformPosIndex(), i -> {
                 prefs.edit().putBoolean("platform_button_on_left", i == 1).apply(); onChanged.run();
             })));
         // 车机/Pad 模式
@@ -595,14 +597,31 @@ public class SettingsPage {
         return 0;
     }
 
-    private String[] platformOrderOptions() {
-        return new String[]{"网易云", "QQ", "酷狗", "酷我", "咪咕", "汽水", "全部"};
+    private static final String[] DISCOVERY_DEFAULT = {"wy", "tx", "kw", "kg", "mg", "qs"};
+    private String[] platformOrderCodes() {
+        String s = prefs.getString("discovery_source_order_codes", null);
+        if (s == null || s.isEmpty()) return DISCOVERY_DEFAULT.clone();
+        return s.split(",");
     }
-    private int platformOrderIndex() { return prefs.getInt("discovery_source_order", 0); }
-    private String platformOrder() {
-        int i = prefs.getInt("discovery_source_order", 0);
-        String[] all = platformOrderOptions();
-        return all[Math.min(i, all.length - 1)];
+    private String[] platformOrderNames() {
+        String[] codes = platformOrderCodes();
+        String[] names = new String[codes.length];
+        for (int i = 0; i < codes.length; i++) names[i] = platformShort(codes[i]);
+        return names;
+    }
+    private String platformOrderSummary() {
+        String[] codes = platformOrderCodes();
+        if (codes.length == 0) return "未设置";
+        String first = platformShort(codes[0]);
+        return codes.length == 1 ? first : first + " 等 " + codes.length + " 个";
+    }
+    private String platformShort(String code) {
+        switch (code == null ? "" : code) {
+            case "wy": return "网易云"; case "tx": return "QQ";
+            case "kg": return "酷狗"; case "kw": return "酷我";
+            case "mg": return "咪咕"; case "qs": return "汽水";
+            default: return code;
+        }
     }
 
     private String[] searchSourceNames() { return new String[]{"酷我", "酷狗", "QQ", "网易云", "咪咕", "汽水"}; }

@@ -192,6 +192,83 @@ public class MusicActivity extends BaseActivity {
                 .setItems(options, (d, which) -> onPick.accept(which))
                 .show();
         }
+        @Override public void showMenuAt(android.view.View anchor, String title, String[] options, int selected,
+                                         java.util.function.Consumer<Integer> onPick) {
+            // 原版：行尾锚点 PopupMenu，选中带勾，点即生效
+            android.widget.PopupMenu pm = new android.widget.PopupMenu(MusicActivity.this, anchor);
+            for (int i = 0; i < options.length; i++) {
+                android.view.MenuItem item = pm.getMenu().add(0, i, 0, options[i]);
+                if (i == selected) item.setCheckable(true).setChecked(true);
+            }
+            pm.setOnMenuItemClickListener(item -> {
+                onPick.accept(item.getItemId());
+                return true;
+            });
+            pm.show();
+        }
+        @Override public void showSourceOrderSheet(String[] codes, String[] names,
+                                                   java.util.function.Consumer<String[]> onPick) {
+            // 原版：底部 sheet，拖拽排序 6 平台，完成按钮
+            final String[] result = codes.clone();
+            final String[] labels = names.clone();
+            android.widget.LinearLayout sheet = new android.widget.LinearLayout(MusicActivity.this);
+            sheet.setOrientation(android.widget.LinearLayout.VERTICAL);
+            int pad = (int) (getResources().getDisplayMetrics().density * 16);
+            sheet.setPadding(pad, pad, pad, pad);
+            android.widget.TextView title = new android.widget.TextView(MusicActivity.this);
+            title.setText("发现页平台顺序");
+            title.setTextSize(18f);
+            title.setTextColor(com.fongmi.android.tv.music.ui.MusicTokens.ON_SURFACE);
+            sheet.addView(title);
+            final android.widget.ListView list = new android.widget.ListView(MusicActivity.this);
+            list.setAdapter(new android.widget.ArrayAdapter<>(MusicActivity.this,
+                android.R.layout.simple_list_item_1, labels));
+            list.setOnItemLongClickListener((parent, v, pos, id) -> true);
+            // 上/下移按钮行（拖拽在列表交互有限，提供显式排序控件）
+            android.widget.LinearLayout btnRow = new android.widget.LinearLayout(MusicActivity.this);
+            btnRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            btnRow.setGravity(android.view.Gravity.CENTER);
+            android.widget.Button up = new android.widget.Button(MusicActivity.this);
+            up.setText("上移");
+            up.setOnClickListener(v -> {
+                int pos = list.getCheckedItemPosition();
+                if (pos > 0) {
+                    String t = labels[pos]; labels[pos] = labels[pos - 1]; labels[pos - 1] = t;
+                    String c = result[pos]; result[pos] = result[pos - 1]; result[pos - 1] = c;
+                    ((android.widget.ArrayAdapter) list.getAdapter()).notifyDataSetChanged();
+                    list.setItemChecked(pos - 1, true);
+                }
+            });
+            android.widget.Button down = new android.widget.Button(MusicActivity.this);
+            down.setText("下移");
+            down.setOnClickListener(v -> {
+                int pos = list.getCheckedItemPosition();
+                if (pos >= 0 && pos < labels.length - 1) {
+                    String t = labels[pos]; labels[pos] = labels[pos + 1]; labels[pos + 1] = t;
+                    String c = result[pos]; result[pos] = result[pos + 1]; result[pos + 1] = c;
+                    ((android.widget.ArrayAdapter) list.getAdapter()).notifyDataSetChanged();
+                    list.setItemChecked(pos + 1, true);
+                }
+            });
+            android.widget.Button done = new android.widget.Button(MusicActivity.this);
+            done.setText("完成");
+            done.setOnClickListener(v -> {
+                onPick.accept(result.clone());
+                dialog.dismiss();
+            });
+            btnRow.addView(up); btnRow.addView(down); btnRow.addView(done);
+            sheet.addView(list, new android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+            sheet.addView(btnRow);
+            final android.app.Dialog dialog = new android.app.Dialog(MusicActivity.this);
+            dialog.setContentView(sheet);
+            android.view.Window w = dialog.getWindow();
+            if (w != null) { w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
+                com.fongmi.android.tv.music.ui.MusicTokens.SURFACE)); }
+            dialog.show();
+            list.setChoiceMode(android.widget.ListView.CHOICE_MODE_SINGLE);
+            list.setItemChecked(0, true);
+        }
         @Override public void showMultiSelect(String title, String[] options, int[] selectedFlags,
                                        java.util.function.Consumer<int[]> onPick) {
             final boolean[] checked = new boolean[options.length];
