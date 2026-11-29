@@ -73,6 +73,9 @@ public class MusicActivity extends BaseActivity {
     private final ActivityResultLauncher<String[]> pickScript = registerForActivityResult(
         new ActivityResultContracts.OpenDocument(), this::onScriptPicked);
 
+    private final ActivityResultLauncher<android.net.Uri> pickDownloadDir = registerForActivityResult(
+        new ActivityResultContracts.OpenDocumentTree(), this::onDownloadDirPicked);
+
     @Override
     protected ViewBinding getBinding() {
         if (mBinding == null) {
@@ -192,6 +195,15 @@ public class MusicActivity extends BaseActivity {
 
         @Override public void openEqualizer() {
             startActivity(new Intent(MusicActivity.this, com.fongmi.android.tv.music.EqualizerActivity.class));
+        }
+
+        @Override public void pickDownloadDir() {
+            pickDownloadDir.launch(null);
+        }
+
+        @Override public void openFileBrowser(String title, boolean writable) {
+            // U盘浏览：SAF 目录选择（与下载位置同通道）
+            pickDownloadDir.launch(null);
         }
         @Override public void openPlaylists() {
             startActivity(new Intent(MusicActivity.this, PlaylistManagementActivity.class));
@@ -626,8 +638,17 @@ public class MusicActivity extends BaseActivity {
         refreshSources();
     }
 
+    private void onDownloadDirPicked(android.net.Uri uri) {
+        if (uri == null) return; // 取消
+        String p = "content://" + uri.getEncodedPath();
+        getSharedPreferences("music_prefs", MODE_PRIVATE).edit()
+            .putString("download_dir", p).apply();
+        com.fongmi.android.tv.utils.Notify.show("下载目录已切换");
+        refreshSettings();
+    }
+
     private void onScriptPicked(Uri uri) {
-        if (uri == null) return;
+        if (uri == null) return; // 取消
         try (InputStream input = getContentResolver().openInputStream(uri)) {
             if (input == null) throw new IllegalStateException("无法读取文件");
             BufferedReader reader = new BufferedReader(

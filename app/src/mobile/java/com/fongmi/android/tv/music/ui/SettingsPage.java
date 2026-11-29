@@ -47,6 +47,8 @@ public class SettingsPage {
         void openDebugLog();
         void openWebDav();
         void openEqualizer();
+        void pickDownloadDir();
+        void openFileBrowser(String title, boolean writable);
         void showMenu(String title, String[] options, int selected, Consumer<Integer> onPick);
         void showMenuAt(View anchor, String title, String[] options, int selected, Consumer<Integer> onPick);
         void showSourceOrderSheet(String[] codes, String[] names, Consumer<String[]> onPick);
@@ -508,10 +510,18 @@ public class SettingsPage {
         dlCard.addView(actionRowAt("✎", "文件命名方式", fileNamingName(), "▸", row -> host.showMenuAt(row,"文件命名方式", new String[]{"歌手 - 歌名", "歌名 - 歌手"}, fileNamingIndex(), i -> {
                 prefs.edit().putString("file_naming", i == 0 ? "artist_title" : "title_artist").apply(); onChanged.run();
             })));
-        dlCard.addView(actionRowAt("📁", "下载位置", downloadDirLabel(), "▸", row -> host.showMenuAt(row,"下载位置", new String[]{"Music/AureMedia", "Music"}, 0, i -> {
-                prefs.edit().putString("download_dir", i == 0 ? "/storage/emulated/0/Music/AureMedia" : "/storage/emulated/0/Music").apply();
-                onChanged.run(); host.toast("下载目录已切换");
-            })));
+        dlCard.addView(actionRow("📁", "下载位置", downloadDirLabel(), "▸", () -> host.pickDownloadDir()));
+        // 下载位置按钮组（恢复默认 / 浏览U盘）
+        LinearLayout dlBtns = new LinearLayout(context);
+        dlBtns.setOrientation(LinearLayout.HORIZONTAL);
+        dlBtns.setPadding(dp(16), dp(4), dp(16), dp(8));
+        dlBtns.addView(tonalButton("↺ 恢复默认", () -> {
+            prefs.edit().putString("download_dir", "/storage/emulated/0/Music/CyShineMusic").apply();
+            onChanged.run(); host.toast("已恢复默认下载位置");
+        }), new LinearLayout.LayoutParams(0, -2, 1f));
+        dlBtns.addView(tonalButton("💾 浏览U盘", () -> host.openFileBrowser("浏览U盘", true)),
+            new LinearLayout.LayoutParams(0, -2, 1f));
+        dlCard.addView(dlBtns, lp(true));
         col.addView(dlCard, cardLp());
 
         // 音乐扫描卡片（local_music_dirs 管理：每目录一行可删 + 添加）
@@ -544,6 +554,30 @@ public class SettingsPage {
             onChanged.run();
         }));
         col.addView(scanCard, cardLp());
+    }
+
+    private android.widget.Button tonalButton(String text, Runnable onTap) {
+        android.widget.Button b = new android.widget.Button(context);
+        b.setText(text);
+        b.setTextSize(14);
+        b.setTextColor(0xFFA8C7FF);
+        b.setAllCaps(false);
+        b.setMinHeight(dp(40));
+        b.setPadding(dp(20), dp(10), dp(20), dp(10));
+        b.setBackground(rounded(0xFF00497D, dp(24)));
+        b.setOnClickListener(v -> onTap.run());
+        return b;
+    }
+
+    private LinearLayout.LayoutParams lp(boolean full) {
+        return new LinearLayout.LayoutParams(-1, -2);
+    }
+
+    private android.graphics.drawable.GradientDrawable rounded(int color, int radius) {
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(radius);
+        return d;
     }
 
     private String[] localMusicDirs() {
