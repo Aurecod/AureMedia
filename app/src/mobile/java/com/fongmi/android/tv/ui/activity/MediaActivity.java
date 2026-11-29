@@ -122,7 +122,7 @@ public class MediaActivity extends BaseActivity implements NavigationBarView.OnI
         initFragment(savedInstanceState);
         if (savedInstanceState == null && getIntent().hasExtra(EXTRA_NAV_POSITION)) checkAction(getIntent());
         initConfig();
-        sideNav = SideNavController.attach(this, mBinding.container, mBinding.sideNavRoot, "video", id -> onSideSection(id));
+        sideNav = SideNavController.attach(this, mBinding.container, mBinding.sideNavRoot.getRoot(), "video", id -> onSideSection(id));
     }
 
     @Override

@@ -29,8 +29,8 @@ public class MusicActivity extends BaseActivity {
     }
 
     @Override
-    protected void initView() {
-        sideNav = SideNavController.attach(this, mBinding.getRoot(), mBinding.sideNavRoot, "music", id -> {
+    protected void initView(Bundle savedInstanceState) {
+        sideNav = SideNavController.attach(this, mBinding.getRoot(), mBinding.sideNavRoot.getRoot(), "music", id -> {
             if ("vod".equals(id)) {
                 finish();
             } else if ("read".equals(id)) {
