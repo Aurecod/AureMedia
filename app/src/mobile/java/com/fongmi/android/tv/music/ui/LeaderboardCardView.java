@@ -47,7 +47,7 @@ public class LeaderboardCardView extends FrameLayout {
 
     public void setBoard(LeaderboardCatalog.Board board) {
         this.board = board;
-        if (nameTextView != null) nameTextView.setText(board.name);
+        if (nameTextView != null) nameTextView.setText(board == null ? "" : board.name);
         invalidate();
     }
 
@@ -90,7 +90,7 @@ public class LeaderboardCardView extends FrameLayout {
         textCol.setOrientation(LinearLayout.VERTICAL);
         row.addView(textCol, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView name = text(board.name, 13, MusicTokens.ON_SURFACE, 700);
+        TextView name = text(board == null ? "" : board.name, 13, MusicTokens.ON_SURFACE, 700);
         nameTextView = name;
         textCol.addView(name);
 
