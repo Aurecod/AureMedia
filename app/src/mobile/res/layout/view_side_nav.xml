@@ -5,6 +5,7 @@
      保持 sideNavOverlay / sideNav / sideVod / sideMusic / sideRead 等 id 不变，
      以便 Home 现有 mBinding 字段继续生效。 -->
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/sideNavRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
