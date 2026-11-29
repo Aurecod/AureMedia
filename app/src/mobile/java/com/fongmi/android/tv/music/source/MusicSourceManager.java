@@ -396,6 +396,8 @@ public final class MusicSourceManager {
     private Map<String, Object> toOldMusicInfoJson(MusicInfo music, Quality quality) {
         com.fongmi.android.tv.music.model.MusicMeta meta = music.meta;
         Map<String, Object> json = new HashMap<>();
+        // ★ 原版 toOldMusicInfoJson 顶层含 id —— 缺它脚本拿不到歌曲 ID（「无法获取歌曲ID」根因）
+        json.put("id", music.id == null ? "" : music.id);
         json.put("name", music.name == null ? "" : music.name);
         json.put("singer", music.singer == null ? "" : music.singer);
         json.put("source", music.source.getCode());
@@ -406,7 +408,11 @@ public final class MusicSourceManager {
         json.put("img", meta == null || meta.picUrl == null ? "" : meta.picUrl);
         json.put("hash", meta == null || meta.hash == null ? "" : meta.hash);
         json.put("strMediaMid", meta == null || meta.strMediaMid == null ? "" : meta.strMediaMid);
-        json.put("songId", meta == null || meta.metaId == null ? "" : String.valueOf(meta.metaId));
+        // songId：metaId 为空时回落 songId，再回落顶层 id（wx/网易云榜单只填 songId）
+        String songId = meta == null || meta.metaId == null
+            ? (meta != null && meta.songId != null ? String.valueOf(meta.songId) : String.valueOf(music.id))
+            : String.valueOf(meta.metaId);
+        json.put("songId", songId);
         json.put("albumMid", meta == null || meta.albumMid == null ? "" : meta.albumMid);
         json.put("copyrightId", meta == null || meta.copyrightId == null ? "" : meta.copyrightId);
         json.put("lrcUrl", meta == null || meta.lrcUrl == null ? "" : meta.lrcUrl);

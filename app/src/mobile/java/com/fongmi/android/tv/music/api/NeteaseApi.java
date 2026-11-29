@@ -101,6 +101,8 @@ public class NeteaseApi {
 
         MusicMeta meta = new MusicMeta();
         meta.songId = item.opt("id");
+        // ★ 对齐其他平台：metaId 用于 resolve payload 的 songId 字段（lx 脚本定位歌曲用）
+        meta.metaId = item.opt("id");
         meta.albumName = albumName;
         meta.picUrl = picUrl;
         meta.albumId = albumId;

@@ -206,6 +206,8 @@ public final class MusicPlayer {
                 .setArtist(artist)
                 .build())
             .build();
+        // ★ 播放埋点：header 数量是定位 403/Referer 缺失的关键线索
+        com.fongmi.android.tv.music.MusicDiag.playbackStart(title, safeHeaders.size());
         player.setMediaItem(item);
         player.prepare();
         player.play();

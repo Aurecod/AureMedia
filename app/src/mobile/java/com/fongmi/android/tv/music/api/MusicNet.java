@@ -43,6 +43,10 @@ public class MusicNet {
         CLIENT.newCall(builder.build()).enqueue(new okhttp3.Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
+                // ★ 网络失败埋点（对应原版 network 分类）
+                com.fongmi.android.tv.music.MusicDiag.networkError(
+                    call == null ? "?" : call.request().url().toString(),
+                    e.getMessage() == null ? "网络请求失败" : e.getMessage());
                 callback.onError(e.getMessage() == null ? "网络请求失败" : e.getMessage());
             }
 
@@ -96,6 +100,10 @@ public class MusicNet {
         CLIENT.newCall(builder.build()).enqueue(new okhttp3.Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
+                // ★ 网络失败埋点（对应原版 network 分类）
+                com.fongmi.android.tv.music.MusicDiag.networkError(
+                    call == null ? "?" : call.request().url().toString(),
+                    e.getMessage() == null ? "网络请求失败" : e.getMessage());
                 callback.onError(e.getMessage() == null ? "网络请求失败" : e.getMessage());
             }
 
@@ -140,6 +148,10 @@ public class MusicNet {
         CLIENT.newCall(builder.build()).enqueue(new okhttp3.Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
+                // ★ 网络失败埋点（对应原版 network 分类）
+                com.fongmi.android.tv.music.MusicDiag.networkError(
+                    call == null ? "?" : call.request().url().toString(),
+                    e.getMessage() == null ? "网络请求失败" : e.getMessage());
                 callback.onError(e.getMessage() == null ? "网络请求失败" : e.getMessage());
             }
 

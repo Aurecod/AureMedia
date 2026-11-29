@@ -854,6 +854,14 @@ public class SettingsPage {
         card.addView(switchRow("🐞", "调试模式",
             prefs.getBoolean("debug_mode", false), b -> { prefs.edit().putBoolean("debug_mode", b).apply(); onChanged.run(); }));
         card.addView(actionRow("📝", "记录分类", logRecordLabel(), "▸", () -> host.showLogCategories()));
+        // ★ 日志录制总开关：门控 DebugLogStore 写入（原版 log_recording_enabled）。
+        // 未开启时 add() 直接返回，日志控制台永远空白 —— 这就是「日志系统起不来」的根因。
+        card.addView(switchRow("🎙", "日志录制",
+            com.github.catvod.crawler.DebugLogStore.isEnabled(), b -> {
+                com.github.catvod.crawler.DebugLogStore.setEnabled(b);
+                prefs.edit().putBoolean("log_recording", b).apply();
+                host.toast(b ? "已开始录制调试日志" : "已停止录制调试日志");
+            }));
         if (prefs.getBoolean("debug_mode", false)) {
             card.addView(actionRow("▣", "日志控制台", null, "▸", () -> host.openDebugLog()));
         }

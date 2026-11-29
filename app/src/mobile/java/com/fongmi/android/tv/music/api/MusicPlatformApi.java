@@ -141,6 +141,7 @@ public class MusicPlatformApi {
 
         MusicMeta meta = new MusicMeta();
         meta.songId = songMid;
+        meta.metaId = songMid;
         meta.albumName = albumName;
         meta.albumId = albumMid;
         meta.picUrl = albumMid.isEmpty() ? null
@@ -254,6 +255,7 @@ public class MusicPlatformApi {
         String picUrl = item.optString("img", "");
         MusicMeta meta = new MusicMeta();
         meta.songId = hash;
+        meta.metaId = hash;
         meta.albumName = albumName;
         meta.picUrl = picUrl.isEmpty() ? null : picUrl;
         meta.albumId = albumId;
@@ -363,6 +365,7 @@ public class MusicPlatformApi {
 
         MusicMeta meta = new MusicMeta();
         meta.songId = rid;
+        meta.metaId = rid;
         meta.albumName = item.optString("album", "");
         meta.picUrl = item.optString("pic", "");
         List<QualityOption> qualitys = new ArrayList<>();
@@ -438,6 +441,7 @@ public class MusicPlatformApi {
 
         MusicMeta meta = new MusicMeta();
         meta.songId = songId;
+        meta.metaId = songId;
         meta.copyrightId = copyrightId;
         meta.albumName = item.optString("album", "");
         meta.albumId = item.opt("albumId");
@@ -629,6 +633,7 @@ public class MusicPlatformApi {
         JSONObject album = item.optJSONObject("album");
         MusicMeta meta = new MusicMeta();
         meta.songId = id;
+        meta.metaId = id;
         meta.albumName = album == null ? "" : album.optString("name", "");
         meta.albumId = album == null ? "" : album.optString("id", "");
         meta.picUrl = album == null ? "" : qsImageUrl(album.opt("url_cover"));

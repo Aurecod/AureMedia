@@ -367,7 +367,7 @@ public class LeaderboardDetailActivity extends BaseActivity {
         MusicSourceRecord src = null;
         for (String id : enabledIds) {
             for (MusicSourceRecord record : store.load()) {
-                if (record.id.equals(id) && record.supports(MusicSource.WY)) {
+                if (record.id.equals(id) && record.supports(music.source == null ? MusicSource.WY : music.source)) {
                     src = record;
                     break;
                 }
