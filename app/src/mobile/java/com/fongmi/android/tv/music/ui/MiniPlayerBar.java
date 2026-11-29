@@ -43,7 +43,7 @@ public class MiniPlayerBar extends LinearLayout {
         setOrientation(HORIZONTAL);
         setGravity(Gravity.CENTER_VERTICAL);
         setPadding(dp(5), 0, dp(5), 0);
-        setMinimumHeight(dp(64));
+        setMinimumHeight(dp(50));
 
         // 封面（圆 40）
         cover = new ImageView(context);

@@ -122,8 +122,12 @@ public class LeaderboardsActivity extends BaseActivity {
 
         // 网格
         grid = new RecyclerView(this);
-        grid.setLayoutManager(new GridLayoutManager(this, columnsFor()));
-        grid.setPadding(0, 0, 0, dp(80));
+        GridLayoutManager glm = new GridLayoutManager(this, columnsFor());
+        glm.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
+            @Override public int getSpanSize(int position) { return 1; }
+        });
+        grid.setLayoutManager(glm);
+        grid.setPadding(dp(12), 0, dp(12), dp(80));
         grid.setClipToPadding(false);
         grid.setBackgroundColor(MusicTokens.SURFACE);
         grid.setAdapter(new Adapter(all, board -> openDetail(board)));
@@ -185,7 +189,11 @@ public class LeaderboardsActivity extends BaseActivity {
     }
 
     private int columnsFor() {
-        int widthDp = ResUtil.getScreenWidth(this) / Math.max(1, ResUtil.dp2px(1));
+        return columnsFor(this);
+    }
+
+    private static int columnsFor(android.content.Context ctx) {
+        int widthDp = ResUtil.getScreenWidth(ctx) / Math.max(1, ResUtil.dp2px(1));
         if (widthDp >= 1000) return 5;
         if (widthDp >= 720) return 4;
         if (widthDp >= 500) return 3;
@@ -214,7 +222,19 @@ public class LeaderboardsActivity extends BaseActivity {
             this.onTap = onTap;
         }
         @Override public VH onCreateViewHolder(ViewGroup parent, int viewType) {
-            return new VH(new LeaderboardCardView(parent.getContext(), null, 0));
+            // 卡间距 12（GridLayoutManager 无内置间距，用 margin）
+            LeaderboardCardView card = new LeaderboardCardView(parent.getContext(), null, 0);
+            RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(dp(6), dp(6), dp(6), dp(6));
+            card.setLayoutParams(lp);
+            // 宽高比 0.82（原版 childAspectRatio）
+            int colW = (ResUtil.getScreenWidth(parent.getContext())
+                - ResUtil.dp2px(12) * 2 - ResUtil.dp2px(6) * 2 * columnsFor(parent.getContext()))
+                / columnsFor(parent.getContext());
+            int colH = (int) (colW / 0.82f);
+            card.setMinimumHeight(colH);
+            return new VH(card);
         }
         @Override public void onBindViewHolder(VH h, int pos) {
             LeaderboardCatalog.Board b = boards.get(pos);
@@ -232,6 +252,7 @@ public class LeaderboardsActivity extends BaseActivity {
             }
         }
         @Override public int getItemCount() { return boards.size(); }
+        private static int dp(int v) { return ResUtil.dp2px(v); }
         static class VH extends RecyclerView.ViewHolder {
             final LeaderboardCardView card;
             VH(LeaderboardCardView c) { super(c); card = c; }

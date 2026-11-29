@@ -30,6 +30,7 @@ public class FloatingNavBar extends FrameLayout {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
     private final TextView[] labels = new TextView[3];
+    private final TextView[] icons = new TextView[3];
     private final String[] items = {"发现", "歌曲", "设置"};
     private final int[] glyphs = {0xF129, 0xF02E, 0xF0F1}; // 近似 Material 图标 codepoint
     private int selected = 0;
@@ -47,6 +48,7 @@ public class FloatingNavBar extends FrameLayout {
         selected = index;
         for (int i = 0; i < labels.length; i++) {
             labels[i].setTextColor(i == index ? MusicTokens.PRIMARY : MusicTokens.ON_SURFACE_VARIANT);
+            icons[i].setTextColor(i == index ? MusicTokens.PRIMARY : MusicTokens.ON_SURFACE_VARIANT);
         }
         invalidate();
     }
@@ -56,24 +58,35 @@ public class FloatingNavBar extends FrameLayout {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER);
+        String[] glyphs = {"◈", "♫", "⚙"};
         for (int i = 0; i < items.length; i++) {
             final int index = i;
             LinearLayout item = new LinearLayout(context);
             item.setOrientation(LinearLayout.VERTICAL);
             item.setGravity(Gravity.CENTER);
-            item.setPadding(ResUtil.dp2px(16), ResUtil.dp2px(8), ResUtil.dp2px(16), ResUtil.dp2px(8));
+            item.setPadding(ResUtil.dp2px(16), ResUtil.dp2px(6), ResUtil.dp2px(16), ResUtil.dp2px(6));
             item.setOnClickListener(v -> {
                 setSelected(index);
                 if (onSelect != null) onSelect.onSelect(index);
             });
+            TextView icon = new TextView(context);
+            icon.setText(glyphs[i]);
+            icon.setTextSize(20f);
+            icon.setTextColor(i == 0 ? MusicTokens.PRIMARY : MusicTokens.ON_SURFACE_VARIANT);
+            icon.setGravity(Gravity.CENTER);
+            icons[i] = icon;
+            item.addView(icon, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, ResUtil.dp2px(24)));
             TextView label = new TextView(context);
             label.setText(items[i]);
             label.setTextSize(10.5f);
             label.setTextColor(i == 0 ? MusicTokens.PRIMARY : MusicTokens.ON_SURFACE_VARIANT);
             label.setGravity(Gravity.CENTER);
             labels[i] = label;
-            item.addView(label, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            labelLp.topMargin = ResUtil.dp2px(2);
+            item.addView(label, labelLp);
             row.addView(item, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.MATCH_PARENT, 1f));
         }

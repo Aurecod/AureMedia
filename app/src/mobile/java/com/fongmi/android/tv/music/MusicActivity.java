@@ -102,13 +102,14 @@ public class MusicActivity extends BaseActivity {
         navLp.bottomMargin = MusicTokens.dp(this, 10);
         root.addView(navBar, navLp);
 
-        // ★ 悬浮 mini player：恒定位置，底部导航上方
+        // ★ 悬浮 mini player：恒定位置，底部导航上方（宽=dock-74，高 50，居中）
         MiniPlayerBar miniPlayer = new MiniPlayerBar(this, () ->
             startActivity(new Intent(this, MusicPlayActivity.class)));
+        int dockW = MusicTokens.dp(this, MusicTokens.NAV_BAR_MAX_WIDTH);
         FrameLayout.LayoutParams miniLp = new FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, MusicTokens.dp(this, 64),
+            dockW - MusicTokens.dp(this, 74), MusicTokens.dp(this, 50),
             Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        miniLp.bottomMargin = MusicTokens.dp(this, MusicTokens.NAV_BAR_HEIGHT + 18);
+        miniLp.bottomMargin = MusicTokens.dp(this, MusicTokens.NAV_BAR_HEIGHT + 8);
         root.addView(miniPlayer, miniLp);
 
         switchTab(0);

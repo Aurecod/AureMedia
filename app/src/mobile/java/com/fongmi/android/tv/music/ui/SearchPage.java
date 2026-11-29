@@ -39,12 +39,20 @@ public class SearchPage {
     private final Context context;
     private final OnPlay onPlay;
     private final List<MusicInfo> results = new ArrayList<>();
+    private static final String[] CATEGORIES = {"全部", "艺人", "歌曲", "歌单", "专辑"};
+    private static final String[] PLATFORMS = {"wy", "tx", "kg", "kw"};
+    private static final String[] PLATFORM_LABELS = {"网易云", "QQ", "酷狗", "酷我"};
     private RecyclerView list;
     private TextView statusText;
     private EditText input;
+    private TextView[] categoryTabs;
+    private View platformDot;
+    private TextView platformLabel;
     private int page = 1;
     private boolean loading;
     private boolean hasMore;
+    private String currentSource = "wy";
+    private int currentCategory = 0;
 
     public SearchPage(Context context, OnPlay onPlay) {
         this.context = context;
@@ -55,6 +63,16 @@ public class SearchPage {
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(MusicTokens.SURFACE);
+
+        platformDot = new View(context);
+        platformDot.setBackground(circle(platformColor(currentSource)));
+        platformLabel = new TextView(context);
+        platformLabel.setText(platformShortName(currentSource));
+        platformLabel.setTextSize(13f);
+        platformLabel.setTextColor(MusicTokens.ON_SURFACE);
+        platformLabel.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+            android.graphics.Typeface.NORMAL));
+        platformLabel.setGravity(Gravity.CENTER);
 
         // 标题
         LinearLayout header = new LinearLayout(context);
@@ -73,18 +91,42 @@ public class SearchPage {
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         root.addView(header);
 
-        // 搜索输入框
+        // 搜索框行：平台菜单（左）+ 搜索输入框（右）
         LinearLayout inputRow = new LinearLayout(context);
         inputRow.setOrientation(LinearLayout.HORIZONTAL);
+        inputRow.setGravity(Gravity.CENTER_VERTICAL);
         inputRow.setPadding(ResUtil.dp2px(12), ResUtil.dp2px(2), ResUtil.dp2px(12), ResUtil.dp2px(8));
+
+        // 平台菜单（圆点 + shortName + ▾，52 高）
+        LinearLayout platformBtn = new LinearLayout(context);
+        platformBtn.setOrientation(LinearLayout.HORIZONTAL);
+        platformBtn.setGravity(Gravity.CENTER_VERTICAL);
+        platformBtn.setPadding(ResUtil.dp2px(10), 0, ResUtil.dp2px(8), 0);
+        platformBtn.setMinimumHeight(ResUtil.dp2px(52));
+        platformBtn.setOnClickListener(v -> showPlatformMenu());
+        platformBtn.addView(platformDot, new LinearLayout.LayoutParams(
+            ResUtil.dp2px(8), ResUtil.dp2px(8)));
+        View pgap = new View(context);
+        platformBtn.addView(pgap, new LinearLayout.LayoutParams(ResUtil.dp2px(8), 1));
+        platformBtn.addView(platformLabel, new LinearLayout.LayoutParams(
+            ResUtil.dp2px(28), LinearLayout.LayoutParams.WRAP_CONTENT));
+        View pgap2 = new View(context);
+        platformBtn.addView(pgap2, new LinearLayout.LayoutParams(ResUtil.dp2px(4), 1));
+        TextView expand = new TextView(context);
+        expand.setText("▾");
+        expand.setTextSize(16f);
+        expand.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
+        platformBtn.addView(expand);
+        inputRow.addView(platformBtn);
+
         input = new EditText(context);
-        input.setHint("搜索歌曲");
+        input.setHint("搜索歌曲、艺人、歌单、专辑");
         input.setHintTextColor(0xFF8A8A8E);
         input.setTextColor(MusicTokens.ON_SURFACE);
-        input.setTextSize(15f);
+        input.setTextSize(14f);
         input.setSingleLine(true);
-        input.setBackground(rounded(0xFF2C2C2E, 24));
-        input.setPadding(ResUtil.dp2px(18), ResUtil.dp2px(10), ResUtil.dp2px(18), ResUtil.dp2px(10));
+        input.setBackground(rounded(0xFF2C2C2E, 18));
+        input.setPadding(ResUtil.dp2px(14), ResUtil.dp2px(10), ResUtil.dp2px(14), ResUtil.dp2px(10));
         input.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         input.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
@@ -104,31 +146,35 @@ public class SearchPage {
                 }
             }
         });
-        inputRow.addView(input, new LinearLayout.LayoutParams(0,
-            ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(
+            0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        inputLp.setMargins(ResUtil.dp2px(8), 0, 0, 0);
+        inputRow.addView(input, inputLp);
         root.addView(inputRow);
 
-        // 分类 tab（全部 / 歌曲）
-        HorizontalScrollView tabScroll = new HorizontalScrollView(context);
-        tabScroll.setHorizontalScrollBarEnabled(false);
-        tabScroll.setPadding(ResUtil.dp2px(12), 0, ResUtil.dp2px(12), 0);
+        // 分类 tab（全部/艺人/歌曲/歌单/专辑，选中胶囊）
         LinearLayout tabRow = new LinearLayout(context);
         tabRow.setOrientation(LinearLayout.HORIZONTAL);
-        for (String label : new String[]{"全部", "歌曲"}) {
+        tabRow.setPadding(ResUtil.dp2px(12), ResUtil.dp2px(2), ResUtil.dp2px(12), ResUtil.dp2px(6));
+        categoryTabs = new TextView[CATEGORIES.length];
+        for (int i = 0; i < CATEGORIES.length; i++) {
+            final int index = i;
             TextView tab = new TextView(context);
-            tab.setText(label);
-            tab.setTextSize(14f);
-            tab.setTextColor(MusicTokens.ON_SURFACE);
+            tab.setText(CATEGORIES[i]);
+            tab.setTextSize(12f);
+            tab.setTextColor(i == 0 ? MusicTokens.ON_SECONDARY_CONTAINER : MusicTokens.ON_SURFACE_VARIANT);
             tab.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
                 android.graphics.Typeface.NORMAL));
-            tab.setPadding(ResUtil.dp2px(8), ResUtil.dp2px(10), ResUtil.dp2px(8), ResUtil.dp2px(10));
+            tab.setGravity(Gravity.CENTER);
+            tab.setBackground(rounded(i == 0 ? MusicTokens.SECONDARY_CONTAINER : MusicTokens.SURFACE_HIGH, 999));
+            tab.setOnClickListener(v -> selectCategory(index));
+            categoryTabs[i] = tab;
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, 0, ResUtil.dp2px(16), 0);
+                0, ResUtil.dp2px(32), 1f);
+            lp.setMargins(ResUtil.dp2px(2), 0, ResUtil.dp2px(2), 0);
             tabRow.addView(tab, lp);
         }
-        tabScroll.addView(tabRow);
-        root.addView(tabScroll);
+        root.addView(tabRow);
 
         // 状态行
         statusText = new TextView(context);
@@ -148,8 +194,59 @@ public class SearchPage {
         return root;
     }
 
+    private void selectCategory(int index) {
+        currentCategory = index;
+        for (int i = 0; i < categoryTabs.length; i++) {
+            boolean sel = i == index;
+            categoryTabs[i].setTextColor(sel ? MusicTokens.ON_SECONDARY_CONTAINER : MusicTokens.ON_SURFACE_VARIANT);
+            categoryTabs[i].setBackground(rounded(sel ? MusicTokens.SECONDARY_CONTAINER : MusicTokens.SURFACE_HIGH, 999));
+        }
+        String q = input.getText().toString().trim();
+        if (!q.isEmpty()) search(q);
+    }
+
+    private void showPlatformMenu() {
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(context);
+        b.setTitle("平台");
+        int sel = 0;
+        for (int i = 0; i < PLATFORMS.length; i++) if (PLATFORMS[i].equals(currentSource)) sel = i;
+        b.setSingleChoiceItems(PLATFORM_LABELS, sel, (d, which) -> {
+            currentSource = PLATFORMS[which];
+            platformLabel.setText(platformShortName(currentSource));
+            platformDot.setBackground(circle(platformColor(currentSource)));
+            String q = input.getText().toString().trim();
+            if (!q.isEmpty()) search(q);
+            d.dismiss();
+        });
+        b.show();
+    }
+
+    private int platformColor(String code) {
+        switch (code == null ? "" : code) {
+            case "tx": return 0xFF31C27C;
+            case "kg": return 0xFF00A1FF;
+            case "kw": return 0xFF1C9CE6;
+            default:   return 0xFFC20C0C;
+        }
+    }
+
+    private String platformShortName(String code) {
+        switch (code == null ? "" : code) {
+            case "tx": return "QQ";
+            case "kg": return "酷狗";
+            case "kw": return "酷我";
+            default: return "网易";
+        }
+    }
+
+    private android.graphics.drawable.GradientDrawable circle(int color) {
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setColor(color);
+        d.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        return d;
+    }
+
     private void search(String keyword) {
-        if (keyword == null || keyword.trim().isEmpty()) return;
         hideKeyboard();
         page = 1;
         results.clear();
