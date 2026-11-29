@@ -4,9 +4,11 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -22,6 +24,10 @@ import com.fongmi.android.tv.music.source.MusicSourceManager;
 import com.fongmi.android.tv.music.source.MusicSourceMetadataParser;
 import com.fongmi.android.tv.music.store.MusicSourceRecord;
 import com.fongmi.android.tv.music.store.MusicSourceStore;
+import com.fongmi.android.tv.music.ui.DiscoveryPage;
+import com.fongmi.android.tv.music.ui.FloatingNavBar;
+import com.fongmi.android.tv.music.ui.LeaderboardCatalog;
+import com.fongmi.android.tv.music.ui.MusicTokens;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
@@ -35,16 +41,22 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 音乐版块外壳 —— 由全局 SideNavController 驱动侧栏（视频/音乐/阅读），
- * 当前版块=音乐。核心层（lx 音源 QuickJS 运行时）已接入：
- * 音源导入（本地文件）/ 列表 / 初始化测试。
+ * 音乐版块外壳 —— 对标 CyShineMusic AppShell 框架：
+ * 底部悬浮胶囊导航（发现 / 歌曲 / 设置）+ 内容区切换 + 全局 SideNavController 侧栏。
+ * 发现页 = 排行榜网格（LeaderboardsPage 对标）；设置页含音源管理（导入/初始化/启用）。
  */
 public class MusicActivity extends BaseActivity {
 
     private ActivityMusicBinding mBinding;
     private SideNavController sideNav;
+    private FloatingNavBar navBar;
+    private FrameLayout contentContainer;
+
     private MusicSourceManager manager;
     private MusicSourceStore store;
+    private int currentTab = 0;
+
+    // 设置页（音源管理）状态
     private LinearLayout sourceList;
     private TextView statusText;
     private List<MusicSourceRecord> records = new ArrayList<>();
@@ -72,24 +84,72 @@ public class MusicActivity extends BaseActivity {
             }
         });
         mBinding.musicPlaceholder.setVisibility(View.GONE);
-        buildContent();
-        refreshSources();
+        contentContainer = mBinding.musicContent;
+
+        // 底部悬浮胶囊导航（覆盖在内容区上方）
+        navBar = new FloatingNavBar(this, this::switchTab);
+        FrameLayout root = mBinding.getRoot();
+        FrameLayout.LayoutParams navLp = new FrameLayout.LayoutParams(
+            MusicTokens.dp(this, MusicTokens.NAV_BAR_MAX_WIDTH),
+            MusicTokens.dp(this, MusicTokens.NAV_BAR_HEIGHT),
+            Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        navLp.bottomMargin = MusicTokens.dp(this, 10);
+        root.addView(navBar, navLp);
+
+        switchTab(0);
     }
 
     @Override
     protected void initEvent() {
     }
 
-    private void buildContent() {
+    private void switchTab(int index) {
+        currentTab = index;
+        navBar.setSelected(index);
+        contentContainer.removeAllViews();
+        if (index == 0) {
+            DiscoveryPage page = new DiscoveryPage(this, this::openBoard);
+            contentContainer.addView(page.build(), new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        } else if (index == 1) {
+            contentContainer.addView(buildSongsPlaceholder(), new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        } else {
+            contentContainer.addView(buildSettingsPage(), new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+    }
+
+    private void openBoard(LeaderboardCatalog.Board board) {
+        Notify.show(board.name + "（榜单详情待接入）");
+    }
+
+    private View buildSongsPlaceholder() {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER);
+        col.setBackgroundColor(MusicTokens.SURFACE);
+        TextView title = text("歌曲", 20, MusicTokens.ON_SURFACE);
+        col.addView(title);
+        TextView sub = text("本地歌曲库（后续接入 MediaStore + jaudiotagger）", 13, MusicTokens.ON_SURFACE_VARIANT);
+        sub.setPadding(0, dp(8), 0, 0);
+        col.addView(sub);
+        return col;
+    }
+
+    // ---- 设置页：音源管理（导入/列表/初始化/启用）----
+
+    private View buildSettingsPage() {
         ScrollView scroll = new ScrollView(this);
         LinearLayout column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
-        column.setPadding(dp(20), dp(24), dp(20), dp(24));
+        column.setPadding(dp(20), dp(24), dp(20), dp(160));
+        column.setBackgroundColor(MusicTokens.SURFACE);
 
-        TextView title = text("音乐音源（lx-music 脚本）", 20, Color.WHITE);
+        TextView title = text("音乐音源（lx-music 脚本）", 20, MusicTokens.ON_SURFACE);
         column.addView(title);
 
-        statusText = text("", 13, 0xFF9E9EA7);
+        statusText = text("", 13, MusicTokens.ON_SURFACE_VARIANT);
         statusText.setPadding(0, dp(8), 0, dp(8));
         column.addView(statusText);
 
@@ -102,14 +162,14 @@ public class MusicActivity extends BaseActivity {
         column.addView(importBtn);
 
         scroll.addView(column);
-        mBinding.musicContent.removeAllViews();
-        mBinding.musicContent.addView(scroll, new ViewGroup.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        refreshSources();
+        return scroll;
     }
 
     private void refreshSources() {
         records = store.load();
         List<String> enabledIds = store.enabledIds();
+        if (sourceList == null) return;
         sourceList.removeAllViews();
         if (records.isEmpty()) {
             TextView empty = text("尚未导入音源。\n点击下方按钮从本地文件导入 lx-music 音源脚本。", 14, 0xFF8A8A8E);
@@ -130,11 +190,11 @@ public class MusicActivity extends BaseActivity {
         infoCol.setOrientation(LinearLayout.VERTICAL);
         infoCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView name = text(record.name + (enabled ? "  ✓启用" : "  ○停用"), 15, Color.WHITE);
+        TextView name = text(record.name + (enabled ? "  ✓启用" : "  ○停用"), 15, MusicTokens.ON_SURFACE);
         infoCol.addView(name);
 
         String caps = capabilitiesSummary(record);
-        TextView cap = text(caps, 12, 0xFF9E9EA7);
+        TextView cap = text(caps, 12, MusicTokens.ON_SURFACE_VARIANT);
         cap.setPadding(0, dp(2), 0, 0);
         infoCol.addView(cap);
 
@@ -283,7 +343,7 @@ public class MusicActivity extends BaseActivity {
         Button btn = new Button(this);
         btn.setText(str);
         btn.setTextColor(Color.WHITE);
-        btn.setBackgroundColor(0xFF1C1C1E);
+        btn.setBackgroundColor(MusicTokens.SURFACE_HIGH);
         btn.setOnClickListener(listener);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, dp(44));
