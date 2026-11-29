@@ -188,7 +188,7 @@ public class MusicActivity extends BaseActivity {
                             return;
                         }
                         MusicPlayer.get().play(url, headersFor(music.source), music.name, music.singer);
-                        startActivity(new Intent(this, MusicPlayActivity.class));
+                        startActivity(new Intent(MusicActivity.this, MusicPlayActivity.class));
                     });
                 }
 
