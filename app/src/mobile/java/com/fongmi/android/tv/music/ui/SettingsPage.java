@@ -20,7 +20,6 @@ import com.fongmi.android.tv.music.model.Quality;
  */
 public class SettingsPage {
     private final Context context;
-    private final List<SettingRow> rows = new ArrayList<>();
     private final SharedPreferences prefs;
     private final Runnable onChanged;
     private final SettingsHost host;
