@@ -149,13 +149,32 @@ public class SettingsPage {
     private void openSection(int idx) {
         sCurrentSection = idx;
         currentSection = idx;
-        if (root != null) render(root);
+        if (root != null) {
+            render(root);
+            // 概览→子页 zoom 转场（原版 OpenContainer，350ms Cubic(0.42,0,0.22,1)）
+            root.setAlpha(0f);
+            root.setScaleX(0.96f);
+            root.setScaleY(0.96f);
+            root.animate().alpha(1f).scaleX(1f).scaleY(1f)
+                .setDuration(350)
+                .setInterpolator(new android.view.animation.PathInterpolator(0.42f, 0f, 0.22f, 1f))
+                .start();
+        }
     }
 
     private void backToOverview() {
         sCurrentSection = -1;
         currentSection = -1;
         if (root != null) render(root);
+    }
+
+    /** 系统返回键：子页时回概览，返回 true 表示已消费。 */
+    public boolean handleBack() {
+        if (currentSection >= 0) {
+            backToOverview();
+            return true;
+        }
+        return false;
     }
 
     // ---- 子页顶部返回栏 ----

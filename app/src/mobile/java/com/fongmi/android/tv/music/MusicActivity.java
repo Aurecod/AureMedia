@@ -57,6 +57,7 @@ public class MusicActivity extends BaseActivity {
     private SideNavController sideNav;
     private FloatingNavBar navBar;
     private FrameLayout contentContainer;
+    private SettingsPage activeSettingsPage;
 
     private MusicSourceManager manager;
     private MusicSourceStore store;
@@ -152,9 +153,9 @@ public class MusicActivity extends BaseActivity {
             contentContainer.addView(songsWrap, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         } else {
-            SettingsPage sp = new SettingsPage(this, getSharedPreferences("music_prefs", MODE_PRIVATE),
+            activeSettingsPage = new SettingsPage(this, getSharedPreferences("music_prefs", MODE_PRIVATE),
                 this::refreshSettings, new SettingsHost());
-            contentContainer.addView(sp.build(), new FrameLayout.LayoutParams(
+            contentContainer.addView(activeSettingsPage.build(), new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
     }
@@ -163,11 +164,20 @@ public class MusicActivity extends BaseActivity {
         // 设置变化后刷新（若设置页可见会由 onChanged 重建）
         if (currentTab == 2) {
             contentContainer.removeAllViews();
-            SettingsPage sp = new SettingsPage(this, getSharedPreferences("music_prefs", MODE_PRIVATE),
+            activeSettingsPage = new SettingsPage(this, getSharedPreferences("music_prefs", MODE_PRIVATE),
                 this::refreshSettings, new SettingsHost());
-            contentContainer.addView(sp.build(), new FrameLayout.LayoutParams(
+            contentContainer.addView(activeSettingsPage.build(), new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
+    }
+
+    @Override
+    public void onBackPressed() {
+        // 设置页子页时：系统返回键回概览，不退出
+        if (currentTab == 2 && activeSettingsPage != null && activeSettingsPage.handleBack()) {
+            return;
+        }
+        super.onBackPressed();
     }
 
     /** SettingsPage 宿主实现（子页跳转 / 菜单 / toast）。 */
