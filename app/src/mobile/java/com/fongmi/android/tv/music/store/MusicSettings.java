@@ -29,6 +29,8 @@ public final class MusicSettings {
     // ---- 播放/音质 ----
     public String playQuality() { return p.getString("play_quality", "highest"); }
     public String downloadQuality() { return p.getString("download_quality", "highest"); }
+    /** 文件命名：artist_title（歌手_歌名，默认）/ title_artist。 */
+    public String fileNaming() { return p.getString("file_naming", "artist_title"); }
     public boolean replaceQueueOnPlay() { return p.getBoolean("replace_queue", true); }
     public boolean autoPlayOnStartup() { return p.getBoolean("auto_play", false); }
     /** 定时关闭分钟数（0=未开启）。 */

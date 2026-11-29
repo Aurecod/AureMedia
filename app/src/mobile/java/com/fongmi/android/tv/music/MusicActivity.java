@@ -146,8 +146,6 @@ public class MusicActivity extends BaseActivity {
         }
 
         // ★ 定时关闭（sleep_timer_min）+ 开机自动播放（auto_play_on_startup）
-        com.fongmi.android.tv.music.store.MusicSettings ms =
-            com.fongmi.android.tv.music.store.MusicSettings.get(this);
         com.fongmi.android.tv.music.play.MusicPlayer.get().startSleepTimer(ms.sleepTimerMinutes());
         if (ms.autoPlayOnStartup()) {
             new Thread(() -> {

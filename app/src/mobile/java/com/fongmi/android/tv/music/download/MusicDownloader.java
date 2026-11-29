@@ -1,0 +1,187 @@
+package com.fongmi.android.tv.music.download;
+
+import android.content.Context;
+import android.os.Environment;
+
+import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.music.api.MusicPlayback;
+import com.fongmi.android.tv.music.model.MusicInfo;
+import com.fongmi.android.tv.music.model.MusicSource;
+import com.fongmi.android.tv.music.model.Quality;
+import com.fongmi.android.tv.music.store.DownloadStore;
+import com.fongmi.android.tv.music.store.MusicSettings;
+import com.fongmi.android.tv.music.store.MusicSourceManager;
+import com.fongmi.android.tv.music.store.MusicSourceRecord;
+import com.fongmi.android.tv.music.store.MusicSourceStore;
+import com.fongmi.android.tv.utils.Notify;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+
+/**
+ * ★ 下载歌曲 —— 对标 CyShineMusic download_history_store + 下载服务。
+ *
+ * <p>链路：按 {@code download_quality} 选音源解析播放地址 → OkHttp 流式落盘到
+ * {@code download_dir}（文件名按 {@code file_naming}：artist_title / title_artist）
+ * → 写下载历史（DownloadStore）。
+ */
+public final class MusicDownloader {
+
+    /** 下载目标目录：download_dir 为真实路径则用它，否则回退 App 专属音乐目录。 */
+    public static File targetDir() {
+        String dir = App.get().getSharedPreferences("music_prefs", Context.MODE_PRIVATE)
+            .getString("download_dir", "");
+        if (dir != null && !dir.isEmpty() && !dir.startsWith("content://")
+                && new File(dir).isDirectory()) {
+            return new File(dir);
+        }
+        File base = App.get().getExternalFilesDir(Environment.DIRECTORY_MUSIC);
+        if (base == null) base = App.get().getFilesDir();
+        File out = new File(base, "AureMedia");
+        if (!out.isDirectory() && !out.mkdirs()) out = base;
+        return out;
+    }
+
+    /** 文件命名（file_naming）：artist_title（默认）/ title_artist。 */
+    private static String fileNameFor(MusicSettings ms, MusicInfo music, String ext) {
+        String artist = music.singer == null || music.singer.isEmpty() ? "未知歌手" : music.singer;
+        String title = music.name == null || music.name.isEmpty() ? music.id : music.name;
+        String base = ms.fileNaming().startsWith("title")
+            ? sanitize(title) + "_" + sanitize(artist)
+            : sanitize(artist) + "_" + sanitize(title);
+        return base + "." + (ext == null || ext.isEmpty() ? "mp3" : ext);
+    }
+
+    private static String sanitize(String s) {
+        return s.replaceAll("[\\\\/:*?\"<>|]", " ").trim();
+    }
+
+    /** 选下载音质档位。 */
+    public static Quality qualityFor(MusicSettings ms) {
+        switch (ms.downloadQuality()) {
+            case "hires": return Quality.HIRES;
+            case "flac": return Quality.FLAC;
+            case "320k": return Quality.K320;
+            case "128k": return Quality.K128;
+            default: return Quality.FLAC;
+        }
+    }
+
+    private static MusicInfo music; // 仅用于 highest() 回退，调用方先 setMusic
+    private static void setMusic(MusicInfo m) { music = m; }
+
+    /**
+     * 下载一首歌。成功/失败都会写下载历史并 toast。
+     */
+    public static void download(MusicInfo song) {
+        MusicSettings ms = MusicSettings.get(App.get());
+        MusicSourceStore store = new MusicSourceStore(App.get());
+        MusicSourceRecord source = null;
+        List<String> enabled = store.enabledIds();
+        for (String id : enabled) {
+            for (MusicSourceRecord r : store.load()) {
+                if (r.id.equals(id) && r.supports(song.source)) { source = r; break; }
+            }
+            if (source != null) break;
+        }
+        if (source == null) {
+            Notify.show("请先在设置页导入并启用支持" + song.source.getLabel() + "的音源");
+            return;
+        }
+        setMusic(song);
+        final Quality quality = qualityFor(ms);
+        new Thread(() -> {
+            DownloadStore.Entry entry = new DownloadStore.Entry();
+            entry.id = UUID.randomUUID().toString();
+            entry.musicId = song.id;
+            entry.name = song.name;
+            entry.singer = song.singer;
+            entry.source = song.source == null ? "" : song.source.getCode();
+            entry.quality = quality == null ? "" : String.valueOf(quality.name());
+            entry.createdAt = System.currentTimeMillis();
+            entry.status = "downloading";
+            DownloadStore.get(App.get()).add(entry);
+            new MusicSourceManager().resolveWithSource(source.runtimeKey(), source.script,
+                song, quality, new MusicSourceManager.Callback<Map<String, Object>>() {
+                    @Override
+                    public void onResult(Map<String, Object> value) {
+                        String url = value.get("url") == null ? "" : String.valueOf(value.get("url"));
+                        if (url.isEmpty()) { fail(entry, "音源没有返回下载地址"); return; }
+                        try {
+                            File out = targetDir();
+                            String name = fileNameFor(MusicSettings.get(App.get()), song, extOf(url));
+                            File file = new File(out, name);
+                            int n = 1;
+                            while (file.exists()) {
+                                int dot = name.lastIndexOf('.');
+                                name = (dot > 0 ? name.substring(0, dot) : name) + "(" + (n++) + ")"
+                                    + (dot > 0 ? name.substring(dot) : "");
+                                file = new File(out, name);
+                            }
+                            int len = save(url, headers(), file);
+                            entry.status = "completed";
+                            entry.savedPath = file.getAbsolutePath();
+                            entry.sizeBytes = len;
+                            DownloadStore.get(App.get()).update(entry.id, entry);
+                            Notify.show("已下载到 " + file.getName());
+                        } catch (Exception e) {
+                            fail(entry, e.getMessage() == null ? "下载失败" : e.getMessage());
+                        }
+                    }
+
+                    @Override
+                    public void onError(String code, String message) {
+                        fail(entry, message);
+                    }
+                });
+        }).start();
+    }
+
+    private static void fail(DownloadStore.Entry entry, String message) {
+        entry.status = "failed";
+        entry.message = message;
+        DownloadStore.get(App.get()).update(entry.id, entry);
+        Notify.show("下载失败：" + message);
+    }
+
+    /** 解析返回的 header（与播放同一套平台 Referer/UA）。 */
+    private static Map<String, String> headers() {
+        return MusicPlayback.headersFor(music == null ? MusicSource.WY : music.source);
+    }
+
+    private static String extOf(String url) {
+        int q = url.indexOf('?');
+        if (q > 0) url = url.substring(0, q);
+        int dot = url.lastIndexOf('.');
+        return dot > 0 && dot < url.length() - 1 ? url.substring(dot + 1) : "mp3";
+    }
+
+    /** 流式落盘，返回字节数。 */
+    private static int save(String url, Map<String, String> headers, File file) throws Exception {
+        OkHttpClient client = new OkHttpClient.Builder()
+            .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(120, java.util.concurrent.TimeUnit.SECONDS)
+            .build();
+        Request.Builder rb = new Request.Builder().url(url);
+        if (headers != null) for (Map.Entry<String, String> e : headers.entrySet()) rb.addHeader(e.getKey(), e.getValue());
+        try (Response response = client.newCall(rb.build()).execute();
+             InputStream in = response.body() == null ? null : response.body().byteStream();
+             FileOutputStream out = new FileOutputStream(file)) {
+            if (!response.isSuccessful() || in == null) throw new IOException("HTTP " + response.code());
+            byte[] buf = new byte[16 * 1024];
+            int read, total = 0;
+            while ((read = in.read(buf)) > 0) { out.write(buf, 0, read); total += read; }
+            return total;
+        }
+    }
+
+    private MusicDownloader() {}
+}

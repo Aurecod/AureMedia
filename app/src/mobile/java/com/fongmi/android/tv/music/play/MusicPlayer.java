@@ -69,7 +69,7 @@ public final class MusicPlayer {
         player = new ExoPlayer.Builder(App.get())
             .setAudioAttributes(aa.build(), true)
             .setMediaSourceFactory(new androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
-                App.get(), httpFactory, new androidx.media3.extractor.DefaultExtractorsFactory(App.get())))
+                App.get(), httpFactory, new androidx.media3.extractor.DefaultExtractorsFactory()))
             .build();
         player.addListener(new Player.Listener() {
             @Override
@@ -143,7 +143,7 @@ public final class MusicPlayer {
             if (mode == Mode.REPEAT_ONE) next = queueIndex;
             else return;
         }
-        MusicInfo song = queue.get(next);
+        com.fongmi.android.tv.music.model.MusicInfo song = queue.get(next);
         queueIndex = next;
         for (Listener l : listeners) l.onQueueChanged();
         com.fongmi.android.tv.music.play.MusicPlayback.play(

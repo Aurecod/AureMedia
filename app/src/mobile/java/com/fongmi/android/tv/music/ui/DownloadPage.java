@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.music.ui;
 
 import android.content.Context;
+import android.content.Intent;
 import android.view.Gravity;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
@@ -102,7 +103,36 @@ public class DownloadPage {
             sub.setTextSize(11f);
             sub.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
             subRow.addView(sub);
+            TextView del = new TextView(subRow);
+            del.setText("删除");
+            del.setTextSize(11f);
+            del.setTextColor(0xFFFFB4AB);
+            del.setPadding(ResUtil.dp2px(10), ResUtil.dp2px(2), 0, 0);
+            final DownloadStore.Entry e = entry;
+            del.setOnClickListener(v -> {
+                DownloadStore.get(row.getContext()).delete(e.id);
+                refresh();
+            });
+            subRow.addView(del);
             row.addView(subRow);
+            // ★ 点击已下载条目：用系统播放器打开本地文件
+            final String path = entry.savedPath;
+            if (entry.isCompleted() && path != null && !path.isEmpty()) {
+                row.setOnClickListener(v -> openLocal(path));
+            } else {
+                row.setOnClickListener(null);
+            }
+        }
+
+        private void openLocal(String path) {
+            try {
+                Intent i = new Intent(Intent.ACTION_VIEW);
+                i.setDataAndType(android.net.Uri.fromFile(new java.io.File(path)), "audio/*");
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                row.getContext().startActivity(i);
+            } catch (Throwable t) {
+                com.fongmi.android.tv.utils.Notify.show("无法打开：" + path);
+            }
         }
 
         @Override

@@ -367,6 +367,11 @@ public class SearchPage {
             row.setOnClickListener(v -> {
                 if (onPlay != null) onPlay.onPlay(music);
             });
+            // ★ 长按下载（按 download_quality 选档、file_naming 命名、落 download_dir）
+            row.setOnLongClickListener(v -> {
+                com.fongmi.android.tv.music.download.MusicDownloader.download(music);
+                return true;
+            });
         }
 
         @Override

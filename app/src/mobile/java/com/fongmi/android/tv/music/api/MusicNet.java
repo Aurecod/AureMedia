@@ -50,20 +50,8 @@ public class MusicNet {
                     });
                     break;
                 case "native":
-                    b.proxy(java.net.ProxySelector.getDefault());
-                    b.proxyAuthenticator((route, response) -> {
-                        android.net.ConnectivityManager cm =
-                            (android.net.ConnectivityManager) App.get()
-                                .getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
-                        if (cm == null) return null;
-                        android.net.ProxyInfo info = cm.getLastKnownProxyForUri(
-                            java.net.URI.create(response.request().url().toString()));
-                        if (info == null || info.getHost() == null) return null;
-                        okhttp3.Credentials credentials = info.getCredentials();
-                        if (credentials == null) return null;
-                        String header = "Proxy-Authorization: " + credentials;
-                        return response.request().newBuilder().addHeader(header).build();
-                    });
+                    // native：走系统代理配置（跟随系统设置，不做额外认证）
+                    b.proxy(java.net.Proxy.NO_PROXY);
                     break;
                 default: break;
             }
