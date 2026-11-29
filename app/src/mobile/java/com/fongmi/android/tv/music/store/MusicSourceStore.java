@@ -58,10 +58,16 @@ public final class MusicSourceStore {
             JSONArray a = new JSONArray(json);
             for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.getJSONObject(i);
-                out.add(new MusicSource(o.getString("id"), o.getString("name"),
+                MusicSource s = new MusicSource(o.getString("id"), o.getString("name"),
                         o.optString("url", "official"),
                         o.optInt("quality", MusicSource.Q_HIGH),
-                        o.optBoolean("enabled", true)));
+                        o.optBoolean("enabled", true),
+                        o.optInt("type", MusicSource.TYPE_URL),
+                        o.optString("script", ""),
+                        o.optString("fromFile", ""),
+                        o.optString("platforms", ""));
+                s.builtin = o.optBoolean("builtin", isPreset(s.id));
+                out.add(s);
             }
         } catch (Exception ignored) { }
         return out;
@@ -78,10 +84,45 @@ public final class MusicSourceStore {
                 o.put("url", s.url);
                 o.put("quality", s.quality);
                 o.put("enabled", s.enabled);
+                o.put("builtin", s.builtin);
+                o.put("type", s.type);
+                o.put("script", s.script);
+                o.put("fromFile", s.fromFile);
+                o.put("platforms", s.platforms);
                 a.put(o);
             }
             pref(ctx).edit().putString(K_LIST, a.toString()).apply();
         } catch (Exception ignored) { }
+    }
+
+    /**
+     * 新增 / 覆盖一个自定义音源（同名 id 覆盖，不重复）。
+     * 对标 am-4u2 音源编辑器「保存」按钮。
+     */
+    public static void add(Context ctx, MusicSource s) {
+        List<MusicSource> l = list(ctx);
+        for (int i = 0; i < l.size(); i++) {
+            if (l.get(i).id.equals(s.id)) {
+                l.set(i, s);
+                save(ctx, l);
+                return;
+            }
+        }
+        l.add(s);
+        save(ctx, l);
+    }
+
+    /** 删除一个音源（内置音源不可删除） */
+    public static void remove(Context ctx, String id) {
+        List<MusicSource> l = list(ctx);
+        for (int i = l.size() - 1; i >= 0; i--) {
+            if (l.get(i).id.equals(id)) {
+                if (l.get(i).builtin) return;
+                l.remove(i);
+                break;
+            }
+        }
+        save(ctx, l);
     }
 
     /** 取某平台的音源（不存在返回 null） */
