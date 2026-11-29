@@ -190,6 +190,21 @@ public class MusicActivity extends BaseActivity {
                 .setItems(options, (d, which) -> onPick.accept(which))
                 .show();
         }
+        @Override public void showMultiSelect(String title, String[] options, int[] selectedFlags,
+                                       java.util.function.Consumer<int[]> onPick) {
+            final boolean[] checked = new boolean[options.length];
+            for (int i = 0; i < options.length; i++) checked[i] = selectedFlags[i] > 0;
+            new android.app.AlertDialog.Builder(MusicActivity.this)
+                .setTitle(title)
+                .setMultiChoiceItems(options, checked, (d, which, isChecked) -> checked[which] = isChecked)
+                .setPositiveButton("确定", (d, w) -> {
+                    int[] flags = new int[options.length];
+                    for (int i = 0; i < options.length; i++) flags[i] = checked[i] ? 1 : 0;
+                    onPick.accept(flags);
+                })
+                .setNegativeButton("取消", null)
+                .show();
+        }
         @Override public void showSwitch(String label, boolean value,
                                          java.util.function.Consumer<Boolean> onToggle) {
             new android.app.AlertDialog.Builder(MusicActivity.this)

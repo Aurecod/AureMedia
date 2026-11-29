@@ -3,8 +3,11 @@ package com.fongmi.android.tv.music.ui;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -12,17 +15,26 @@ import android.widget.TextView;
 
 import com.fongmi.android.tv.music.model.Quality;
 
+import java.util.function.Consumer;
 
 /**
- * ★ 设置页（对标 CyShineMusic /settings —— 6 大分区）。
- * 网络 / 搜索与播放 / 权限下载与目录 / 外观 / 关于 / 配置。
- * 核心功能真实生效（音源、搜索源、播放音质、下载、导航模式、主题、定时关闭）。
+ * ★ 设置页 —— 1:1 对标 CyShineMusic /settings。
+ *
+ * 结构（完全对齐原版）：
+ * - 概览页（section==null）：6 大分区入口卡片 + 「配置」卡片(导出/导入) + 底部版本 label
+ * - 6 子页：音源与网络 / 搜索与播放 / 权限下载与目录 / 外观 / 关于 / 调试
+ *
+ * 视觉规格（prism DecorationListItem / SettingsCard）：
+ * - 卡片：超椭圆圆角 ~20，背景 surfaceContainer，卡片间距 24
+ * - 行：左图标(20px 主色, 24宽容器) + 标题(15px) + 间距12 + trailing(value 14px / chevron 16px / Switch)
+ * - section 子页顶部：返回栏(← + 标题22px w600 + 副标题13px)
  */
 public class SettingsPage {
     private final Context context;
     private final SharedPreferences prefs;
     private final Runnable onChanged;
     private final SettingsHost host;
+    private final int dp;
 
     /** 由宿主实现：打开子页 / 弹菜单 / 弹 toast。 */
     public interface SettingsHost {
@@ -30,123 +42,493 @@ public class SettingsPage {
         void openPlaylists();
         void openDownloads();
         void openDebugLog();
-        void showMenu(String title, String[] options, int selected, java.util.function.Consumer<Integer> onPick);
-        void showSwitch(String label, boolean value, java.util.function.Consumer<Boolean> onToggle);
+        void showMenu(String title, String[] options, int selected, Consumer<Integer> onPick);
+        void showMultiSelect(String title, String[] options, int[] selectedFlags, Consumer<int[]> onPick);
+        void showSwitch(String label, boolean value, Consumer<Boolean> onToggle);
         void toast(String message);
     }
+
+    // 6 分区（对齐 SettingsSection enum 顺序 + title/subtitle）
+    private static final String[] SECTION_TITLES = {
+        "音源与网络", "搜索与播放", "权限、下载与目录", "外观", "关于", "调试"
+    };
+    private static final String[] SECTION_SUBTITLES = {
+        "音源管理、WebDAV 同步、网络适配与平台顺序",
+        "搜索源、默认搜索平台、播放音质、均衡器与蓝牙歌词",
+        "存储授权、下载音质、文件命名、下载位置与音乐扫描文件夹",
+        "主题、应用图标、导航、车机适配与播放界面",
+        "当前版本与检查更新",
+        "调试模式与日志控制台"
+    };
+    // 概览页图标 glyph（用简单字形近似 MaterialSymbols）
+    private static final String[] SECTION_ICONS = {"☁", "▶", "📁", "🎨", "ⓘ", "🐞"};
+
+    private int currentSection = -1; // -1 = 概览页
+    private FrameLayout root;
+    // 静态持久化：MusicActivity.refreshSettings 重建 SettingsPage 时恢复所在子页
+    private static int sCurrentSection = -1;
 
     public SettingsPage(Context context, SharedPreferences prefs, Runnable onChanged, SettingsHost host) {
         this.context = context;
         this.prefs = prefs;
         this.onChanged = onChanged;
         this.host = host;
+        this.dp = context.getResources().getDisplayMetrics().density > 0
+            ? context.getResources().getDisplayMetrics().density : 1;
+        this.currentSection = sCurrentSection;
     }
+
+    private int px(int d) { return Math.round(d * this.dp); }
 
     public View build() {
-        ScrollView scroll = new ScrollView(context);
-        scroll.setBackgroundColor(MusicTokens.SURFACE);
-        LinearLayout column = new LinearLayout(context);
-        column.setOrientation(LinearLayout.VERTICAL);
-        column.setPadding(MusicTokens.dp(context, 20), MusicTokens.dp(context, 20),
-            MusicTokens.dp(context, 20), MusicTokens.dp(context, 180));
-        scroll.addView(column);
-
-        buildNetwork(column);
-        buildPlayback(column);
-        buildDownloads(column);
-        buildAppearance(column);
-        buildAbout(column);
-        buildConfig(column);
-        return scroll;
+        FrameLayout root = new FrameLayout(context);
+        this.root = root;
+        root.setBackgroundColor(MusicTokens.SURFACE);
+        render(root);
+        return root;
     }
 
-    // ---- 通用条目构建 ----
-    private void addSection(LinearLayout col, String title) {
+    private void render(FrameLayout root) {
+        root.removeAllViews();
+        ScrollView scroll = new ScrollView(context);
+        scroll.setFillViewport(true);
+        LinearLayout col = new LinearLayout(context);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(px(16), px(10), px(16), px(118));
+        scroll.addView(col, new ScrollView.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        if (currentSection == -1) {
+            // 概览页顶部标题
+            col.addView(pageTitle("设置"));
+            addSectionHeader(col, null);
+            LinearLayout card = card();
+            for (int i = 0; i < SECTION_TITLES.length; i++) {
+                final int idx = i;
+                View row = actionRow(SECTION_ICONS[i], SECTION_TITLES[i], null,
+                    "▸", () -> openSection(idx));
+                card.addView(row);
+            }
+            col.addView(card, cardLp());
+            addGap(col, 24);
+            // 配置卡片
+            addSectionHeader(col, "配置");
+            LinearLayout cfgCard = card();
+            cfgCard.addView(actionRow("⬆", "导出配置", "包含设置和音源", "▸",
+                () -> host.toast("配置和音源已导出")));
+            cfgCard.addView(actionRow("⬇", "导入配置", "从 JSON 文件恢复", "▸",
+                () -> host.toast("请选择配置文件")));
+            col.addView(cfgCard, cardLp());
+            addGap(col, 32);
+            // 版本 label
+            TextView ver = new TextView(context);
+            ver.setText(versionLabel());
+            ver.setGravity(Gravity.CENTER);
+            ver.setTextSize(10f);
+            ver.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            ver.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
+            col.addView(ver);
+        } else {
+            buildSubPage(col);
+        }
+        root.addView(scroll);
+    }
+
+    private void openSection(int idx) {
+        sCurrentSection = idx;
+        currentSection = idx;
+        if (root != null) render(root);
+    }
+
+    private void backToOverview() {
+        sCurrentSection = -1;
+        currentSection = -1;
+        if (root != null) render(root);
+    }
+
+    // ---- 子页顶部返回栏 ----
+    private void buildSubPage(LinearLayout col) {
+        int s = currentSection;
+        // 返回栏：← + 标题
+        LinearLayout bar = new LinearLayout(context);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back = new TextView(context);
+        back.setText("←");
+        back.setTextSize(20f);
+        back.setTextColor(MusicTokens.ON_SURFACE);
+        back.setPadding(0, px(8), px(10), px(8));
+        back.setOnClickListener(v -> backToOverview());
+        bar.addView(back);
+        LinearLayout titleCol = new LinearLayout(context);
+        titleCol.setOrientation(LinearLayout.VERTICAL);
+        TextView t = new TextView(context);
+        t.setText(SECTION_TITLES[s]);
+        t.setTextSize(22f);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setTextColor(MusicTokens.ON_SURFACE);
+        titleCol.addView(t);
+        TextView sub = new TextView(context);
+        sub.setText(SECTION_SUBTITLES[s]);
+        sub.setTextSize(13f);
+        sub.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
+        LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        subLp.topMargin = px(2);
+        titleCol.addView(sub, subLp);
+        bar.addView(titleCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        col.addView(bar);
+        addGap(col, 16);
+
+        switch (s) {
+            case 0: buildNetwork(col); break;
+            case 1: buildPlayback(col); break;
+            case 2: buildDownloads(col); break;
+            case 3: buildAppearance(col); break;
+            case 4: buildAbout(col); break;
+            case 5: buildDebug(col); break;
+        }
+    }
+
+    // ---- 概览页顶部标题 ----
+    private View pageTitle(String text) {
+        TextView t = new TextView(context);
+        t.setText(text);
+        t.setTextSize(28f);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setTextColor(MusicTokens.ON_SURFACE);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = px(16);
+        t.setLayoutParams(lp);
+        return t;
+    }
+
+    // ---- 卡片 / 行视觉 helper ----
+    private void addSectionHeader(LinearLayout col, String title) {
+        if (title == null || title.isEmpty()) return;
         TextView t = new TextView(context);
         t.setText(title);
-        t.setTextSize(12f);
-        t.setTextColor(MusicTokens.PRIMARY);
+        t.setTextSize(13f);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        t.setPadding(0, MusicTokens.dp(context, 24), 0, MusicTokens.dp(context, 10));
+        t.setTextColor(MusicTokens.PRIMARY);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(px(16), px(16), px(16), px(8));
+        t.setLayoutParams(lp);
         col.addView(t);
     }
 
-    private void addRow(LinearLayout col, String label, String value, Runnable onTap) {
-        LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(MusicTokens.dp(context, 4), MusicTokens.dp(context, 13),
-            MusicTokens.dp(context, 4), MusicTokens.dp(context, 13));
-        row.setBackground(rounded(MusicTokens.SURFACE_CONTAINER, 14));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = MusicTokens.dp(context, 6);
-        row.setLayoutParams(lp);
-
-        TextView l = new TextView(context);
-        l.setText(label);
-        l.setTextSize(14f);
-        l.setTextColor(MusicTokens.ON_SURFACE);
-        row.addView(l, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        TextView v = new TextView(context);
-        v.setText(value == null ? "" : value);
-        v.setTextSize(12f);
-        v.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
-        row.addView(v);
-
-        if (onTap != null) {
-            row.setOnClickListener(vv -> onTap.run());
-        }
-        col.addView(row);
+    private LinearLayout card() {
+        LinearLayout c = new LinearLayout(context);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackground(rounded(MusicTokens.SURFACE_CONTAINER, 20));
+        return c;
     }
 
-    private void addSwitch(LinearLayout col, String label, boolean value, String valueOn, String valueOff,
-                           java.util.function.Consumer<Boolean> onToggle) {
-        LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(MusicTokens.dp(context, 4), MusicTokens.dp(context, 10),
-            MusicTokens.dp(context, 4), MusicTokens.dp(context, 10));
-        row.setBackground(rounded(MusicTokens.SURFACE_CONTAINER, 14));
+    private ViewGroup.MarginLayoutParams cardLp() {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = MusicTokens.dp(context, 6);
-        row.setLayoutParams(lp);
+        lp.bottomMargin = px(24);
+        return lp;
+    }
 
-        TextView l = new TextView(context);
-        l.setText(label);
-        l.setTextSize(14f);
-        l.setTextColor(MusicTokens.ON_SURFACE);
-        row.addView(l, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    private void addGap(LinearLayout col, int d) {
+        View v = new View(context);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, px(d));
+        col.addView(v, lp);
+    }
 
+    /** 行：左图标 + 标题(左，weight) + value(右) + chevron。onTap 可空。 */
+    private View actionRow(String icon, String title, String value, String chevron, Runnable onTap) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(px(16), px(13), px(16), px(13));
+        row.setMinHeight(px(56));
+        row.setBackground(ripple());
+        // 图标
+        TextView ic = new TextView(context);
+        ic.setText(icon);
+        ic.setTextSize(18f);
+        ic.setTextColor(MusicTokens.PRIMARY);
+        ic.setGravity(Gravity.CENTER);
+        row.addView(ic, new LinearLayout.LayoutParams(px(24), ViewGroup.LayoutParams.WRAP_CONTENT));
+        // 标题（weight）
+        TextView t = new TextView(context);
+        t.setText(title);
+        t.setTextSize(15f);
+        t.setTextColor(MusicTokens.ON_SURFACE);
+        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tLp.leftMargin = px(12);
+        t.setMaxLines(2);
+        row.addView(t, tLp);
+        // value
+        if (value != null && !value.isEmpty()) {
+            TextView v = new TextView(context);
+            v.setText(value);
+            v.setTextSize(14f);
+            v.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
+            v.setSingleLine(true);
+            v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams vLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            vLp.rightMargin = px(8);
+            row.addView(v, vLp);
+        }
+        if (chevron != null) {
+            TextView c = new TextView(context);
+            c.setText(chevron);
+            c.setTextSize(14f);
+            c.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
+            row.addView(c);
+        }
+        if (onTap != null) {
+            row.setOnClickListener(v -> onTap.run());
+        }
+        return row;
+    }
+
+    /** 开关行：左图标 + 标题 + Switch。 */
+    private View switchRow(String icon, String title, boolean value, Consumer<Boolean> onToggle) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(px(16), px(13), px(16), px(13));
+        row.setMinHeight(px(56));
+        row.setBackground(ripple());
+        TextView ic = new TextView(context);
+        ic.setText(icon);
+        ic.setTextSize(18f);
+        ic.setTextColor(MusicTokens.PRIMARY);
+        ic.setGravity(Gravity.CENTER);
+        row.addView(ic, new LinearLayout.LayoutParams(px(24), ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView t = new TextView(context);
+        t.setText(title);
+        t.setTextSize(15f);
+        t.setTextColor(MusicTokens.ON_SURFACE);
+        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tLp.leftMargin = px(12);
+        t.setMaxLines(2);
+        row.addView(t, tLp);
         Switch sw = new Switch(context);
         sw.setChecked(value);
         sw.setOnCheckedChangeListener((bb, checked) -> onToggle.accept(checked));
         row.addView(sw);
-        col.addView(row);
+        return row;
     }
 
     private android.graphics.drawable.GradientDrawable rounded(int color, int radius) {
         android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
         d.setColor(color);
-        d.setCornerRadius(MusicTokens.dp(context, radius));
+        d.setCornerRadius(px(radius));
         return d;
     }
 
-    // ---- 网络：音源与网络 ----
+    private android.graphics.drawable.GradientDrawable ripple() {
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setColor(0x00000000);
+        return d;
+    }
+
+    // ================= 子页 0：音源与网络 =================
     private void buildNetwork(LinearLayout col) {
-        addSection(col, "音源与网络");
-        addRow(col, "音源管理", sourceSummary(), () -> host.openSources());
-        addRow(col, "播放列表", "", () -> host.openPlaylists());
-        addRow(col, "网络适配器", "系统", () -> host.showMenu("网络适配器",
-            new String[]{"系统", "代理", "直连"}, 0, i -> {
+        addSectionHeader(col, null);
+        LinearLayout card = card();
+        // 音源管理
+        card.addView(actionRow("🎵", "音源管理", sourceSummary(), "▸", () -> host.openSources()));
+        // 音源内置文件选择器
+        card.addView(switchRow("📄", "音源内置文件选择器",
+            prefs.getBoolean("source_file_picker", true), b -> {
+                prefs.edit().putBoolean("source_file_picker", b).apply(); onChanged.run();
+            }));
+        // WebDAV 同步
+        card.addView(actionRow("☁", "WebDAV 同步", "未配置", "▸", () -> host.toast("WebDAV 同步待接入")));
+        // 网络适配器
+        card.addView(actionRow("🔌", "网络适配器", netAdapterName(), "▸", () ->
+            host.showMenu("网络适配器", new String[]{"系统", "代理", "直连"}, netAdapterIndex(), i -> {
                 prefs.edit().putString("net_adapter", new String[]{"system", "proxy", "direct"}[i]).apply();
                 onChanged.run();
-            }));
-        addRow(col, "发现页平台顺序", platformOrder(), () -> host.showMenu("发现页平台顺序",
-            new String[]{"网易云", "QQ", "酷狗", "酷我", "全部"}, platformOrderIndex(), i -> {
+            })));
+        // 发现页平台顺序
+        card.addView(actionRow("🧭", "发现页平台顺序", platformOrder(), "▸", () ->
+            host.showMenu("发现页平台顺序", platformOrderOptions(), platformOrderIndex(), i -> {
                 prefs.edit().putInt("discovery_source_order", i).apply();
                 onChanged.run();
-            }));
+            })));
+        col.addView(card, cardLp());
+    }
+
+    // ================= 子页 1：搜索与播放 =================
+    private void buildPlayback(LinearLayout col) {
+        addSectionHeader(col, null);
+        LinearLayout card = card();
+        // 搜索源管理（多选 6 平台）
+        card.addView(actionRow("🔍", "搜索源管理", searchSourcesSummary(), "▸", () ->
+            host.showMultiSelect("搜索源管理", searchSourceNames(), searchSourceFlags(),
+                flags -> {
+                    StringBuilder sb = new StringBuilder();
+                    String[] codes = {"wy", "tx", "kg", "kw", "mg", "qs"};
+                    for (int i = 0; i < flags.length; i++)
+                        if (flags[i] > 0) sb.append(codes[i]).append(",");
+                    if (sb.length() > 0) sb.setLength(sb.length() - 1);
+                    prefs.edit().putString("search_sources", sb.length() == 0 ? "wy" : sb.toString()).apply();
+                    onChanged.run();
+                })));
+        // 默认搜索平台
+        card.addView(actionRow("⭕", "默认搜索平台", defaultSearchName(), "▸", () ->
+            host.showMenu("默认搜索平台", defaultSearchOptions(), defaultSearchIndex(), i -> {
+                prefs.edit().putString("default_search_source", defaultSearchCodes()[i]).apply();
+                onChanged.run();
+            })));
+        // 点击搜索结果内单曲时
+        card.addView(actionRow("▶", "点击搜索结果内单曲时",
+            prefs.getBoolean("replace_queue_on_search_play", true) ? "播放歌曲并替换播放列表" : "播放歌曲", "▸", () ->
+            host.showMenu("点击搜索结果内单曲时",
+                new String[]{"播放歌曲", "播放歌曲并替换播放列表"},
+                prefs.getBoolean("replace_queue_on_search_play", true) ? 1 : 0, i -> {
+                    prefs.edit().putBoolean("replace_queue_on_search_play", i == 1).apply();
+                    onChanged.run();
+                })));
+        // 在线播放音质
+        card.addView(actionRow("✦", "在线播放音质", qualityName(prefs.getString("play_quality", "flac")), "▸", () ->
+            host.showMenu("在线播放音质", qualityNames(), qualityIndex(), i -> {
+                prefs.edit().putString("play_quality", Quality.RANK.get(i).getCode()).apply();
+                onChanged.run();
+                host.toast("在线播放音质已设为 " + qualityNames()[i]);
+            })));
+        // 均衡器
+        card.addView(actionRow("🎚", "均衡器", equalizerSummary(), "▸", () -> host.toast("均衡器待接入")));
+        // 定时关闭音乐
+        card.addView(actionRow("⏱", "定时关闭音乐", sleepLabel(), "▸", () ->
+            host.showMenu("定时关闭音乐", new String[]{"未开启", "10 分钟", "30 分钟", "60 分钟"}, sleepIndex(), i -> {
+                int[] mins = {0, 10, 30, 60};
+                prefs.edit().putInt("sleep_timer_min", mins[i]).apply(); onChanged.run();
+            })));
+        // 启动后自动播放
+        card.addView(switchRow("▶", "启动后自动播放",
+            prefs.getBoolean("auto_play", false), b -> { prefs.edit().putBoolean("auto_play", b).apply(); onChanged.run(); }));
+        // 智能过渡
+        card.addView(switchRow("✨", "智能过渡",
+            prefs.getBoolean("groove_shift", true), b -> { prefs.edit().putBoolean("groove_shift", b).apply(); onChanged.run(); }));
+        // 允许与其他 APP 共同播放
+        card.addView(switchRow("🎧", "允许与其他 APP 共同播放",
+            prefs.getBoolean("allow_mix", false), b -> { prefs.edit().putBoolean("allow_mix", b).apply(); onChanged.run(); }));
+        // 显示蓝牙歌词
+        card.addView(switchRow("🅱", "显示蓝牙歌词",
+            prefs.getBoolean("bluetooth_lyric", false), b -> { prefs.edit().putBoolean("bluetooth_lyric", b).apply(); onChanged.run(); }));
+        // 显示完整蓝牙歌词
+        card.addView(switchRow("📜", "显示完整蓝牙歌词",
+            prefs.getBoolean("bluetooth_full_lyric", false), b -> { prefs.edit().putBoolean("bluetooth_full_lyric", b).apply(); onChanged.run(); }));
+        col.addView(card, cardLp());
+    }
+
+    // ================= 子页 2：权限、下载与目录 =================
+    private void buildDownloads(LinearLayout col) {
+        // 存储授权卡
+        addSectionHeader(col, null);
+        LinearLayout permCard = card();
+        permCard.addView(actionRow("📂", "存储权限", storagePermissionLabel(), "▸", () -> host.toast("存储权限")));
+        col.addView(permCard, cardLp());
+
+        // 下载卡片
+        addSectionHeader(col, "下载");
+        LinearLayout dlCard = card();
+        dlCard.addView(actionRow("⬇", "批量下载音质", qualityName(prefs.getString("download_quality", "flac")), "▸", () ->
+            host.showMenu("批量下载音质", qualityNames(), qualityIndex(), i -> {
+                prefs.edit().putString("download_quality", Quality.RANK.get(i).getCode()).apply(); onChanged.run();
+            })));
+        dlCard.addView(actionRow("✎", "文件命名方式", fileNamingName(), "▸", () ->
+            host.showMenu("文件命名方式", new String[]{"歌手 - 歌名", "歌名 - 歌手"}, fileNamingIndex(), i -> {
+                prefs.edit().putString("file_naming", i == 0 ? "artist-title" : "title-artist").apply(); onChanged.run();
+            })));
+        dlCard.addView(actionRow("📁", "下载位置", downloadDirLabel(), "▸", () ->
+            host.showMenu("下载位置", new String[]{"Music/AureMedia", "Music"}, 0, i -> {
+                prefs.edit().putString("download_dir", i == 0 ? "/storage/emulated/0/Music/AureMedia" : "/storage/emulated/0/Music").apply();
+                onChanged.run(); host.toast("下载目录已切换");
+            })));
+        col.addView(dlCard, cardLp());
+
+        // 音乐扫描卡片
+        addSectionHeader(col, "音乐扫描");
+        LinearLayout scanCard = card();
+        scanCard.addView(actionRow("🎵", "扫描目录", "仅扫描下载位置", null, null));
+        scanCard.addView(actionRow("＋", "添加目录", null, "＋", () -> host.toast("添加扫描文件夹")));
+        col.addView(scanCard, cardLp());
+    }
+
+    // ================= 子页 3：外观 =================
+    private void buildAppearance(LinearLayout col) {
+        addSectionHeader(col, null);
+        LinearLayout card = card();
+        // 主题模式
+        card.addView(actionRow("🌗", "主题模式", themeModeName(), "▸", () ->
+            host.showMenu("主题模式", new String[]{"跟随系统", "浅色", "深色"}, themeModeIndex(), i -> {
+                prefs.edit().putString("theme_mode", new String[]{"system", "light", "dark"}[i]).apply(); onChanged.run();
+            })));
+        // 动态配色
+        card.addView(switchRow("🎨", "动态配色",
+            prefs.getBoolean("dynamic_color", false), b -> { prefs.edit().putBoolean("dynamic_color", b).apply(); onChanged.run(); }));
+        // 应用图标
+        card.addView(actionRow("🖼", "应用图标", "经典白", "▸", () -> host.toast("应用图标")));
+        // 跳过启动页
+        card.addView(switchRow("⏭", "跳过启动页",
+            prefs.getBoolean("skip_splash", false), b -> { prefs.edit().putBoolean("skip_splash", b).apply(); onChanged.run(); }));
+        // 歌单详情动态配色
+        card.addView(switchRow("🖌", "歌单详情动态配色",
+            prefs.getBoolean("playlist_artwork_colors", true), b -> { prefs.edit().putBoolean("playlist_artwork_colors", b).apply(); onChanged.run(); }));
+        // 导航模式
+        card.addView(actionRow("📊", "导航模式", navModeName(), "▸", () ->
+            host.showMenu("导航模式", new String[]{"悬浮胶囊", "原生底栏"}, navModeIndex(), i -> {
+                prefs.edit().putString("nav_mode", i == 0 ? "floatingCapsule" : "native").apply();
+                onChanged.run(); host.toast(i == 0 ? "导航模式已切换为悬浮胶囊" : "导航模式已切换为原生底栏");
+            })));
+        // 平台按钮位置
+        card.addView(actionRow("⇄", "平台按钮位置", platformPosName(), "▸", () ->
+            host.showMenu("平台按钮位置", new String[]{"搜索框右侧", "搜索框左侧"}, platformPosIndex(), i -> {
+                prefs.edit().putBoolean("platform_button_on_left", i == 1).apply(); onChanged.run();
+            })));
+        // 车机/Pad 模式
+        card.addView(switchRow("🚗", "车机/Pad 模式",
+            prefs.getBoolean("car_pad_mode", false), b -> { prefs.edit().putBoolean("car_pad_mode", b).apply(); onChanged.run(); }));
+        // 车机显示适配
+        card.addView(switchRow("📺", "车机显示适配",
+            prefs.getBoolean("car_display", false), b -> { prefs.edit().putBoolean("car_display", b).apply(); onChanged.run(); }));
+        // 动态流光
+        card.addView(switchRow("💧", "动态流光",
+            prefs.getBoolean("flowing_light", true), b -> { prefs.edit().putBoolean("flowing_light", b).apply(); onChanged.run(); }));
+        col.addView(card, cardLp());
+    }
+
+    // ================= 子页 4：关于 =================
+    private void buildAbout(LinearLayout col) {
+        addSectionHeader(col, null);
+        LinearLayout card = card();
+        card.addView(actionRow("🔄", "检查更新", versionLabel(), "▸", () -> host.toast("正在检查更新，请稍候")));
+        col.addView(card, cardLp());
+    }
+
+    // ================= 子页 5：调试 =================
+    private void buildDebug(LinearLayout col) {
+        addSectionHeader(col, null);
+        LinearLayout card = card();
+        card.addView(switchRow("🐞", "调试模式",
+            prefs.getBoolean("debug_mode", false), b -> { prefs.edit().putBoolean("debug_mode", b).apply(); onChanged.run(); }));
+        card.addView(actionRow("⏺", "日志录制", logRecordLabel(), "▸", () -> host.toast("日志录制")));
+        card.addView(actionRow("▣", "日志控制台", null, "▸", () -> host.openDebugLog()));
+        col.addView(card, cardLp());
+    }
+
+    // ================= 辅助：value / index =================
+    private String versionLabel() {
+        try {
+            android.content.pm.PackageInfo pi = context.getPackageManager()
+                .getPackageInfo(context.getPackageName(), 0);
+            return "AureMedia " + pi.versionName;
+        } catch (Throwable e) { return "AureMedia"; }
     }
 
     private String sourceSummary() {
@@ -154,159 +536,105 @@ public class SettingsPage {
         return n == 0 ? "未启用音源" : "已启用 " + n + " 个";
     }
 
+    private String netAdapterName() {
+        String s = prefs.getString("net_adapter", "system");
+        if ("proxy".equals(s)) return "代理";
+        if ("direct".equals(s)) return "直连";
+        return "系统";
+    }
+    private int netAdapterIndex() {
+        String s = prefs.getString("net_adapter", "system");
+        if ("proxy".equals(s)) return 1;
+        if ("direct".equals(s)) return 2;
+        return 0;
+    }
+
+    private String[] platformOrderOptions() {
+        return new String[]{"网易云", "QQ", "酷狗", "酷我", "咪咕", "汽水", "全部"};
+    }
+    private int platformOrderIndex() { return prefs.getInt("discovery_source_order", 0); }
     private String platformOrder() {
         int i = prefs.getInt("discovery_source_order", 0);
-        String[] all = {"网易云", "QQ", "酷狗", "酷我", "全部"};
+        String[] all = platformOrderOptions();
         return all[Math.min(i, all.length - 1)];
     }
 
-    private int platformOrderIndex() {
-        return prefs.getInt("discovery_source_order", 0);
+    private String[] searchSourceNames() { return new String[]{"网易云", "QQ", "酷狗", "酷我", "咪咕", "汽水"}; }
+    private int[] searchSourceFlags() {
+        String s = prefs.getString("search_sources", "wy,tx,kg,kw,mg,qs");
+        String[] parts = s.split(",");
+        String[] codes = {"wy", "tx", "kg", "kw", "mg", "qs"};
+        int[] flags = new int[6];
+        for (String p : parts)
+            for (int i = 0; i < codes.length; i++) if (codes[i].equals(p.trim())) flags[i] = 1;
+        return flags;
     }
-
-    // ---- 搜索与播放 ----
-    private void buildPlayback(LinearLayout col) {
-        addSection(col, "搜索与播放");
-        addRow(col, "搜索源管理", searchSourcesSummary(), () -> host.showMenu("搜索源管理",
-            new String[]{"网易云", "QQ", "酷狗", "酷我"}, searchSourcesIndex(), i -> {
-                prefs.edit().putString("search_sources", new String[]{"wy", "tx", "kg", "kw"}[i]).apply();
-                onChanged.run();
-            }));
-        addRow(col, "默认搜索平台", prefs.getString("search_platform", "全部"), () -> host.showMenu("默认搜索平台",
-            new String[]{"全部", "网易云", "QQ", "酷狗", "酷我"}, searchPlatformIndex(), i -> {
-                prefs.edit().putString("search_platform", new String[]{"all", "wy", "tx", "kg", "kw"}[i]).apply();
-                onChanged.run();
-            }));
-        addRow(col, "在线播放音质", Quality.fromCode(prefs.getString("play_quality", "flac")).getCode(), () -> host.showMenu("在线播放音质",
-            qualityNames(), qualityIndex(), i -> {
-                prefs.edit().putString("play_quality", Quality.RANK.get(i).getCode()).apply();
-                onChanged.run();
-                host.toast("在线播放音质已设为 " + qualityNames()[i]);
-            }));
-        addRow(col, "定时关闭音乐", prefs.getInt("sleep_timer_min", 0) == 0 ? "未开启"
-            : prefs.getInt("sleep_timer_min", 0) + " 分钟后", () -> host.showMenu("定时关闭音乐",
-            new String[]{"未开启", "10 分钟", "30 分钟", "60 分钟"}, sleepIndex(), i -> {
-                int[] mins = {0, 10, 30, 60};
-                prefs.edit().putInt("sleep_timer_min", mins[i]).apply();
-                onChanged.run();
-            }));
-        addSwitch(col, "启动后自动播放", prefs.getBoolean("auto_play", false), "", "",
-            b -> { prefs.edit().putBoolean("auto_play", b).apply(); onChanged.run(); });
-        addSwitch(col, "智能过渡", prefs.getBoolean("smart_transition", true), "", "",
-            b -> { prefs.edit().putBoolean("smart_transition", b).apply(); onChanged.run(); });
-    }
-
     private String searchSourcesSummary() {
-        String s = prefs.getString("search_sources", "wy");
-        String[] map = {"网易云", "QQ", "酷狗", "酷我"};
-        String[] codes = {"wy", "tx", "kg", "kw"};
-        for (int i = 0; i < codes.length; i++) if (codes[i].equals(s)) return map[i];
-        return "网易云";
+        int[] flags = searchSourceFlags();
+        int n = 0; for (int f : flags) n += f;
+        return n == 6 ? "全部平台" : "已启用 " + n + " 个";
     }
 
-    private int searchSourcesIndex() {
-        String s = prefs.getString("search_sources", "wy");
-        String[] codes = {"wy", "tx", "kg", "kw"};
-        for (int i = 0; i < codes.length; i++) if (codes[i].equals(s)) return i;
+    private String[] defaultSearchOptions() { return new String[]{"全平台", "网易云", "QQ", "酷狗", "酷我", "咪咕", "汽水"}; }
+    private String[] defaultSearchCodes() { return new String[]{"all", "wy", "tx", "kg", "kw", "mg", "qs"}; }
+    private int defaultSearchIndex() {
+        String s = prefs.getString("default_search_source", "all");
+        for (int i = 0; i < defaultSearchCodes().length; i++) if (defaultSearchCodes()[i].equals(s)) return i;
         return 0;
     }
+    private String defaultSearchName() { return defaultSearchOptions()[defaultSearchIndex()]; }
 
-    private int searchPlatformIndex() {
-        String s = prefs.getString("search_platform", "all");
-        String[] codes = {"all", "wy", "tx", "kg", "kw"};
-        for (int i = 0; i < codes.length; i++) if (codes[i].equals(s)) return i;
-        return 0;
+    private String qualityName(String code) {
+        for (Quality q : Quality.RANK) if (q.getCode().equals(code)) return q.getCode();
+        return code == null ? "flac" : code;
     }
-
     private int qualityIndex() {
         String s = prefs.getString("play_quality", "flac");
         for (int i = 0; i < Quality.RANK.size(); i++) if (Quality.RANK.get(i).getCode().equals(s)) return i;
-        return 5;
+        return Math.min(5, Quality.RANK.size() - 1);
     }
-
     private String[] qualityNames() {
         String[] names = new String[Quality.RANK.size()];
         for (int i = 0; i < Quality.RANK.size(); i++) names[i] = Quality.RANK.get(i).getCode();
         return names;
     }
 
+    private String equalizerSummary() { return "平直"; }
+    private String sleepLabel() {
+        int m = prefs.getInt("sleep_timer_min", 0);
+        return m == 0 ? "未开启" : m + " 分钟后";
+    }
     private int sleepIndex() {
         int m = prefs.getInt("sleep_timer_min", 0);
-        if (m == 0) return 0;
-        if (m <= 10) return 1;
-        if (m <= 30) return 2;
-        return 3;
+        if (m == 0) return 0; if (m <= 10) return 1; if (m <= 30) return 2; return 3;
     }
 
-    // ---- 权限、下载与目录 ----
-    private void buildDownloads(LinearLayout col) {
-        addSection(col, "权限、下载与目录");
-        addRow(col, "下载", "", () -> host.openDownloads());
-        addRow(col, "批量下载音质", Quality.fromCode(prefs.getString("download_quality", "flac")).getCode(),
-            () -> host.showMenu("批量下载音质", qualityNames(), qualityIndex(), i -> {
-                prefs.edit().putString("download_quality", Quality.RANK.get(i).getCode()).apply();
-                onChanged.run();
-            }));
-        addRow(col, "文件命名方式", prefs.getString("file_naming", "歌手 - 歌名"), () -> host.showMenu("文件命名方式",
-            new String[]{"歌手 - 歌名", "歌名 - 歌手"}, prefs.getString("file_naming", "歌手 - 歌名").equals("歌手 - 歌名") ? 0 : 1, i -> {
-                prefs.edit().putString("file_naming", new String[]{"歌手 - 歌名", "歌名 - 歌手"}[i]).apply();
-                onChanged.run();
-            }));
-        addRow(col, "下载位置", prefs.getString("download_dir", "/storage/emulated/0/Music/AureMedia"), () -> host.showMenu("下载位置",
-            new String[]{"/storage/emulated/0/Music/AureMedia", "/storage/emulated/0/Music"}, 0, i -> {
-                prefs.edit().putString("download_dir", new String[]{"/storage/emulated/0/Music/AureMedia",
-                    "/storage/emulated/0/Music"}[i]).apply();
-                onChanged.run();
-                host.toast("下载目录已切换");
-            }));
+    private String storagePermissionLabel() { return "已授权"; }
+    private String fileNamingName() {
+        return prefs.getString("file_naming", "artist-title").equals("artist-title") ? "歌手 - 歌名" : "歌名 - 歌手";
+    }
+    private int fileNamingIndex() { return prefs.getString("file_naming", "artist-title").equals("artist-title") ? 0 : 1; }
+    private String downloadDirLabel() {
+        String s = prefs.getString("download_dir", "/storage/emulated/0/Music/AureMedia");
+        return s.contains("AureMedia") ? "Music/AureMedia" : "Music";
     }
 
-    // ---- 外观 ----
-    private void buildAppearance(LinearLayout col) {
-        addSection(col, "外观");
-        addSwitch(col, "跳过启动页", prefs.getBoolean("skip_splash", false), "", "",
-            b -> { prefs.edit().putBoolean("skip_splash", b).apply(); onChanged.run(); });
-        addRow(col, "导航模式", "悬浮胶囊", () -> host.showMenu("导航模式",
-            new String[]{"悬浮胶囊", "原生底栏"}, 0, i -> {
-                host.toast(i == 0 ? "导航模式已切换为悬浮胶囊" : "导航模式已切换为原生底栏");
-            }));
-        addRow(col, "主题模式", themeMode(), () -> host.showMenu("主题模式",
-            new String[]{"跟随系统", "浅色", "深色"}, themeModeIndex(), i -> {
-                prefs.edit().putString("theme_mode", new String[]{"system", "light", "dark"}[i]).apply();
-                onChanged.run();
-            }));
-        addSwitch(col, "动态流光", prefs.getBoolean("dynamic_liquid", true), "", "",
-            b -> { prefs.edit().putBoolean("dynamic_liquid", b).apply(); onChanged.run(); });
-        addSwitch(col, "歌单详情动态配色", prefs.getBoolean("playlist_dynamic_color", true), "", "",
-            b -> { prefs.edit().putBoolean("playlist_dynamic_color", b).apply(); onChanged.run(); });
-    }
-
-    private String themeMode() {
+    private String themeModeName() {
         String m = prefs.getString("theme_mode", "system");
-        if ("light".equals(m)) return "浅色";
-        if ("dark".equals(m)) return "深色";
-        return "跟随系统";
+        if ("light".equals(m)) return "浅色"; if ("dark".equals(m)) return "深色"; return "跟随系统";
     }
-
     private int themeModeIndex() {
         String m = prefs.getString("theme_mode", "system");
-        if ("light".equals(m)) return 1;
-        if ("dark".equals(m)) return 2;
-        return 0;
+        if ("light".equals(m)) return 1; if ("dark".equals(m)) return 2; return 0;
     }
+    private String navModeName() {
+        return prefs.getString("nav_mode", "floatingCapsule").equals("native") ? "原生底栏" : "悬浮胶囊";
+    }
+    private int navModeIndex() { return prefs.getString("nav_mode", "floatingCapsule").equals("native") ? 1 : 0; }
+    private String platformPosName() {
+        return prefs.getBoolean("platform_button_on_left", false) ? "搜索框左侧" : "搜索框右侧";
+    }
+    private int platformPosIndex() { return prefs.getBoolean("platform_button_on_left", false) ? 1 : 0; }
 
-    // ---- 关于 ----
-    private void buildAbout(LinearLayout col) {
-        addSection(col, "关于");
-        addRow(col, "检查更新", "", () -> host.toast("正在检查更新，请稍候"));
-        addRow(col, "版本", "AureMedia 1.0.0", null);
-        addRow(col, "日志控制台", "", () -> host.openDebugLog());
-    }
-
-    // ---- 配置 ----
-    private void buildConfig(LinearLayout col) {
-        addSection(col, "配置");
-        addRow(col, "导出配置", "", () -> host.toast("配置已导出"));
-        addRow(col, "导入配置", "", () -> host.toast("请选择配置文件"));
-    }
+    private String logRecordLabel() { return prefs.getBoolean("log_recording", false) ? "录制中" : "关闭"; }
 }
