@@ -42,8 +42,12 @@ public class MusicNet {
                         @Override
                         public java.util.List<java.net.InetAddress> lookup(String hostname) {
                             java.util.List<java.net.InetAddress> out = new java.util.ArrayList<>();
-                            for (java.net.InetAddress a : java.net.InetAddress.getAllByName(hostname)) {
-                                if (a instanceof java.net.Inet4Address) out.add(a);
+                            try {
+                                for (java.net.InetAddress a : java.net.InetAddress.getAllByName(hostname)) {
+                                    if (a instanceof java.net.Inet4Address) out.add(a);
+                                }
+                            } catch (java.net.UnknownHostException e) {
+                                // 解析失败返回空列表，交由上层处理
                             }
                             return out;
                         }
