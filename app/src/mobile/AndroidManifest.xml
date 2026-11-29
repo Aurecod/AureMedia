@@ -86,17 +86,20 @@
         <activity
             android:name=".music.MusicActivity"
             android:exported="false"
+            android:theme="@style/Theme.App"
             android:configChanges="orientation|screenSize|keyboardHidden" />
 
         <activity
             android:name=".music.MusicPlayActivity"
             android:exported="false"
             android:launchMode="singleTop"
+            android:theme="@style/Theme.App"
             android:configChanges="orientation|screenSize|keyboardHidden" />
 
         <activity
             android:name=".music.LeaderboardDetailActivity"
             android:exported="false"
+            android:theme="@style/Theme.App"
             android:configChanges="orientation|screenSize|keyboardHidden" />
 
         <activity-alias
