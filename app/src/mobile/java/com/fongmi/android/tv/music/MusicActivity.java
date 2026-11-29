@@ -189,6 +189,10 @@ public class MusicActivity extends BaseActivity {
         @Override public void openWebDav() {
             startActivity(new Intent(MusicActivity.this, com.fongmi.android.tv.music.WebDavSyncActivity.class));
         }
+
+        @Override public void openEqualizer() {
+            startActivity(new Intent(MusicActivity.this, com.fongmi.android.tv.music.EqualizerActivity.class));
+        }
         @Override public void openPlaylists() {
             startActivity(new Intent(MusicActivity.this, PlaylistManagementActivity.class));
         }

@@ -46,6 +46,7 @@ public class SettingsPage {
         void openDownloads();
         void openDebugLog();
         void openWebDav();
+        void openEqualizer();
         void showMenu(String title, String[] options, int selected, Consumer<Integer> onPick);
         void showMenuAt(View anchor, String title, String[] options, int selected, Consumer<Integer> onPick);
         void showSourceOrderSheet(String[] codes, String[] names, Consumer<String[]> onPick);
@@ -448,7 +449,7 @@ public class SettingsPage {
                 host.toast("在线播放音质已设为 " + QUALITY_LABELS[i]);
             })));
         // 均衡器
-        card.addView(actionRow("🎚", "均衡器", equalizerSummary(), "▸", () -> host.toast("均衡器待接入")));
+        card.addView(actionRow("🎚", "均衡器", equalizerSummary(), "▸", () -> host.openEqualizer()));
         // 定时关闭音乐
         card.addView(actionRowAt("⏱", "定时关闭音乐", sleepLabel(), "▸", row -> host.showMenuAt(row,"定时关闭音乐", new String[]{"未开启", "10 分钟", "30 分钟", "60 分钟"}, sleepIndex(), i -> {
                 int[] mins = {0, 10, 30, 60};
