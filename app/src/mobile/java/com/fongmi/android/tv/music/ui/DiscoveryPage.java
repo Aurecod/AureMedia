@@ -369,7 +369,7 @@ public class DiscoveryPage {
     private void fillSpotlight() {
         if (spotRow == null) return;
         spotRow.removeAllViews();
-        final java.util.function.Consumer<LeaderboardCatalog.Board> openDetail = this::openLeaderboardDetail;
+        final LeaderboardPreviewCard.OnTap openDetail = b -> openLeaderboardDetail(b);
         LeaderboardCatalog.loadBoards(currentSource, new LeaderboardCatalog.Callback() {
             @Override
             public void onResult(List<LeaderboardCatalog.Board> boards) {
