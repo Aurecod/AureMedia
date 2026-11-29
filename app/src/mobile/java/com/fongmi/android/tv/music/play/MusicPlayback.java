@@ -65,7 +65,7 @@ public final class MusicPlayback {
         Quality quality = qualityFor(ctx, music);
         // ★ 解析埋点（原版 AppLogger.write('music-source', …)）
         com.fongmi.android.tv.music.MusicDiag.resolveStart(
-            source.name(), music.id, quality == null ? "?" : String.valueOf(quality.name()));
+            music.source == null ? "wy" : music.source.getCode(), music.id, quality == null ? "?" : String.valueOf(quality.name()));
         manager.resolveWithSource(source.runtimeKey(), source.script, music, quality,
             new MusicSourceManager.Callback<Map<String, Object>>() {
                 @Override
@@ -73,11 +73,11 @@ public final class MusicPlayback {
                     String url = value.get("url") == null ? "" : String.valueOf(value.get("url"));
                     if (url.isEmpty()) {
                         com.fongmi.android.tv.music.MusicDiag.resolveError(
-                            source.name(), music.id, "empty url");
+                            music.source == null ? "wy" : music.source.getCode(), music.id, "empty url");
                         Notify.show("音源没有返回播放地址");
                         return;
                     }
-                    com.fongmi.android.tv.music.MusicDiag.resolveOk(source.name(), music.id, url);
+                    com.fongmi.android.tv.music.MusicDiag.resolveOk(music.source == null ? "wy" : music.source.getCode(), music.id, url);
                     // 队列维护：若该歌不在当前队列则置为单曲队列，否则定位
                     List<MusicInfo> q = MusicPlayer.get().getQueue();
                     int idx = -1;
@@ -107,7 +107,7 @@ public final class MusicPlayback {
                 @Override
                 public void onError(String code, String message) {
                     com.fongmi.android.tv.music.MusicDiag.resolveError(
-                        source.name(), music.id, message);
+                        music.source == null ? "wy" : music.source.getCode(), music.id, message);
                     Notify.show(message);
                 }
             });
