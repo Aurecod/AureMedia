@@ -177,22 +177,22 @@ public final class MusicSourceStore {
 
     /** 读字符串设置 */
     public static String str(Context ctx, String key, String def) {
-        return store(ctx).getString(key, def);
+        return pref(ctx).getString(key, def);
     }
 
     /** 写字符串设置 */
     public static void setStr(Context ctx, String key, String value) {
-        store(ctx).edit().putString(key, value).apply();
+        pref(ctx).edit().putString(key, value).apply();
     }
 
     /** 读布尔设置 */
     public static boolean getBool(Context ctx, String key, boolean def) {
-        return store(ctx).getBoolean(key, def);
+        return pref(ctx).getBoolean(key, def);
     }
 
     /** 写布尔设置 */
     public static void setBool(Context ctx, String key, boolean value) {
-        store(ctx).edit().putBoolean(key, value).apply();
+        pref(ctx).edit().putBoolean(key, value).apply();
     }
 
     /** 当前播放页样式：dark / light */

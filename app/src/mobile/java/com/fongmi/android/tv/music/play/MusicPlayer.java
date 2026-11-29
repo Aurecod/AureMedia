@@ -183,7 +183,8 @@ public final class MusicPlayer {
                 default: break;
             }
         }
-        return new MediaItem.Builder(Uri.parse(url))
+        return new MediaItem.Builder()
+                .setUri(Uri.parse(url))
                 .setMimeType("audio/mp4")
                 .setRequestMetadata(new MediaItem.RequestMetadata.Builder()
                         .setExtras(PlayerHelper.toBundle(h)).build())
