@@ -511,12 +511,42 @@ public class SettingsPage {
             })));
         col.addView(dlCard, cardLp());
 
-        // 音乐扫描卡片
+        // 音乐扫描卡片（local_music_dirs 管理：每目录一行可删 + 添加）
         addSectionHeader(col, "音乐扫描");
         LinearLayout scanCard = card();
-        scanCard.addView(actionRow("🎵", "扫描目录", "仅扫描下载位置", null, null));
-        scanCard.addView(actionRow("＋", "添加目录", null, "＋", () -> host.toast("添加扫描文件夹")));
+        String[] dirs = localMusicDirs();
+        if (dirs.length == 0) {
+            scanCard.addView(actionRow("🎵", "扫描目录", "仅扫描下载位置", null, null));
+        } else {
+            for (int i = 0; i < dirs.length; i++) {
+                final int idx = i;
+                scanCard.addView(actionRow("🎵", "扫描目录 " + (i + 1), dirs[i], "✕", () -> {
+                    if (localMusicDirs().length <= 1) {
+                        host.toast("至少保留一个扫描文件夹");
+                        return;
+                    }
+                    java.util.ArrayList<String> list = new java.util.ArrayList<>();
+                    for (String d : localMusicDirs()) if (!d.equals(dirs[idx])) list.add(d);
+                    prefs.edit().putString("local_music_dirs", String.join("|", list)).apply();
+                    onChanged.run();
+                }));
+            }
+        }
+        scanCard.addView(actionRow("＋", "添加扫描文件夹", null, "＋", () -> host.toast("选择要扫描的文件夹")));
+        // 仅扫描下载位置
+        scanCard.addView(actionRow("🔄", "仅扫描下载位置", null, null, () -> {
+            String dd = prefs.getString("download_dir", "/storage/emulated/0/Music/AureMedia");
+            prefs.edit().putString("local_music_dirs", dd).apply();
+            host.toast("已设为仅扫描下载位置");
+            onChanged.run();
+        }));
         col.addView(scanCard, cardLp());
+    }
+
+    private String[] localMusicDirs() {
+        String s = prefs.getString("local_music_dirs", null);
+        if (s == null || s.isEmpty()) return new String[0];
+        return s.split("\\|");
     }
 
     // ================= 子页 3：外观 =================
@@ -530,33 +560,126 @@ public class SettingsPage {
         // 动态配色
         card.addView(switchRow("🎨", "动态配色",
             prefs.getBoolean("dynamic_color", false), b -> { prefs.edit().putBoolean("dynamic_color", b).apply(); onChanged.run(); }));
-        // 应用图标（未实现 activity-alias 切换，先隐藏；原版 supportsCustomAppIcons 才显示）
-        // card.addView(actionRow("🖼", "应用图标", "经典白", "▸", () -> host.toast("应用图标")));
+        col.addView(card, cardLp());
+        // 主题色彩区块（原版 theme_color_settings：色板行 + 配色风格 + 恢复默认）
+        addSectionHeader(col, "主题色彩");
+        LinearLayout colorCard = card();
+        colorCard.addView(themeSwatchRow());
+        colorCard.addView(actionRowAt("🎨", "配色风格", colorStyleName(), "▸", row ->
+            host.showMenuAt(row, "配色风格", new String[]{"鲜明", "染色", "柔和", "单色"},
+                colorStyleIndex(), i -> {
+                    prefs.edit().putString("theme_color_style", new String[]{"vivid", "tinted", "soft", "monochrome"}[i]).apply();
+                    onChanged.run();
+                })));
+        colorCard.addView(themeResetRow());
+        col.addView(colorCard, cardLp());
+        addSectionHeader(col, null);
+        LinearLayout card2 = card();
         // 跳过启动页
-        card.addView(switchRow("⏭", "跳过启动页",
+        card2.addView(switchRow("⏭", "跳过启动页",
             prefs.getBoolean("skip_splash", false), b -> { prefs.edit().putBoolean("skip_splash", b).apply(); onChanged.run(); }));
         // 歌单详情动态配色
-        card.addView(switchRow("🖌", "歌单详情动态配色",
+        card2.addView(switchRow("🖌", "歌单详情动态配色",
             prefs.getBoolean("playlist_artwork_colors", true), b -> { prefs.edit().putBoolean("playlist_artwork_colors", b).apply(); onChanged.run(); }));
         // 导航模式
-        card.addView(actionRowAt("📊", "导航模式", navModeName(), "▸", row -> host.showMenuAt(row,"导航模式", new String[]{"悬浮胶囊", "原生底栏"}, navModeIndex(), i -> {
+        card2.addView(actionRowAt("📊", "导航模式", navModeName(), "▸", row -> host.showMenuAt(row,"导航模式", new String[]{"悬浮胶囊", "原生底栏"}, navModeIndex(), i -> {
                 prefs.edit().putString("nav_mode", i == 0 ? "floatingCapsule" : "native").apply();
                 onChanged.run(); host.toast(i == 0 ? "导航模式已切换为悬浮胶囊" : "导航模式已切换为原生底栏");
             })));
         // 平台按钮位置
-        card.addView(actionRowAt("⇄", "平台按钮位置", platformPosName(), "▸", row -> host.showMenuAt(row,"平台按钮位置", new String[]{"搜索框右侧", "搜索框左侧"}, platformPosIndex(), i -> {
+        card2.addView(actionRowAt("⇄", "平台按钮位置", platformPosName(), "▸", row -> host.showMenuAt(row,"平台按钮位置", new String[]{"搜索框右侧", "搜索框左侧"}, platformPosIndex(), i -> {
                 prefs.edit().putBoolean("platform_button_on_left", i == 1).apply(); onChanged.run();
             })));
         // 车机/Pad 模式
-        card.addView(switchRow("🚗", "车机/Pad 模式",
+        card2.addView(switchRow("🚗", "车机/Pad 模式",
             prefs.getBoolean("car_pad_mode", false), b -> { prefs.edit().putBoolean("car_pad_mode", b).apply(); onChanged.run(); }));
         // 车机显示适配
-        card.addView(switchRow("📺", "车机显示适配",
+        card2.addView(switchRow("📺", "车机显示适配",
             prefs.getBoolean("car_display", false), b -> { prefs.edit().putBoolean("car_display", b).apply(); onChanged.run(); }));
         // 动态流光
-        card.addView(switchRow("💧", "动态流光",
+        card2.addView(switchRow("💧", "动态流光",
             prefs.getBoolean("flowing_light", true), b -> { prefs.edit().putBoolean("flowing_light", b).apply(); onChanged.run(); }));
-        col.addView(card, cardLp());
+        col.addView(card2, cardLp());
+    }
+
+    // ================= 主题色彩区块 =================
+    private static final String[] THEME_PALETTE_DEFAULT = {"#007AFF", "#CB30E0", "#FF2D55", "#FF383C", "#FF8D28", "#FFCC00", "#34C759", "#8E8E93"};
+    private View themeSwatchRow() {
+        // 色板行：8 预设色 + 动态色入口 + 添加
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(px(16), px(10), px(16), px(10));
+        row.setMinimumHeight(px(56));
+        row.setBackground(ripple());
+        // 当前种子色显示
+        int seed = prefs.getInt("theme_seed_argb", 0xFF007AFF);
+        TextView tv = new TextView(context);
+        tv.setText("主题色");
+        tv.setTextSize(15f);
+        tv.setTextColor(MusicTokens.ON_SURFACE);
+        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tLp.leftMargin = px(12);
+        row.addView(tv, tLp);
+        // 种子色圆点
+        android.widget.LinearLayout swatchWrap = new android.widget.LinearLayout(context);
+        swatchWrap.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        for (String hex : THEME_PALETTE_DEFAULT) {
+            int color = android.graphics.Color.parseColor(hex);
+            View dot = new View(context);
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+            bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            bg.setColor(color);
+            if (color == seed) {
+                bg.setStroke(px(3), MusicTokens.PRIMARY);
+            }
+            dot.setBackground(bg);
+            dot.setOnClickListener(v -> {
+                prefs.edit().putInt("theme_seed_argb", color)
+                    .putBoolean("dynamic_color", false).apply();
+                onChanged.run();
+            });
+            android.widget.LinearLayout.LayoutParams dl = new android.widget.LinearLayout.LayoutParams(px(26), px(26));
+            dl.rightMargin = px(8);
+            swatchWrap.addView(dot, dl);
+        }
+        row.addView(swatchWrap);
+        return row;
+    }
+    private String colorStyleName() {
+        String s = prefs.getString("theme_color_style", "soft");
+        switch (s) {
+            case "vivid": return "鲜明"; case "tinted": return "染色";
+            case "monochrome": return "单色"; default: return "柔和";
+        }
+    }
+    private int colorStyleIndex() {
+        String s = prefs.getString("theme_color_style", "soft");
+        switch (s) {
+            case "vivid": return 0; case "tinted": return 1;
+            case "monochrome": return 3; default: return 2;
+        }
+    }
+    private View themeResetRow() {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(px(16), px(10), px(16), px(10));
+        row.setMinimumHeight(px(48));
+        row.setBackground(ripple());
+        TextView tv = new TextView(context);
+        tv.setText("恢复默认颜色");
+        tv.setTextSize(15f);
+        tv.setTextColor(MusicTokens.PRIMARY);
+        row.addView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.setOnClickListener(v -> {
+            prefs.edit().putInt("theme_seed_argb", 0xFF007AFF)
+                .putString("theme_color_style", "vivid")
+                .putBoolean("dynamic_color", false).apply();
+            onChanged.run();
+        });
+        return row;
     }
 
     // ================= 子页 4：关于 =================
