@@ -33,6 +33,7 @@ public class LeaderboardsActivity extends BaseActivity {
     private String source = "wy";
     private List<LeaderboardCatalog.Board> all = new ArrayList<>();
     private RecyclerView grid;
+    private TextView emptyView;
 
     @Override
     protected ViewBinding getBinding() {
@@ -83,14 +84,41 @@ public class LeaderboardsActivity extends BaseActivity {
         searchLp.setMargins(0, dp(10), 0, dp(6));
         root.addView(search, searchLp);
 
-        // 头部行
-        TextView header = new TextView(this);
+        // 头部行（40×40 secondaryContainer 圆角 12 图标 + {平台}排行榜 + 收录 N 个榜单）
         all = LeaderboardCatalog.forSource(source);
+        LinearLayout headerRow = new LinearLayout(this);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        headerRow.setPadding(0, dp(4), 0, dp(8));
+
+        FrameLayout iconBox = new FrameLayout(this);
+        iconBox.setBackground(rounded(MusicTokens.SECONDARY_CONTAINER, 12));
+        TextView icon = new TextView(this);
+        icon.setText("▤");
+        icon.setTextColor(MusicTokens.ON_SECONDARY_CONTAINER);
+        icon.setTextSize(20f);
+        icon.setGravity(android.view.Gravity.CENTER);
+        iconBox.addView(icon);
+        headerRow.addView(iconBox, new LinearLayout.LayoutParams(dp(40), dp(40)));
+
+        LinearLayout headerText = new LinearLayout(this);
+        headerText.setOrientation(LinearLayout.VERTICAL);
+        headerText.setPadding(dp(12), 0, 0, 0);
+        TextView headerTitle = new TextView(this);
+        headerTitle.setText(platformLabel(source) + "排行榜");
+        headerTitle.setTextSize(16f);
+        headerTitle.setTextColor(MusicTokens.ON_SURFACE);
+        headerTitle.setTypeface(android.graphics.Typeface.create("sans-serif-bold",
+            android.graphics.Typeface.NORMAL));
+        headerText.addView(headerTitle);
+        TextView header = new TextView(this);
         header.setText("收录 " + all.size() + " 个榜单 · 实时掌握流行趋势");
         header.setTextSize(11f);
         header.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
-        header.setPadding(0, dp(4), 0, dp(8));
-        root.addView(header);
+        headerText.addView(header);
+        headerRow.addView(headerText, new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        root.addView(headerRow);
 
         // 网格
         grid = new RecyclerView(this);
@@ -100,6 +128,17 @@ public class LeaderboardsActivity extends BaseActivity {
         grid.setBackgroundColor(MusicTokens.SURFACE);
         grid.setAdapter(new Adapter(all, board -> openDetail(board)));
         root.addView(grid, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // 空结果态「没有找到匹配的排行榜」（padding 32 居中）
+        emptyView = new TextView(this);
+        emptyView.setText("没有找到匹配的排行榜");
+        emptyView.setTextSize(14f);
+        emptyView.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
+        emptyView.setGravity(android.view.Gravity.CENTER);
+        emptyView.setPadding(dp(32), dp(32), dp(32), dp(32));
+        emptyView.setVisibility(View.GONE);
+        root.addView(emptyView, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         search.addTextChangedListener(new android.text.TextWatcher() {
@@ -120,7 +159,21 @@ public class LeaderboardsActivity extends BaseActivity {
         for (LeaderboardCatalog.Board b : all) {
             if (q.isEmpty() || b.name.toLowerCase().contains(q.toLowerCase())) filtered.add(b);
         }
-        grid.setAdapter(new Adapter(filtered, board -> openDetail(board)));
+        grid.setAdapter(new Adapter(source, filtered, board -> openDetail(board)));
+        if (emptyView != null) {
+            emptyView.setVisibility(filtered.isEmpty() ? View.VISIBLE : View.GONE);
+            grid.setVisibility(filtered.isEmpty() ? View.GONE : View.VISIBLE);
+        }
+    }
+
+    private String platformLabel(String source) {
+        switch (source == null ? "" : source) {
+            case "tx": return "QQ";
+            case "kg": return "酷狗";
+            case "kw": return "酷我";
+            case "wy": return "网易云";
+            default: return "平台";
+        }
     }
 
     private void openDetail(LeaderboardCatalog.Board board) {
@@ -151,10 +204,12 @@ public class LeaderboardsActivity extends BaseActivity {
     }
 
     private static class Adapter extends RecyclerView.Adapter<Adapter.VH> {
+        private final String source;
         private final List<LeaderboardCatalog.Board> boards;
         private final java.util.function.Consumer<LeaderboardCatalog.Board> onTap;
-        Adapter(List<LeaderboardCatalog.Board> boards,
+        Adapter(String source, List<LeaderboardCatalog.Board> boards,
                 java.util.function.Consumer<LeaderboardCatalog.Board> onTap) {
+            this.source = source;
             this.boards = boards;
             this.onTap = onTap;
         }
@@ -165,6 +220,16 @@ public class LeaderboardsActivity extends BaseActivity {
             LeaderboardCatalog.Board b = boards.get(pos);
             h.card.setBoard(b);
             h.card.setOnBoardTap(v -> onTap.accept(b));
+            // 首次 bind 异步加载预览（封面/频率/前3首），完成后刷新本行
+            if (b.updateFrequency == null && b.coverUrl == null) {
+                LeaderboardPreviewLoader.load(source, b, 3, new LeaderboardPreviewLoader.Callback() {
+                    @Override public void onResult(LeaderboardCatalog.Board board) {
+                        int p = boards.indexOf(board);
+                        if (p >= 0) notifyItemChanged(p);
+                    }
+                    @Override public void onError(String message) {}
+                });
+            }
         }
         @Override public int getItemCount() { return boards.size(); }
         static class VH extends RecyclerView.ViewHolder {

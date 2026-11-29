@@ -15,6 +15,9 @@ import com.fongmi.android.tv.music.api.FeaturedPlaylistApi;
 import com.fongmi.android.tv.music.LeaderboardsActivity;
 import com.fongmi.android.tv.music.model.MusicSource;
 import com.fongmi.android.tv.music.model.PlaylistSummary;
+import com.fongmi.android.tv.music.ui.LeaderboardCatalog;
+import com.fongmi.android.tv.music.ui.LeaderboardPreviewCard;
+import com.fongmi.android.tv.music.ui.LeaderboardPreviewLoader;
 import com.fongmi.android.tv.utils.ResUtil;
 
 import java.util.List;
@@ -87,30 +90,53 @@ public class DiscoveryPage {
         chipScroll.addView(chipRow);
         root.addView(chipScroll);
 
-        // LeaderboardSpotlight：排行榜入口（横向卡片）
-        LinearLayout spotlight = new LinearLayout(context);
-        spotlight.setOrientation(LinearLayout.HORIZONTAL);
-        spotlight.setGravity(Gravity.CENTER_VERTICAL);
-        spotlight.setBackground(rounded(MusicTokens.SURFACE_CONTAINER, 20));
-        spotlight.setPadding(dp(16), dp(14), dp(16), dp(14));
-        spotlight.setOnClickListener(v -> openLeaderboards());
+        // ★ LeaderboardSpotlight（对标原版）：标题「官方排行榜」+「查看全部」+ 横向滚动前 4 榜
+        LinearLayout spotHeader = new LinearLayout(context);
+        spotHeader.setOrientation(LinearLayout.HORIZONTAL);
+        spotHeader.setGravity(Gravity.CENTER_VERTICAL);
+        spotHeader.setPadding(dp(2), dp(2), 0, dp(7));
         TextView spotTitle = new TextView(context);
         spotTitle.setText("官方排行榜");
-        spotTitle.setTextSize(15f);
+        spotTitle.setTextSize(16f);
         spotTitle.setTextColor(MusicTokens.ON_SURFACE);
-        spotTitle.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+        spotTitle.setTypeface(android.graphics.Typeface.create("sans-serif-bold",
             android.graphics.Typeface.NORMAL));
-        spotlight.addView(spotTitle, new LinearLayout.LayoutParams(0,
+        spotHeader.addView(spotTitle, new LinearLayout.LayoutParams(0,
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView spotSub = new TextView(context);
-        spotSub.setText("收录 N 个榜单 · 实时掌握流行趋势 ›");
-        spotSub.setTextSize(11f);
-        spotSub.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
-        spotlight.addView(spotSub);
-        LinearLayout.LayoutParams spotLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        spotLp.setMargins(0, dp(8), 0, dp(8));
-        root.addView(spotlight, spotLp);
+        TextView spotAll = new TextView(context);
+        spotAll.setText("查看全部 ›");
+        spotAll.setTextSize(13f);
+        spotAll.setTextColor(MusicTokens.PRIMARY);
+        spotAll.setPadding(dp(8), dp(4), dp(4), dp(4));
+        spotAll.setOnClickListener(v -> openLeaderboards());
+        spotHeader.addView(spotAll);
+        root.addView(spotHeader);
+
+        // 横向滚动排行榜预览卡（高 154，前 4 榜）
+        HorizontalScrollView spotScroll = new HorizontalScrollView(context);
+        spotScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout spotRow = new LinearLayout(context);
+        spotRow.setOrientation(LinearLayout.HORIZONTAL);
+        spotRow.setPadding(dp(2), 0, dp(2), 0);
+        List<LeaderboardCatalog.Board> boards = LeaderboardCatalog.forSource(currentSource);
+        int spotlightCount = Math.min(4, boards.size());
+        int cardW = spotCardWidth();
+        for (int i = 0; i < spotlightCount; i++) {
+            final LeaderboardCatalog.Board b = boards.get(i);
+            LeaderboardPreviewCard card = new LeaderboardPreviewCard(context, b, i);
+            card.setOnTap(this::openLeaderboardDetail);
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(cardW, dp(154));
+            clp.setMargins(0, 0, dp(10), 0);
+            spotRow.addView(card, clp);
+            LeaderboardPreviewLoader.load(currentSource, b, 3, new LeaderboardPreviewLoader.Callback() {
+                @Override public void onResult(LeaderboardCatalog.Board board) {
+                    handler.post(card::refresh);
+                }
+                @Override public void onError(String message) { /* 保留渐变封面 + 占位 */ }
+            });
+        }
+        spotScroll.addView(spotRow);
+        root.addView(spotScroll);
 
         // 精选歌单标题
         playlistHeader = new TextView(context);
@@ -137,6 +163,22 @@ public class DiscoveryPage {
         i.putExtra("source", currentSource);
         i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
         context.startActivity(i);
+    }
+
+    private void openLeaderboardDetail(LeaderboardCatalog.Board board) {
+        android.content.Intent i = new android.content.Intent(
+            context, com.fongmi.android.tv.music.LeaderboardDetailActivity.class);
+        i.putExtra("boardId", board.boardId);
+        i.putExtra("boardName", board.name);
+        i.putExtra("source", board.source == null ? currentSource : board.source);
+        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        context.startActivity(i);
+    }
+
+    /** 原版 preview 卡宽 = min(336, max(286, 屏宽-28))。 */
+    private int spotCardWidth() {
+        int screenDp = ResUtil.getScreenWidth(context) / Math.max(1, ResUtil.dp2px(1));
+        return dp(Math.min(336, Math.max(286, screenDp - 28)));
     }
 
     private void switchSource(String source, int index) {

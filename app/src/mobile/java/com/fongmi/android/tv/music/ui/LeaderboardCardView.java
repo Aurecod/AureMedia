@@ -8,9 +8,11 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.ResUtil;
 
 /**
@@ -33,6 +35,8 @@ public class LeaderboardCardView extends FrameLayout {
     private final BoardHolder holder;
     private LeaderboardCatalog.Board board;
     private TextView nameTextView;
+    private TextView subTextView;
+    private ImageView coverImage;
 
     public LeaderboardCardView(Context context, LeaderboardCatalog.Board board, int index) {
         super(context);
@@ -48,6 +52,11 @@ public class LeaderboardCardView extends FrameLayout {
     public void setBoard(LeaderboardCatalog.Board board) {
         this.board = board;
         if (nameTextView != null) nameTextView.setText(board == null ? "" : board.name);
+        if (subTextView != null) {
+            String f = board == null ? null : board.updateFrequency;
+            subTextView.setText(f == null || f.isEmpty() ? "实时更新" : f);
+        }
+        loadCover();
         invalidate();
     }
 
@@ -62,6 +71,33 @@ public class LeaderboardCardView extends FrameLayout {
         holder.onTap = tap;
     }
 
+    /** 网络封面加载；无 coverUrl 显示渐变+TOP+名称底层。 */
+    private void loadCover() {
+        if (coverImage == null) return;
+        coverImage.setImageDrawable(null);
+        if (board != null && board.coverUrl != null && !board.coverUrl.isEmpty()) {
+            coverImage.setVisibility(View.VISIBLE);
+            ImgUtil.load(context, board.coverUrl,
+                new com.bumptech.glide.request.target.CustomTarget<android.graphics.drawable.Drawable>() {
+                    @Override
+                    public void onResourceReady(android.graphics.drawable.Drawable resource,
+                        com.bumptech.glide.request.transition.Transition<? super android.graphics.drawable.Drawable> t) {
+                        coverImage.setImageDrawable(resource);
+                    }
+                    @Override
+                    public void onLoadFailed(android.graphics.drawable.Drawable d) {
+                        coverImage.setImageDrawable(null);
+                    }
+                    @Override
+                    public void onLoadCleared(android.graphics.drawable.Drawable d) {
+                        coverImage.setImageDrawable(null);
+                    }
+                });
+        } else {
+            coverImage.setVisibility(View.GONE);
+        }
+    }
+
     private void build(int index) {
         setBackground(rounded(MusicTokens.SURFACE_CONTAINER, MusicTokens.CARD_RADIUS));
         setPadding(0, 0, 0, 0);
@@ -72,11 +108,18 @@ public class LeaderboardCardView extends FrameLayout {
             LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT);
         addView(column, columnLp);
 
-        // 封面（Expanded 权重 1）
+        // 封面（Expanded 权重 1）：渐变 fallback + 网络封面叠加
+        FrameLayout coverWrap = new FrameLayout(context);
         CoverView cover = new CoverView(context, GRADIENTS[index % 4], index);
+        coverWrap.addView(cover, new FrameLayout.LayoutParams(
+            LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        coverImage = new ImageView(context);
+        coverImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        coverWrap.addView(coverImage, new FrameLayout.LayoutParams(
+            LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         LinearLayout.LayoutParams coverLp = new LinearLayout.LayoutParams(
             LayoutParams.MATCH_PARENT, 0, 1f);
-        column.addView(cover, coverLp);
+        column.addView(coverWrap, coverLp);
 
         // 底部信息行
         LinearLayout row = new LinearLayout(context);
@@ -91,11 +134,16 @@ public class LeaderboardCardView extends FrameLayout {
         row.addView(textCol, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
 
         TextView name = text(board == null ? "" : board.name, 13, MusicTokens.ON_SURFACE, 700);
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         nameTextView = name;
         textCol.addView(name);
 
         TextView sub = text("实时更新", 10.5f, MusicTokens.ON_SURFACE_VARIANT, 500);
+        sub.setSingleLine(true);
+        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
         sub.setPadding(0, dp(3), 0, 0);
+        subTextView = sub;
         textCol.addView(sub);
 
         TextView chevron = text("›", 19, MusicTokens.ON_SURFACE_VARIANT, 600);

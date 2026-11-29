@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.music.ui;
 
+import com.fongmi.android.tv.music.model.MusicInfo;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -13,6 +15,11 @@ public final class LeaderboardCatalog {
         public final String boardId;
         public final String name;
         public final String source; // kw/kg/tx/wy/mg
+
+        // 运行时由 LeaderboardPreviewLoader 从榜单详情补全（对齐原版 preview()）。
+        public String coverUrl;
+        public String updateFrequency;
+        public List<MusicInfo> previewTracks;
 
         public Board(String boardId, String name, String source) {
             this.boardId = boardId;
