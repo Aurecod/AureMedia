@@ -123,4 +123,44 @@ public final class MusicSourceStore {
         for (MusicSource s : presets()) if (s.id.equals(id)) return true;
         return false;
     }
+
+    // ==================== 通用设置（音质之外的 6 项） ====================
+
+    public static final String K_LYRIC_TRANS = "lyric_trans";
+    public static final String K_LYRIC_ROMANJI = "lyric_romaji";
+    public static final String K_HOME_FULLSCREEN = "home_fullscreen";
+    public static final String K_PLAY_STYLE = "play_style";
+    public static final String K_PROG_STYLE = "prog_style";
+    public static final String K_BLUR_COVER = "blur_cover";
+    public static final String K_AUTO_PLAY = "auto_play";
+
+    /** 读字符串设置 */
+    public static String str(Context ctx, String key, String def) {
+        return store(ctx).getString(key, def);
+    }
+
+    /** 写字符串设置 */
+    public static void setStr(Context ctx, String key, String value) {
+        store(ctx).edit().putString(key, value).apply();
+    }
+
+    /** 读布尔设置 */
+    public static boolean getBool(Context ctx, String key, boolean def) {
+        return store(ctx).getBoolean(key, def);
+    }
+
+    /** 写布尔设置 */
+    public static void setBool(Context ctx, String key, boolean value) {
+        store(ctx).edit().putBoolean(key, value).apply();
+    }
+
+    /** 当前播放页样式：dark / light */
+    public static String playStyle(Context ctx) {
+        return str(ctx, K_PLAY_STYLE, "dark");
+    }
+
+    /** 进度条样式：line / dot */
+    public static String progStyle(Context ctx) {
+        return str(ctx, K_PROG_STYLE, "line");
+    }
 }

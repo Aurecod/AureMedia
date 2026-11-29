@@ -44,6 +44,7 @@ public class MusicSettingFragment extends Fragment {
         body.removeAllViews();
         renderSources();
         renderPlayback();
+        renderExtra();
         renderAbout();
     }
 
@@ -100,6 +101,74 @@ public class MusicSettingFragment extends Fragment {
                 })));
         body.addView(block);
         addBlockGap();
+    }
+
+    /** 播放偏好区块（歌词翻译 / 播放页样式 / 进度条 / 封面模糊 / 自动播放 / 首页全屏） */
+    private void renderExtra() {
+        LinearLayout block = MusicViews.setBlock(getContext(), "播放偏好");
+
+        block.addView(MusicViews.setRow(getContext(), "歌词翻译", "关闭 / 开启",
+                MusicViews.seg(getContext(), new String[]{"关闭", "开启"},
+                        MusicSourceStore.getBool(getContext(), MusicSourceStore.K_LYRIC_TRANS, false) ? 1 : 0,
+                        v -> {
+                            MusicSourceStore.setBool(getContext(), MusicSourceStore.K_LYRIC_TRANS, segAt(v) == 1);
+                            render();
+                        })));
+
+        String style = MusicSourceStore.playStyle(getContext());
+        block.addView(MusicViews.setRow(getContext(), "播放页样式", "暗色 / 浅色",
+                MusicViews.seg(getContext(), new String[]{"暗色", "浅色"}, "dark".equals(style) ? 0 : 1,
+                        v -> {
+                            MusicSourceStore.setStr(getContext(), MusicSourceStore.K_PLAY_STYLE,
+                                    segAt(v) == 0 ? "dark" : "light");
+                            render();
+                        })));
+
+        String prog = MusicSourceStore.progStyle(getContext());
+        block.addView(MusicViews.setRow(getContext(), "进度条样式", "线性 / 圆点",
+                MusicViews.seg(getContext(), new String[]{"线性", "圆点"}, "line".equals(prog) ? 0 : 1,
+                        v -> {
+                            MusicSourceStore.setStr(getContext(), MusicSourceStore.K_PROG_STYLE,
+                                    segAt(v) == 0 ? "line" : "dot");
+                            render();
+                        })));
+
+        block.addView(MusicViews.setRow(getContext(), "封面模糊背景", "关闭 / 开启",
+                MusicViews.seg(getContext(), new String[]{"关闭", "开启"},
+                        MusicSourceStore.getBool(getContext(), MusicSourceStore.K_BLUR_COVER, true) ? 1 : 0,
+                        v -> {
+                            MusicSourceStore.setBool(getContext(), MusicSourceStore.K_BLUR_COVER, segAt(v) == 1);
+                            render();
+                        })));
+
+        block.addView(MusicViews.setRow(getContext(), "自动播放", "关闭 / 开启",
+                MusicViews.seg(getContext(), new String[]{"关闭", "开启"},
+                        MusicSourceStore.getBool(getContext(), MusicSourceStore.K_AUTO_PLAY, true) ? 1 : 0,
+                        v -> {
+                            MusicSourceStore.setBool(getContext(), MusicSourceStore.K_AUTO_PLAY, segAt(v) == 1);
+                            render();
+                        })));
+
+        block.addView(MusicViews.setRow(getContext(), "首页全屏", "关闭 / 开启",
+                MusicViews.seg(getContext(), new String[]{"关闭", "开启"},
+                        MusicSourceStore.getBool(getContext(), MusicSourceStore.K_HOME_FULLSCREEN, false) ? 1 : 0,
+                        v -> {
+                            MusicSourceStore.setBool(getContext(), MusicSourceStore.K_HOME_FULLSCREEN, segAt(v) == 1);
+                            render();
+                        })));
+
+        body.addView(block);
+        addBlockGap();
+    }
+
+    /** 取 seg 被点项在父容器中的 index */
+    private int segAt(View v) {
+        if (!(v.getParent() instanceof LinearLayout)) return 0;
+        LinearLayout p = (LinearLayout) v.getParent();
+        for (int k = 0; k < p.getChildCount(); k++) {
+            if (p.getChildAt(k) == v) return k;
+        }
+        return 0;
     }
 
     /** 关于区块 */

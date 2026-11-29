@@ -149,11 +149,20 @@ public class MusicHomeFragment extends Fragment {
             load();
         });
         final LinearLayout tabs = tabsBox[0];
+        // 频道 chips 可能超出屏宽 → 包横向滚动容器（消掉右侧露出的灰条）
+        android.widget.HorizontalScrollView tabScroll =
+                new android.widget.HorizontalScrollView(getContext());
+        tabScroll.setHorizontalScrollBarEnabled(false);
+        tabScroll.setClipToPadding(false);
+        tabScroll.setOverScrollMode(android.view.View.OVER_SCROLL_NEVER);
+        tabScroll.setPadding(0, 0, 0, 0);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-tlp.setMargins(MusicTokens.dp(getContext(), 8), 0, 0, 0);
-        tabs.setLayoutParams(tlp);
-        head.addView(tabs);
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tlp.setMargins(MusicTokens.dp(getContext(), 8), 0, 0, 0);
+        tabScroll.setLayoutParams(tlp);
+        tabScroll.addView(tabs, new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        head.addView(tabScroll);
         sec.addView(head);
 
         if (channels.isEmpty()) {

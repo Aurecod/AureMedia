@@ -456,7 +456,7 @@ spl.setMargins(0, MusicTokens.dp(ctx, 2), 0, 0);
             t.setPadding(MusicTokens.dp(ctx, 12), MusicTokens.dp(ctx, 6),
                     MusicTokens.dp(ctx, 12), MusicTokens.dp(ctx, 6));
             t.setBackground(MusicTokens.rounded(
-                    on ? MusicTokens.SURFACE2 : MusicTokens.withAlpha(0xFFFFFFFF, 0f),
+                    on ? MusicTokens.SURFACE2 : MusicTokens.withAlpha(0xFFEBEBF5, 0.04f),
                     MusicTokens.dp(ctx, 8)));
             t.setOnClickListener(v -> onClick.onClick(v));
             seg.addView(t);
@@ -469,20 +469,20 @@ spl.setMargins(0, MusicTokens.dp(ctx, 2), 0, 0);
                                          View.OnClickListener onClick) {
         LinearLayout tabs = new LinearLayout(ctx);
         tabs.setOrientation(LinearLayout.HORIZONTAL);
-        tabs.setBackground(MusicTokens.rounded(MusicTokens.withAlpha(0xFF787880, 0.12f),
+        tabs.setBackground(MusicTokens.rounded(MusicTokens.withAlpha(0xFFEBEBF5, 0.07f),
                 MusicTokens.dp(ctx, 10)));
         tabs.setPadding(MusicTokens.dp(ctx, 2), MusicTokens.dp(ctx, 2),
                 MusicTokens.dp(ctx, 2), MusicTokens.dp(ctx, 2));
         for (int i = 0; i < names.length; i++) {
             final int idx = i;
             boolean on = (i == sel);
-            TextView t = text(ctx, names[i], 12, on ? MusicTokens.LABEL : MusicTokens.LABEL3);
+            TextView t = text(ctx, names[i], 12, on ? MusicTokens.LABEL : MusicTokens.LABEL2);
             t.setTypeface(t.getTypeface(), on ? Typeface.BOLD : Typeface.NORMAL);
             t.setGravity(Gravity.CENTER);
             t.setPadding(MusicTokens.dp(ctx, 14), MusicTokens.dp(ctx, 6),
                     MusicTokens.dp(ctx, 14), MusicTokens.dp(ctx, 6));
             t.setBackground(MusicTokens.rounded(
-                    on ? MusicTokens.SURFACE2 : MusicTokens.withAlpha(0xFFFFFFFF, 0f),
+                    on ? MusicTokens.SURFACE2 : MusicTokens.withAlpha(0xFFEBEBF5, 0.04f),
                     MusicTokens.dp(ctx, 8)));
             t.setOnClickListener(v -> onClick.onClick(v));
             tabs.addView(t);

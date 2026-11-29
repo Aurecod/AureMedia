@@ -14,6 +14,7 @@ import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.widget.TextView;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.AppCompatTextView;
@@ -52,6 +53,12 @@ public class MusicActivity extends BaseActivity {
 
     // ★ 侧边版块导航（覆盖所有音乐版块之上）：默认隐藏，返回/边缘侧滑唤出
     private boolean sideNavVisible;
+    private final OnBackPressedCallback mSideBack = new OnBackPressedCallback(false) {
+        @Override
+        public void handleOnBackPressed() {
+            hideSideNav();
+        }
+    };
     private int sideNavWidth;
     private boolean sideNavFromLeft = true;
     private int mSideEdge;
@@ -72,6 +79,7 @@ public class MusicActivity extends BaseActivity {
         initPlatBtn();
         initMini();
         initSideNav();
+        getOnBackPressedDispatcher().addCallback(this, mSideBack);
 
         // 状态栏避让：edge-to-edge 下根布局加状态栏高度 padding
         ViewCompat.setOnApplyWindowInsetsListener(mBinding.getRoot(), (v, insets) -> {
@@ -304,6 +312,7 @@ public class MusicActivity extends BaseActivity {
         lp.height = sh / 2;
         mBinding.musicSideNav.setLayoutParams(lp);
         sideNavWidth = lp.width;
+        mSideBack.setEnabled(true);
         mBinding.musicSideOverlay.setVisibility(View.VISIBLE);
         mBinding.musicSideNav.setVisibility(View.VISIBLE);
         applyFrostedGlass();
@@ -347,6 +356,7 @@ public class MusicActivity extends BaseActivity {
     private void hideSideNav() {
         if (!sideNavVisible) return;
         sideNavVisible = false;
+        mSideBack.setEnabled(false);
         mBinding.musicSideNav.animate()
                 .translationX(sideNavFromLeft ? -sideNavWidth : sideNavWidth)
                 .setDuration(200)
@@ -392,13 +402,5 @@ public class MusicActivity extends BaseActivity {
         return super.dispatchTouchEvent(ev);
     }
 
-    /** 返回：侧栏可见则收起，再否则退出 */
-    @Override
-    public void onBackPressed() {
-        if (sideNavVisible) {
-            hideSideNav();
-        } else {
-            super.onBackPressed();
-        }
-    }
+
 }

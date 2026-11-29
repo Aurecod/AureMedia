@@ -27,6 +27,9 @@ public final class NeteaseApi {
     private static Map<String, String> headers() {
         Map<String, String> h = new HashMap<>();
         h.put("Referer", BASE + "/");
+        // 网易对数据中心 IP 风控严，UA 带移动端标识可显著提高成功率
+        h.put("User-Agent", "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 "
+                + "(KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36");
         return h;
     }
 
@@ -113,7 +116,7 @@ public final class NeteaseApi {
 
     /** 热门歌曲（热歌榜） */
     public static List<MusicSong> hotSongs() {
-        return playlistSongs("3779629");
+        return playlistSongs("3778678");
     }
 
     /** 推荐歌单（猜你喜欢） */
@@ -177,7 +180,7 @@ public final class NeteaseApi {
     /** 榜单歌单（.rank-grid） */
     public static List<MusicPlaylist> ranks() {
         List<MusicPlaylist> out = new ArrayList<>();
-        String[] ids = {"3779629", "19723756", "3778678", "3055502424", "180106", "2884035"};
+        String[] ids = {"3778678", "19723756", "3778678", "3055502424", "180106", "2884035"};
         for (String id : ids) {
             MusicPlaylist p = playlistDetail(id);
             if (p != null && !p.name.isEmpty()) {
@@ -190,9 +193,41 @@ public final class NeteaseApi {
 
     // ==================== 播放 / 歌词 ====================
 
-    /** 播放地址（免费源 128k mp3，CDN 302 由播放器跟随） */
+    /**
+     * 播放地址。
+     * 注意：/song/media/outer/url 已被网易下线（302 → /404），必须走 player/url。
+     * 顺序：enhance/player/url（支持 br）→ song/url → outer/url 兜底。
+     */
     public static String playUrl(String id) {
+        for (int br : new int[]{128000, 999000}) {
+            String u = fetchPlayUrl(id, br);
+            if (u != null && !u.isEmpty()) return u;
+        }
         return BASE + "/song/media/outer/url?id=" + id + ".mp3";
+    }
+
+    private static String fetchPlayUrl(String id, int br) {
+        String path = (br == 999000) ? "/api/song/url" : "/api/song/enhance/player/url";
+        String json = MusicHttp.get(MusicHttp.query(BASE + path,
+                "id", id, "ids", "[" + id + "]", "br", String.valueOf(br)), headers());
+        if (json.isEmpty()) return null;
+        try {
+            JSONObject o = new JSONObject(json);
+            // enhance 返回 data 为数组；老接口返回 data 为对象
+            Object raw = o.opt("data");
+            JSONObject first = null;
+            if (raw instanceof org.json.JSONArray) {
+                first = ((org.json.JSONArray) raw).optJSONObject(0);
+            } else if (raw instanceof JSONObject) {
+                first = (JSONObject) raw;
+            }
+            if (first == null) return null;
+            String u = first.optString("url", "");
+            if (u.isEmpty() || u.equals("null")) return null;
+            return u;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /** 歌词：返回 [lrc, 翻译]（可能为空串） */
