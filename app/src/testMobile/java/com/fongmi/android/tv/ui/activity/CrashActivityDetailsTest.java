@@ -63,8 +63,8 @@ public class CrashActivityDetailsTest {
 
     @Test
     public void bothHomeVariantsConsumeCrashModeBeforeLoadingConfig() throws Exception {
-        assertCrashModeBeforeConfig("app/src/mobile/java/com/fongmi/android/tv/ui/activity/HomeActivity.java");
-        assertCrashModeBeforeConfig("app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java");
+        assertCrashModeBeforeConfig("app/src/mobile/java/com/fongmi/android/tv/ui/activity/MediaActivity.java");
+        assertCrashModeBeforeConfig("app/src/leanback/java/com/fongmi/android/tv/ui/activity/MediaActivity.java");
     }
 
     @Test

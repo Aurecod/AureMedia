@@ -75,7 +75,7 @@ public class CrashActivityIsolationTest {
         assertFalse("a plain Intent must not crash when restarting", activity.contains("Objects.requireNonNull"));
         assertTrue(activity.contains("new CaocConfig()"));
         assertTrue(activity.contains("getLaunchIntentForPackage(getPackageName())"));
-        assertTrue(activity.contains("new Intent(this, HomeActivity.class)"));
+        assertTrue(activity.contains("new Intent(this, MediaActivity.class)"));
         assertTrue(activity.contains("CustomActivityOnCrash.restartApplicationWithIntent"));
         assertTrue(activity.contains("PreviousProcessCrashRecovery.getRecoveryDetails(getIntent())"));
         assertTrue(activity.contains("CustomActivityOnCrash.getStackTraceFromIntent(getIntent())"));

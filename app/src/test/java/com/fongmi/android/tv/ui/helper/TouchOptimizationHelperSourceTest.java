@@ -106,7 +106,7 @@ public class TouchOptimizationHelperSourceTest {
     @Test
     public void tvSearchRestoresPerSitePixelPositionAndPlayerUsesTvTouchContract() throws Exception {
         String collect = read("app/src/leanback/java/com/fongmi/android/tv/ui/activity/CollectActivity.java");
-        String home = read("app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java");
+        String home = read("app/src/leanback/java/com/fongmi/android/tv/ui/activity/MediaActivity.java");
         String video = read("app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java");
         String widget = read("app/src/leanback/res/layout/view_widget_vod.xml");
         assertTrue(collect.contains("Map<String, SearchPosition> mSearchPositions"));

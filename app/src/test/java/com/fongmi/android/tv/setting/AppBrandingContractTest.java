@@ -23,7 +23,7 @@ public class AppBrandingContractTest {
 
     @Test
     public void launcherAliasUsesActivityNamespaceInsteadOfApplicationId() {
-        String homeActivity = "com.fongmi.android.tv.ui.activity.HomeActivity";
+        String homeActivity = "com.fongmi.android.tv.ui.activity.MediaActivity";
 
         assertEquals(homeActivity + "Current",
                 AppBranding.launcherAliasClassName(homeActivity, AppBranding.ICON_CURRENT));
@@ -47,7 +47,7 @@ public class AppBrandingContractTest {
     @Test
     public void homeLogoAlwaysUsesSelectedBranding() throws Exception {
         String appBranding = read("app/src/main/java/com/fongmi/android/tv/setting/AppBranding.java");
-        String home = read("app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java");
+        String home = read("app/src/leanback/java/com/fongmi/android/tv/ui/activity/MediaActivity.java");
 
         assertTrue(appBranding.contains("public static void applyLogo(@NonNull ImageView view)"));
         assertTrue(appBranding.contains("view.setImageDrawable(logoDrawable(view.getContext()));"));
@@ -80,7 +80,7 @@ public class AppBrandingContractTest {
     @Test
     public void homeLogoIsBrandedBeforeFirstFrame() throws Exception {
         String layout = read("app/src/leanback/res/layout/activity_home.xml");
-        String home = read("app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java");
+        String home = read("app/src/leanback/java/com/fongmi/android/tv/ui/activity/MediaActivity.java");
 
         assertFalse(layout.contains("android:src=\"@drawable/ic_logo\""));
 
@@ -175,7 +175,7 @@ public class AppBrandingContractTest {
     private static void assertLauncherAliases(String manifest, boolean leanback) {
         assertTrue(manifest.contains(".ui.activity.HomeActivityCurrent"));
         assertTrue(manifest.contains(".ui.activity.HomeActivityHistory"));
-        assertTrue(manifest.contains("android:targetActivity=\".ui.activity.HomeActivity\""));
+        assertTrue(manifest.contains("android:targetActivity=\".ui.activity.MediaActivity\""));
         assertTrue(manifest.contains("android:enabled=\"true\""));
         assertTrue(manifest.contains("android:enabled=\"false\""));
         if (leanback) assertTrue(manifest.contains("android.intent.category.LEANBACK_LAUNCHER"));

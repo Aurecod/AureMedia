@@ -17,7 +17,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  *
  * <p><b>为什么事件带宿主身份而不是按页面命名。</b>最初的设计想让
  * {@link com.fongmi.android.tv.ui.custom.ProgressLayout#showContent()} 直接派发
- * {@code detail.ready}，但该类被 {@code HomeActivity}、{@code FileActivity}、
+ * {@code detail.ready}，但该类被 {@code MediaActivity}、{@code FileActivity}、
  * {@code HistoryActivity}、{@code KeepActivity}、{@code TypeFragment} 共用，
  * 那样会让首页也误报"详情页就绪"。所以底层只广播 {@code ui.contentShown(activity)}，
  * 由订阅者按 Activity 类型自己过滤。这样既不必改 mobile/leanback 两份

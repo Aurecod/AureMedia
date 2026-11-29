@@ -21,11 +21,11 @@ import static org.junit.Assert.assertTrue;
  * 08:19:15.737 [main] process-crash: java.lang.IllegalStateException: Can not perform this action
  *   after onSaveInstanceState
  *     at androidx.fragment.app.a.g            (FragmentTransaction.commit)
- *     at HomeActivity.clearCategoryContent
- *     at HomeActivity.syncCategorySite
- *     at HomeActivity.getVideo
- *     at HomeActivity.showContent
- *     at HomeActivity$4.success             (VodConfig 加载回调)
+ *     at MediaActivity.clearCategoryContent
+ *     at MediaActivity.syncCategorySite
+ *     at MediaActivity.getVideo
+ *     at MediaActivity.showContent
+ *     at MediaActivity$4.success             (VodConfig 加载回调)
  *     at gd.run → Handler.handleCallback → Looper.loop
  * </pre>
  *
@@ -40,7 +40,7 @@ import static org.junit.Assert.assertTrue;
 public class HomeFragmentCommitStateGuardTest {
 
     private static final String HOME =
-            "app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java";
+            "app/src/leanback/java/com/fongmi/android/tv/ui/activity/MediaActivity.java";
 
     @Test
     public void guardHelperRejectsFinishingDestroyedAndSavedState() throws Exception {

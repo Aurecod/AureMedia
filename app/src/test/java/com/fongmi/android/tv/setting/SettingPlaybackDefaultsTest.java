@@ -83,7 +83,7 @@ public class SettingPlaybackDefaultsTest {
     @Test
     public void dedicatedSettingsNavigationIsWired() throws Exception {
         Path root = moduleRoot();
-        String mobileHome = read(root.resolve(Path.of("src", "mobile", "java", "com", "fongmi", "android", "tv", "ui", "activity", "HomeActivity.java")));
+        String mobileHome = read(root.resolve(Path.of("src", "mobile", "java", "com", "fongmi", "android", "tv", "ui", "activity", "MediaActivity.java")));
         String mobileSetting = read(root.resolve(Path.of("src", "mobile", "java", "com", "fongmi", "android", "tv", "ui", "fragment", "SettingFragment.java")));
         String leanbackSetting = read(root.resolve(Path.of("src", "leanback", "java", "com", "fongmi", "android", "tv", "ui", "activity", "SettingActivity.java")));
         String leanbackManifest = read(root.resolve(Path.of("src", "leanback", "AndroidManifest.xml")));
@@ -185,7 +185,7 @@ public class SettingPlaybackDefaultsTest {
     @Test
     public void adSettingsNavigationIsWired() throws Exception {
         Path root = moduleRoot();
-        String mobileHome = read(root.resolve(Path.of("src", "mobile", "java", "com", "fongmi", "android", "tv", "ui", "activity", "HomeActivity.java")));
+        String mobileHome = read(root.resolve(Path.of("src", "mobile", "java", "com", "fongmi", "android", "tv", "ui", "activity", "MediaActivity.java")));
         String mobileSetting = read(root.resolve(Path.of("src", "mobile", "java", "com", "fongmi", "android", "tv", "ui", "fragment", "SettingFragment.java")));
         String leanbackSetting = read(root.resolve(Path.of("src", "leanback", "java", "com", "fongmi", "android", "tv", "ui", "activity", "SettingActivity.java")));
         String leanbackManifest = read(root.resolve(Path.of("src", "leanback", "AndroidManifest.xml")));

@@ -124,7 +124,7 @@ public class QuickJsRuntimeDeviceTest {
             assertEquals("ok", init);
             assertEquals(1, runtime.activeSessions());
 
-            String event = runtime.onEvent("direct", "ui.contentShown", "{\"activity\":\"HomeActivity\"}");
+            String event = runtime.onEvent("direct", "ui.contentShown", "{\"activity\":\"MediaActivity\"}");
             assertEquals("ok", event);
 
             String action = runtime.action("direct", "hello.show", "{}");

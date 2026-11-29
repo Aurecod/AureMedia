@@ -34,7 +34,7 @@ public class GlobalHistoryResumeSourceTest {
     public void allNativeHistoryEntriesUseTheSharedCoordinator() throws Exception {
         assertContains("app/src/mobile/java/com/fongmi/android/tv/ui/activity/HistoryActivity.java", "HistoryResumeCoordinator.open(this, item)");
         assertContains("app/src/leanback/java/com/fongmi/android/tv/ui/activity/HistoryActivity.java", "HistoryResumeCoordinator.open(this, item)");
-        assertContains("app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java", "HistoryResumeCoordinator.open(this, item)");
+        assertContains("app/src/leanback/java/com/fongmi/android/tv/ui/activity/MediaActivity.java", "HistoryResumeCoordinator.open(this, item)");
     }
 
     @Test

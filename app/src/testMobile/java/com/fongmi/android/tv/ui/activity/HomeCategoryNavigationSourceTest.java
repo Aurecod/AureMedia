@@ -215,7 +215,7 @@ public class HomeCategoryNavigationSourceTest {
                 "the category grid must use its actual host header instead of a hard-coded activity id",
                 type.contains("mBinding.recycler.setHeader(getActivity(), getParent().getScrollHeaderIds());"));
         assertFalse(
-                "inline category paging must not keep targeting HomeActivity's hidden home recycler",
+                "inline category paging must not keep targeting MediaActivity's hidden home recycler",
                 type.contains("mBinding.recycler.setHeader(getActivity(), R.id.recycler);"));
         assertTrue("the category grid must register its folder as the header visibility listener", type.contains("mBinding.recycler.setHeaderVisibilityListener(getParent()::onScrollHeaderVisibilityChanged);"));
         assertTrue("header state must be based on the configured primary header", grid.contains("views.get(0).getVisibility() == View.VISIBLE"));
@@ -276,7 +276,7 @@ public class HomeCategoryNavigationSourceTest {
     }
 
     private static String homeActivity() throws Exception {
-        return read(source("leanback", "java", "com", "fongmi", "android", "tv", "ui", "activity", "HomeActivity.java"));
+        return read(source("leanback", "java", "com", "fongmi", "android", "tv", "ui", "activity", "MediaActivity.java"));
     }
 
     private static String method(String source, String start, String end) {

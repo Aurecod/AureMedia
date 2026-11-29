@@ -33,7 +33,7 @@ public class Callback implements okhttp3.Callback {
      * <p><b>默认实现刻意保持改动前的收尾行为（转调 {@code error("")}）。</b>
      * {@code start()} 与 {@code error(String)} 在既有宿主里是「加载开始 / 加载结束」的一对，
      * 本方法只是新增的终态分支；若默认为空实现，没来得及覆写的宿主会**永远停在加载中**。
-     * 实测可达路径：TV 端 {@code HomeActivity.reloadConfig()}（标题长按）先
+     * 实测可达路径：TV 端 {@code MediaActivity.reloadConfig()}（标题长按）先
      * {@code progressLayout.showProgress()}，在无配置设备上加载失败后没有任何调用能收掉转圈，
      * 旧行为里正是 {@code error("")} 收掉的（空消息不会弹吐司）。想把「未配置」渲染成空态的
      * 宿主自行覆写本方法，两端首页已覆写（发 {@code StateEvent.noConfig()} 或直接进空态）。

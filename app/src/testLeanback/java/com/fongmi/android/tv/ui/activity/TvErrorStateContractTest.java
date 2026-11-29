@@ -33,7 +33,7 @@ public class TvErrorStateContractTest {
     private static final String STYLES = "app/src/main/res/values/webhtv_styles.xml";
     private static final String PROGRESS_LAYOUT =
             "app/src/main/java/com/fongmi/android/tv/ui/custom/ProgressLayout.java";
-    private static final String HOME = "app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java";
+    private static final String HOME = "app/src/leanback/java/com/fongmi/android/tv/ui/activity/MediaActivity.java";
     private static final String ENHANCE =
             "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingEnhanceActivity.java";
     private static final String AD =
@@ -168,7 +168,7 @@ public class TvErrorStateContractTest {
                 read("app/src/main/java/com/fongmi/android/tv/impl/Callback.java").contains("public void noConfig()"));
 
         String home = read(HOME);
-        assertTrue("HomeActivity 必须实现 noConfig 回调", home.contains("public void noConfig()"));
+        assertTrue("MediaActivity 必须实现 noConfig 回调", home.contains("public void noConfig()"));
         assertTrue("未配置必须走 noConfig 分支", home.contains("showNoConfig()"));
         String showNoConfig = methodBody(home, "private void showNoConfig()");
         // 未配置 = 正常首页：点播/直播/设置这一行是首页列表的第一行，任何铺满首页的状态浮层

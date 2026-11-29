@@ -189,7 +189,7 @@ public class PluginHostTest {
         runtime.failEvent = true;
 
         // 关键断言：这次调用不能抛异常出来
-        bus.emitActivity(PluginEventBus.EVENT_UI_CONTENT_SHOWN, "HomeActivity");
+        bus.emitActivity(PluginEventBus.EVENT_UI_CONTENT_SHOWN, "MediaActivity");
 
         assertTrue(host.failedPlugins().contains("a"));
         assertEquals(1, audit.entriesFor("a").size());
@@ -201,11 +201,11 @@ public class PluginHostTest {
         PluginManifest m = manifest("a", "[\"plugin.events\"]", "[\"ui.contentShown\"]");
         host.load(List.of(m), null);
         runtime.failEvent = true;
-        bus.emitActivity(PluginEventBus.EVENT_UI_CONTENT_SHOWN, "HomeActivity");
+        bus.emitActivity(PluginEventBus.EVENT_UI_CONTENT_SHOWN, "MediaActivity");
         runtime.events.clear();
 
         // 第二次事件：已被隔离，不应再尝试
-        bus.emitActivity(PluginEventBus.EVENT_UI_CONTENT_SHOWN, "HomeActivity");
+        bus.emitActivity(PluginEventBus.EVENT_UI_CONTENT_SHOWN, "MediaActivity");
 
         assertTrue("quarantined plugin must not be retried", runtime.events.isEmpty());
             assertEquals(1, audit.entriesFor("a").size());
@@ -221,7 +221,7 @@ public class PluginHostTest {
         host.load(List.of(bad, good), null);
         runtime.events.clear();
 
-        bus.emitActivity(PluginEventBus.EVENT_UI_CONTENT_SHOWN, "HomeActivity");
+        bus.emitActivity(PluginEventBus.EVENT_UI_CONTENT_SHOWN, "MediaActivity");
 
         assertTrue(host.failedPlugins().contains("bad"));
         assertFalse(host.failedPlugins().contains("good"));
@@ -234,7 +234,7 @@ public class PluginHostTest {
         PluginManifest m = manifest("a", "[\"plugin.events\"]", "[\"ui.contentShown\"]");
         host.load(List.of(m), null);
         runtime.failEvent = true;
-        bus.emitActivity(PluginEventBus.EVENT_UI_CONTENT_SHOWN, "HomeActivity");
+        bus.emitActivity(PluginEventBus.EVENT_UI_CONTENT_SHOWN, "MediaActivity");
 
         assertNull(host.action("a", "anything", "{}"));
     }
@@ -293,7 +293,7 @@ public class PluginHostTest {
         assertEquals(1, host.uiSlots().size());
 
         runtime.failEvent = true;
-        bus.emitActivity(PluginEventBus.EVENT_UI_CONTENT_SHOWN, "HomeActivity");
+        bus.emitActivity(PluginEventBus.EVENT_UI_CONTENT_SHOWN, "MediaActivity");
 
         assertTrue("quarantined plugin must not contribute UI", host.uiSlots().isEmpty());
     }

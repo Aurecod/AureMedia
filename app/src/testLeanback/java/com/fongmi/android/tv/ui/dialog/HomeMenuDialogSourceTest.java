@@ -19,7 +19,7 @@ public class HomeMenuDialogSourceTest {
 
     @Test
     public void homeActivityOpensMenuDialogForFirstOption() throws Exception {
-        String java = read("app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java");
+        String java = read("app/src/leanback/java/com/fongmi/android/tv/ui/activity/MediaActivity.java");
         assertTrue(java.contains("HomeMenuDialog.Listener"));
         assertTrue(java.contains("if (index == 0) HomeMenuDialog.create().show(this)"));
         assertTrue(java.contains("public void onHomeMenuItem(int index)"));
@@ -45,7 +45,7 @@ public class HomeMenuDialogSourceTest {
         int options = countItems(read("app/src/main/res/values-zh-rCN/strings.xml"));
         // 数组共 12 项，去掉第 0 项后 position 0..10 对应 onHomeMenuItem 的 case 1..11
         assertEquals(12, options);
-        String activity = read("app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java");
+        String activity = read("app/src/leanback/java/com/fongmi/android/tv/ui/activity/MediaActivity.java");
         for (int index = 1; index <= options - 1; index++) {
             assertTrue("缺少 case " + index, activity.contains("case " + index + " ->"));
         }
@@ -65,7 +65,7 @@ public class HomeMenuDialogSourceTest {
         assertTrue(setting.contains("Prefers.getInt(\"home_menu_key\", 0)"));
         assertTrue(setting.contains("menuKey > 11"));
 
-        String activity = read("app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java");
+        String activity = read("app/src/leanback/java/com/fongmi/android/tv/ui/activity/MediaActivity.java");
         assertTrue(activity.contains("case 10 -> FollowingActivity.start(this, null);"));
         assertTrue(activity.contains("case 11 -> openCustomCsp();"));
     }

@@ -37,7 +37,7 @@ final class WebHomeChromeController {
         void onWebHomeViewportChanged(WebHomeViewport viewport);
     }
 
-    private final HomeActivity activity;
+    private final MediaActivity activity;
     private final ActivityHomeBinding binding;
     private final Host host;
     private final int navigationBaseHeight;
@@ -48,7 +48,7 @@ final class WebHomeChromeController {
     private String previousMode;
     private int safeBottomMax;
 
-    WebHomeChromeController(HomeActivity activity, ActivityHomeBinding binding, Host host, Bundle savedInstanceState, JsonObject startupChrome) {
+    WebHomeChromeController(MediaActivity activity, ActivityHomeBinding binding, Host host, Bundle savedInstanceState, JsonObject startupChrome) {
         this.activity = activity;
         this.binding = binding;
         this.host = host;

@@ -56,7 +56,7 @@ public class SiteInjectHomeButtonSourceTest {
         assertTrue(func.contains("getText().equals(other.getText())"));
         assertTrue(!func.contains("home_adblock"));
 
-        String home = read("app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java");
+        String home = read("app/src/leanback/java/com/fongmi/android/tv/ui/activity/MediaActivity.java");
         assertTrue(home.contains("else if (item.getResId() == R.string.home_custom_csp) openCustomCsp()"));
         assertTrue(home.contains("PermissionUtil.requestFile(this"));
         assertTrue(home.contains("CustomCspDialog.show(this, this::setFunc)"));

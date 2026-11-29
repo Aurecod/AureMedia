@@ -226,7 +226,7 @@ public class CrashActivity extends AppCompatActivity {
             }
             if (config == null) config = new CaocConfig();
             Intent restart = getPackageManager().getLaunchIntentForPackage(getPackageName());
-            if (restart == null) restart = new Intent(this, HomeActivity.class);
+            if (restart == null) restart = new Intent(this, MediaActivity.class);
             CustomActivityOnCrash.restartApplicationWithIntent(this, restart, config);
         } catch (Throwable ignored) {
             showToast(R.string.crash_action_failed);

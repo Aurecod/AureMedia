@@ -59,6 +59,7 @@ import com.fongmi.android.tv.utils.PreviousProcessCrashRecovery;
 import com.fongmi.android.tv.utils.FileChooser;
 import com.fongmi.android.tv.utils.MobileWindow;
 import com.fongmi.android.tv.utils.Notify;
+import com.fongmi.android.tv.music.SideNavController;
 import com.fongmi.android.tv.utils.PermissionUtil;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.UrlUtil;
@@ -72,7 +73,7 @@ import com.google.gson.JsonObject;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
-public class HomeActivity extends BaseActivity implements NavigationBarView.OnItemSelectedListener, WebHomeChromeController.Host {
+public class MediaActivity extends BaseActivity implements NavigationBarView.OnItemSelectedListener, WebHomeChromeController.Host {
 
     public static final String EXTRA_NAV_POSITION = "nav_position";
     private static final String STATE_RETURN_VOD_FROM_ENHANCE = "returnVodFromEnhance";
@@ -85,12 +86,7 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
     private boolean wideWindow;
     private int currentPosition;
     private boolean returnVodFromEnhance;
-    private boolean sideNavVisible;
-    private int sideNavWidth;
-    private boolean sideNavFromLeft = true; // 侧栏从哪边弹出（由边缘手势方向决定）
-    private float mSideDownX = -1;
-    private float mSideDownY = -1;
-    private int mSideEdge = 0; // -1 左边缘, 0 无, 1 右边缘
+    private SideNavController sideNav;
 
     @Override
     protected ViewBinding getBinding() {
@@ -126,7 +122,7 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
         initFragment(savedInstanceState);
         if (savedInstanceState == null && getIntent().hasExtra(EXTRA_NAV_POSITION)) checkAction(getIntent());
         initConfig();
-        initSideNav();
+        sideNav = SideNavController.attach(this, mBinding.container, mBinding.sideNavRoot, "video", id -> onSideSection(id));
     }
 
     @Override
@@ -301,92 +297,21 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
         mBinding.getRoot().requestApplyInsets();
     }
 
-    // ★ 侧边版块导航（视频/音乐/阅读）：默认隐藏，侧滑返回一次弹出，再次返回退出。
-    private void initSideNav() {
-        mBinding.sideNavOverlay.setOnClickListener(v -> hideSideNav());
-        mBinding.sideVod.setOnClickListener(v -> onSideSection(0));
-        mBinding.sideMusic.setOnClickListener(v -> onSideSection(1));
-        mBinding.sideRead.setOnClickListener(v -> onSideSection(2));
-        // ★ 应用图标：镂空无底色，慢速向右（顺时针）旋转
-        android.view.animation.RotateAnimation rotate = new android.view.animation.RotateAnimation(
-                0, 360,
-                android.view.animation.Animation.RELATIVE_TO_SELF, 0.5f,
-                android.view.animation.Animation.RELATIVE_TO_SELF, 0.5f);
-        rotate.setDuration(8000);
-        rotate.setRepeatCount(android.view.animation.Animation.INFINITE);
-        rotate.setRepeatMode(android.view.animation.Animation.RESTART);
-        mBinding.sideAppIcon.startAnimation(rotate);
-    }
-
-    private void onSideSection(int section) {
-        if (section == 0) {
-            // 视频（点播）= 当前 App 主页
-            if (currentPosition != 0) change(0);
-        } else if (section == 1) {
-            // 音乐版块（CyShineMusic 对标移植）
-            startActivity(new Intent(this, com.fongmi.android.tv.music.MusicActivity.class));
-        } else {
-            // 阅读 待开发
-            Notify.show("「阅读」版块待开发");
+    private void onSideSection(String id) {
+        switch (id) {
+            case "video":
+                // 视频（点播）= 当前 App 主页
+                if (currentPosition != 0) change(0);
+                break;
+            case "music":
+                // 音乐版块（CyShineMusic 对标移植）
+                startActivity(new Intent(this, com.fongmi.android.tv.music.MusicActivity.class));
+                break;
+            case "read":
+                // 阅读 待开发
+                Notify.show("「阅读」版块待开发");
+                break;
         }
-        hideSideNav();
-    }
-
-    private void showSideNav() {
-        if (sideNavVisible) return;
-        sideNavVisible = true;
-        // 宽 = 屏宽 1/4 + 20dp，高 = 屏高 1/2，距顶 60dp（布局已设）
-        RelativeLayout.LayoutParams lp = (RelativeLayout.LayoutParams) mBinding.sideNav.getLayoutParams();
-        lp.width = ResUtil.getScreenWidth(this) / 4 + ResUtil.dp2px(20);
-        lp.height = ResUtil.getScreenHeight(this) / 2;
-        mBinding.sideNav.setLayoutParams(lp);
-        sideNavWidth = lp.width;
-        mBinding.sideNavOverlay.setVisibility(View.VISIBLE);
-        mBinding.sideNav.setVisibility(View.VISIBLE);
-        applyFrostedGlass();
-        mBinding.sideNav.setTranslationX(sideNavFromLeft ? -sideNavWidth : sideNavWidth); // 从对应侧滑入
-        mBinding.sideNav.animate().translationX(0).setDuration(220).start();
-    }
-
-    /**
-     * 磨砂透明底：截取面板区域的容器画面 → 降采样模糊（跨版本稳定，无需 RenderEffect）→
-     * 圆角裁剪 → 叠加半透明深色。失败兜底为半透明深色+圆角。
-     */
-    private void applyFrostedGlass() {
-        try {
-            int screenW = ResUtil.getScreenWidth(this);
-            int screenH = ResUtil.getScreenHeight(this);
-            int w = sideNavWidth;
-            int h = screenH / 2;
-            int left = sideNavFromLeft ? 0 : screenW - w; // 面板按方向靠左/靠右
-            int top = ResUtil.dp2px(90); // 面板距顶 90dp（与布局 marginTop 一致）
-            android.graphics.Bitmap src = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
-            android.graphics.Canvas canvas = new android.graphics.Canvas(src);
-            canvas.translate(-left, -top);
-            mBinding.container.draw(canvas);
-            // 降采样模糊（磨砂核心）
-            android.graphics.Bitmap small = android.graphics.Bitmap.createScaledBitmap(src, Math.max(1, w / 8), Math.max(1, h / 8), true);
-            android.graphics.Bitmap blur = android.graphics.Bitmap.createScaledBitmap(small, w, h, true);
-            android.graphics.Bitmap result = blur.copy(android.graphics.Bitmap.Config.ARGB_8888, true);
-            // 叠加半透明深色（磨砂透明底）
-            android.graphics.Canvas c2 = new android.graphics.Canvas(result);
-            c2.drawColor(0xB312141A);
-            androidx.core.graphics.drawable.RoundedBitmapDrawable rbd = androidx.core.graphics.drawable.RoundedBitmapDrawableFactory.create(getResources(), result);
-            rbd.setCornerRadius(ResUtil.dp2px(20));
-            rbd.setAntiAlias(true);
-            mBinding.sideNav.setBackground(rbd);
-        } catch (Throwable t) {
-            mBinding.sideNav.setBackgroundResource(R.drawable.bg_side_nav);
-        }
-    }
-
-    private void hideSideNav() {
-        if (!sideNavVisible) return;
-        sideNavVisible = false;
-        mBinding.sideNav.animate().translationX(sideNavFromLeft ? -sideNavWidth : sideNavWidth).setDuration(200).withEndAction(() -> {
-            mBinding.sideNav.setVisibility(View.GONE);
-            mBinding.sideNavOverlay.setVisibility(View.GONE);
-        }).start();
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -609,37 +534,8 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
      */
     @Override
     public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
-        if (!sideNavVisible && mManager.canBack(0) && !PlaybackService.isRunning()) {
-            int edge = ResUtil.dp2px(48);
-            int sw = ResUtil.getScreenWidth(this);
-            switch (ev.getActionMasked()) {
-                case android.view.MotionEvent.ACTION_DOWN:
-                    mSideDownX = ev.getX();
-                    mSideDownY = ev.getY();
-                    if (mSideDownX <= edge) mSideEdge = -1;
-                    else if (mSideDownX >= sw - edge) mSideEdge = 1;
-                    else mSideEdge = 0;
-                    break;
-                case android.view.MotionEvent.ACTION_MOVE:
-                    if (mSideEdge != 0 && mSideDownX >= 0) {
-                        float dx = ev.getX() - mSideDownX;
-                        float dy = ev.getY() - mSideDownY;
-                        if (Math.abs(dx) > ResUtil.dp2px(60) && Math.abs(dx) > 2 * Math.abs(dy)) {
-                            sideNavFromLeft = (mSideEdge == -1);
-                            mSideEdge = 0;
-                            mSideDownX = -1;
-                            showSideNav();
-                            return true;
-                        }
-                    }
-                    break;
-                case android.view.MotionEvent.ACTION_UP:
-                case android.view.MotionEvent.ACTION_CANCEL:
-                    mSideEdge = 0;
-                    mSideDownX = -1;
-                    break;
-            }
-        }
+        // ★ 全局侧栏：左边缘右滑唤出（纯左侧，无方向感知）
+        if (sideNav != null && sideNav.handleTouch(ev)) return true;
         return super.dispatchTouchEvent(ev);
     }
 
@@ -657,13 +553,15 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
         } else if (mManager.isVisible(1)) {
             change(0);
         } else if (mManager.canBack(0)) {
-            // ★ 侧边版块导航：第一次返回弹出，再次返回退出（播放中则后台）
-            if (!sideNavVisible) {
-                showSideNav();
-            } else if (PlaybackService.isRunning()) {
-                Util.moveToBackground(this);
+            // ★ 全局侧栏：侧栏可见→退出/后台；否则唤出侧栏
+            if (sideNav != null && sideNav.isVisible()) {
+                if (PlaybackService.isRunning()) {
+                    Util.moveToBackground(this);
+                } else {
+                    super.onBackInvoked();
+                }
             } else {
-                super.onBackInvoked();
+                sideNav.show();
             }
         }
     }

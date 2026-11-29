@@ -114,7 +114,7 @@ public class MobileStateSurfaceContractTest {
                 assertTrue("简中字符串表必须声明 " + string, read(STRINGS_CN).contains("name=\"" + string + "\""));
             }
             assertTrue(host[0] + " 的主按钮必须有真实动作（不能是死按钮）", source.contains("view -> goHome()"));
-            assertTrue(host[0] + " 的 goHome 必须真的回首页", source.contains("HomeActivity.class"));
+            assertTrue(host[0] + " 的 goHome 必须真的回首页", source.contains("MediaActivity.class"));
         }
     }
 

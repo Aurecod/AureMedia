@@ -28,7 +28,7 @@ import static org.junit.Assert.assertTrue;
 public class MobileHomeStateContractTest {
 
     private static final String EVENT = "app/src/main/java/com/fongmi/android/tv/event/StateEvent.java";
-    private static final String HOME = "app/src/mobile/java/com/fongmi/android/tv/ui/activity/HomeActivity.java";
+    private static final String HOME = "app/src/mobile/java/com/fongmi/android/tv/ui/activity/MediaActivity.java";
     private static final String FRAGMENT = "app/src/mobile/java/com/fongmi/android/tv/ui/fragment/VodFragment.java";
     private static final String LAYOUT = "app/src/mobile/res/layout/fragment_vod.xml";
     private static final String STRINGS = "app/src/main/res/values/strings.xml";

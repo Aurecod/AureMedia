@@ -25,7 +25,7 @@ public class TvAppExitSourceTest {
 
     @Test
     public void homeRoutesExitThroughExplicitActions() throws Exception {
-        String home = read("leanback", "java", "com", "fongmi", "android", "tv", "ui", "activity", "HomeActivity.java");
+        String home = read("leanback", "java", "com", "fongmi", "android", "tv", "ui", "activity", "MediaActivity.java");
 
         assertTrue(home.contains("ExitConfirmDialog.create(PlaybackService.canContinueInBackground())"));
         assertTrue(home.contains("AppExitCoordinator.exit(this)"));
@@ -94,7 +94,7 @@ public class TvAppExitSourceTest {
     }
     @Test
     public void deferredStartupWorkIsCancelledOnFullExit() throws Exception {
-        String home = read("leanback", "java", "com", "fongmi", "android", "tv", "ui", "activity", "HomeActivity.java");
+        String home = read("leanback", "java", "com", "fongmi", "android", "tv", "ui", "activity", "MediaActivity.java");
         String app = read("main", "java", "com", "fongmi", "android", "tv", "App.java");
 
         assertTrue(home.contains("App.removeCallbacks(mDelayedInitConfig, mDelayedPermissionRequest, mDelayedDlnaStart)"));

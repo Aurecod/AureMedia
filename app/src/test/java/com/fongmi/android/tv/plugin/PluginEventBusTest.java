@@ -73,7 +73,7 @@ public class PluginEventBusTest {
         });
         bus.subscribe(PluginEventBus.EVENT_UI_CONTENT_SHOWN, (event, payload) -> healthy.incrementAndGet());
 
-        int delivered = bus.emitActivity(PluginEventBus.EVENT_UI_CONTENT_SHOWN, "HomeActivity");
+        int delivered = bus.emitActivity(PluginEventBus.EVENT_UI_CONTENT_SHOWN, "MediaActivity");
 
         assertEquals(1, delivered);
         assertEquals(1, healthy.get());

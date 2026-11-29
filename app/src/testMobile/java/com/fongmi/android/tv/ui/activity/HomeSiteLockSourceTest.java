@@ -56,7 +56,7 @@ public class HomeSiteLockSourceTest {
     @Test
     public void homeTitleShowsAndRefreshesTheLockIndicator() throws Exception {
         String title = read(source("leanback", "java", "com", "fongmi", "android", "tv", "ui", "custom", "CustomTitleView.java"));
-        String home = read(source("leanback", "java", "com", "fongmi", "android", "tv", "ui", "activity", "HomeActivity.java"));
+        String home = read(source("leanback", "java", "com", "fongmi", "android", "tv", "ui", "activity", "MediaActivity.java"));
         String layout = read(source("leanback", "res", "layout", "activity_home.xml"));
         String icon = read(source("leanback", "res", "drawable", "ic_home_lock.xml"));
 

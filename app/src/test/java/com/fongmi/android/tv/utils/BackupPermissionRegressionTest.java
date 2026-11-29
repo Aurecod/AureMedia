@@ -19,8 +19,8 @@ public class BackupPermissionRegressionTest {
 
     @Test
     public void homeDestroyBacksUpOnlyWhenEnabledAndAuthorized() throws Exception {
-        assertAutoBackupGuard(source("leanback", "java", "com", "fongmi", "android", "tv", "ui", "activity", "HomeActivity.java"));
-        assertAutoBackupGuard(source("mobile", "java", "com", "fongmi", "android", "tv", "ui", "activity", "HomeActivity.java"));
+        assertAutoBackupGuard(source("leanback", "java", "com", "fongmi", "android", "tv", "ui", "activity", "MediaActivity.java"));
+        assertAutoBackupGuard(source("mobile", "java", "com", "fongmi", "android", "tv", "ui", "activity", "MediaActivity.java"));
     }
 
     @Test
