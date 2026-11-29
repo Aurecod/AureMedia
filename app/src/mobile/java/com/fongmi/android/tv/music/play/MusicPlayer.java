@@ -6,7 +6,6 @@ import android.os.Handler;
 import android.os.Looper;
 
 import androidx.media3.common.MediaItem;
-import androidx.media3.common.RequestMetadata;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -14,6 +13,7 @@ import androidx.media3.exoplayer.ExoPlayer;
 import com.fongmi.android.tv.music.api.MusicApi;
 import com.fongmi.android.tv.music.api.MusicHttp;
 import com.fongmi.android.tv.music.model.MusicSong;
+import com.fongmi.android.tv.player.PlayerHelper;
 import com.fongmi.android.tv.music.store.MusicLibStore;
 
 import java.util.ArrayList;
@@ -185,7 +185,8 @@ public final class MusicPlayer {
         }
         return new MediaItem.Builder(Uri.parse(url))
                 .setMimeType("audio/mp4")
-                .setRequestMetadata(new RequestMetadata.Builder().setHeaders(h).build())
+                .setRequestMetadata(new MediaItem.RequestMetadata.Builder()
+                        .setExtras(PlayerHelper.toBundle(h)).build())
                 .build();
     }
 
