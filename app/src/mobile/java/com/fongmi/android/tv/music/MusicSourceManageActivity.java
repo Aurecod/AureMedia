@@ -73,24 +73,51 @@ public class MusicSourceManageActivity extends BaseActivity {
         scroll.setBackgroundColor(MusicTokens.SURFACE);
         LinearLayout column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
-        column.setPadding(MusicTokens.dp(this, 20), MusicTokens.dp(this, 20) + statusBarHeight(),
-            MusicTokens.dp(this, 20), MusicTokens.dp(this, 160));
+        column.setPadding(MusicTokens.dp(this, 16), MusicTokens.dp(this, 16) + statusBarHeight(),
+            MusicTokens.dp(this, 16), MusicTokens.dp(this, 160));
         scroll.addView(column);
 
-        TextView title = text("音乐音源（lx-music 脚本）", 20, MusicTokens.ON_SURFACE);
-        column.addView(title);
+        // 顶部导入工具栏（对齐原版 _ImportToolbar：本地导入 + URL 导入 两按钮并排 48dp）
+        LinearLayout importBar = new LinearLayout(this);
+        importBar.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, MusicTokens.dp(this, 48));
+        importBar.setLayoutParams(barLp);
+        importBar.setPadding(0, statusBarHeight(), 0, 0);
+        column.addView(importBar);
 
+        Button localBtn = button("本地导入", v -> pickScript.launch(
+            new String[]{"application/javascript", "text/javascript", "text/plain", "*/*"}));
+        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+        localBtn.setLayoutParams(btnLp);
+        importBar.addView(localBtn);
+
+        Button urlBtn = button("URL 导入", v -> importUrlDialog());
+        LinearLayout.LayoutParams urlLp = new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+        urlLp.setMargins(MusicTokens.dp(this, 10), 0, 0, 0);
+        urlBtn.setLayoutParams(urlLp);
+        importBar.addView(urlBtn);
+
+        // 已导入音源标题行（对齐原版：标题 + 右侧「已启用 n/5」）
+        LinearLayout headerRow = new LinearLayout(this);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setPadding(0, MusicTokens.dp(this, 22), 0, MusicTokens.dp(this, 10));
+        TextView headerTitle = text("已导入音源", 16, MusicTokens.ON_SURFACE);
+        headerTitle.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        headerRow.addView(headerTitle);
         statusText = text("", 13, MusicTokens.ON_SURFACE_VARIANT);
-        statusText.setPadding(0, MusicTokens.dp(this, 8), 0, MusicTokens.dp(this, 8));
-        column.addView(statusText);
+        LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        statusText.setGravity(android.view.Gravity.END);
+        statusText.setLayoutParams(stLp);
+        headerRow.addView(statusText);
+        column.addView(headerRow);
 
         sourceList = new LinearLayout(this);
         sourceList.setOrientation(LinearLayout.VERTICAL);
         column.addView(sourceList);
-
-        Button importBtn = button("＋ 导入音源（本地文件）", v -> pickScript.launch(
-            new String[]{"application/javascript", "text/javascript", "text/plain", "*/*"}));
-        column.addView(importBtn);
 
         mBinding.root.removeAllViews();
         mBinding.root.addView(scroll, new ViewGroup.LayoutParams(
@@ -125,31 +152,111 @@ public class MusicSourceManageActivity extends BaseActivity {
     }
 
     private View buildSourceRow(MusicSourceRecord record, boolean enabled) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(0, MusicTokens.dp(this, 10), 0, MusicTokens.dp(this, 10));
+        List<String> enabledIds = store.enabledIds();
+        int priority = enabled ? enabledIds.indexOf(record.id) + 1 : 0;
 
+        // 卡片容器：圆角 20 + surfaceContainerLow（对齐原版 MusicSourceCard）
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setPadding(MusicTokens.dp(this, 14), MusicTokens.dp(this, 10),
+            MusicTokens.dp(this, 14), MusicTokens.dp(this, 10));
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(MusicTokens.SURFACE_CONTAINER);
+        bg.setCornerRadius(MusicTokens.dp(this, 20));
+        bg.setStroke(MusicTokens.dp(this, 1), 0x1AFFFFFF);
+        card.setBackground(bg);
+        card.setOnClickListener(v -> toggleEnable(record.id, enabled));
+
+        // leading 音符 icon（24 容器 + 20 icon）
+        android.widget.FrameLayout iconBox = new android.widget.FrameLayout(this);
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(
+            MusicTokens.dp(this, 24), MusicTokens.dp(this, 24));
+        iconBox.setLayoutParams(iconLp);
+        TextView icon = text("♪", 18, enabled ? MusicTokens.PRIMARY : MusicTokens.ON_SURFACE_VARIANT);
+        icon.setGravity(android.view.Gravity.CENTER);
+        iconBox.addView(icon, new android.widget.FrameLayout.LayoutParams(
+            android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+            android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
+        card.addView(iconBox);
+
+        // info 列：title + subtitle（首选/备用 + 平台 + 版本）
         LinearLayout infoCol = new LinearLayout(this);
         infoCol.setOrientation(LinearLayout.VERTICAL);
-        infoCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams infoLp = new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        infoLp.setMargins(MusicTokens.dp(this, 12), 0, MusicTokens.dp(this, 8), 0);
+        infoCol.setLayoutParams(infoLp);
 
-        TextView name = text(record.name + (enabled ? "  ✓启用" : "  ○停用"), 15, MusicTokens.ON_SURFACE);
+        TextView name = text(record.name, 15, MusicTokens.ON_SURFACE);
+        name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         infoCol.addView(name);
 
+        // subtitle 行：首选/备用 + 平台
+        LinearLayout subRow = new LinearLayout(this);
+        subRow.setOrientation(LinearLayout.HORIZONTAL);
+        subRow.setPadding(0, MusicTokens.dp(this, 4), 0, 0);
+        if (enabled) {
+            TextView prio = text(priority == 1 ? "首选" : "备用 " + (priority - 1),
+                12, MusicTokens.PRIMARY);
+            prio.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            subRow.addView(prio);
+            TextView gap = text("  ", 12, MusicTokens.ON_SURFACE_VARIANT);
+            subRow.addView(gap);
+        }
         String caps = capabilitiesSummary(record);
         TextView cap = text(caps, 12, MusicTokens.ON_SURFACE_VARIANT);
-        cap.setPadding(0, MusicTokens.dp(this, 2), 0, 0);
-        infoCol.addView(cap);
+        cap.setSingleLine(true);
+        cap.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams capLp = new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        cap.setLayoutParams(capLp);
+        subRow.addView(cap);
+        if (record.version != null && !record.version.isEmpty()) {
+            TextView ver = text(record.version, 11, MusicTokens.OUTLINE);
+            subRow.addView(ver);
+        }
+        infoCol.addView(subRow);
 
-        row.addView(infoCol);
+        // lastError（对齐原版）
+        if (record.lastError != null && !record.lastError.isEmpty()) {
+            TextView err = text(record.lastError, 11, 0xFFFFB4AB);
+            err.setMaxLines(2);
+            infoCol.addView(err);
+        }
+        card.addView(infoCol);
 
-        Button initBtn = button("初始化", v -> testInit(record));
-        row.addView(initBtn);
+        // trailing 开关（启用/停用）
+        android.widget.Switch sw = new android.widget.Switch(this);
+        sw.setChecked(enabled);
+        sw.setOnCheckedChangeListener((bv, checked) -> toggleEnable(record.id, checked));
+        LinearLayout.LayoutParams swLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        swLp.setMargins(MusicTokens.dp(this, 8), 0, 0, 0);
+        sw.setLayoutParams(swLp);
+        card.addView(sw);
 
-        Button toggleBtn = button(enabled ? "停用" : "启用", v -> toggleEnable(record.id, enabled));
-        row.addView(toggleBtn);
+        // 删除按钮（对齐原版 Slidable 删除）
+        TextView del = text("✕", 14, 0xFFFFB4AB);
+        del.setPadding(MusicTokens.dp(this, 10), 0, MusicTokens.dp(this, 10), 0);
+        del.setOnClickListener(v -> confirmDelete(record));
+        card.addView(del);
 
-        return row;
+        return card;
+    }
+
+    private void confirmDelete(MusicSourceRecord record) {
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("删除音源")
+            .setMessage("确定删除「" + record.name + "」？")
+            .setPositiveButton("删除", (d, w) -> {
+                records.removeIf(r -> r.id != null && r.id.equals(record.id));
+                saveRecords();
+                refreshSources();
+            })
+            .setNegativeButton("取消", null)
+            .show();
     }
 
     private String capabilitiesSummary(MusicSourceRecord record) {
@@ -266,6 +373,56 @@ public class MusicSourceManageActivity extends BaseActivity {
 
     private void saveRecords() {
         store.save(records, store.enabledIds());
+    }
+
+    /** URL 导入：弹输入框 → 下载脚本 → importScript。 */
+    private void importUrlDialog() {
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this);
+        b.setTitle("URL 导入音源");
+        final android.widget.EditText input = new android.widget.EditText(this);
+        input.setHint("https://example.com/source.js");
+        input.setSingleLine(true);
+        int pad = MusicTokens.dp(this, 20);
+        input.setPadding(pad, pad, pad, pad);
+        b.setView(input);
+        b.setPositiveButton("下载导入", (d, w) -> {
+            String url = input.getText().toString().trim();
+            if (url.isEmpty()) { Notify.show("请输入 URL"); return; }
+            importUrl(url);
+        });
+        b.setNegativeButton("取消", null);
+        b.show();
+    }
+
+    /** 下载 URL 脚本并导入。 */
+    private void importUrl(String url) {
+        statusText.setText("正在下载音源…");
+        new Thread(() -> {
+            try {
+                java.net.HttpURLConnection conn =
+                    (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(15000);
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+                int code = conn.getResponseCode();
+                if (code != 200) throw new IllegalStateException("HTTP " + code);
+                java.io.InputStream in = conn.getInputStream();
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                    if (out.size() > 400 * 1024) { Notify.show("脚本超过 400KB，已截断"); break; }
+                }
+                String script = new String(out.toByteArray(), StandardCharsets.UTF_8);
+                runOnUiThread(() -> importScript(script, android.net.Uri.parse(url)));
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    statusText.setText("下载失败：" + e.getMessage());
+                    Notify.show("下载失败：" + e.getMessage());
+                });
+            }
+        }).start();
     }
 
     private TextView text(String str, float sp, int color) {
