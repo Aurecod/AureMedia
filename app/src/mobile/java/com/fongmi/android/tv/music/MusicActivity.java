@@ -262,6 +262,7 @@ public class MusicActivity extends BaseActivity {
             });
             android.widget.Button done = new android.widget.Button(MusicActivity.this);
             done.setText("完成");
+            final android.app.Dialog dialog = new android.app.Dialog(MusicActivity.this);
             done.setOnClickListener(v -> {
                 onPick.accept(result.clone());
                 dialog.dismiss();
@@ -270,7 +271,6 @@ public class MusicActivity extends BaseActivity {
             sheet.addView(list, new android.widget.LinearLayout.LayoutParams(
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
             sheet.addView(btnRow);
-            final android.app.Dialog dialog = new android.app.Dialog(MusicActivity.this);
             dialog.setContentView(sheet);
             android.view.Window w = dialog.getWindow();
             if (w != null) { w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
