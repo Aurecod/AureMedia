@@ -1,0 +1,186 @@
+package com.fongmi.android.tv.music.ui;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import com.fongmi.android.tv.utils.ResUtil;
+
+/**
+ * ★ 排行榜网格卡片 —— 对标 CyShineMusic _LeaderboardGridCard + LeaderboardArtwork。
+ *
+ * 结构：封面（顶部圆角 20，无 coverUrl 时 4 组渐变 + 右下 equalizer + 左下
+ * TOP/名称）+ 底部 padding(11,9,9,10) 内 13sp w700 标题 + 10.5sp 副标题 +
+ * chevron_right 19。卡片圆角 20，玻璃面（DiscoveryPrismSurface 简化为表面色）。
+ */
+public class LeaderboardCardView extends FrameLayout {
+
+    private static final int[][] GRADIENTS = {
+        {0xFF00497D, 0xFFA8C7FF},  // primaryContainer -> primary
+        {0xFF4F3B5A, 0xFFE8BBFF},  // tertiaryContainer -> tertiary
+        {0xFF3B4A63, 0xFF8FA9E0},  // secondaryContainer -> secondary(近似)
+        {0xFF363639, 0xFFA8C7FF},  // surfaceContainerHighest -> primary
+    };
+
+    private final Context context;
+    private final BoardHolder holder;
+    private LeaderboardCatalog.Board board;
+    private TextView nameTextView;
+
+    public LeaderboardCardView(Context context, LeaderboardCatalog.Board board, int index) {
+        super(context);
+        this.context = context;
+        this.board = board;
+        this.holder = new BoardHolder();
+        build(index);
+        setOnClickListener(v -> {
+            if (holder.onTap != null) holder.onTap.onClick(v);
+        });
+    }
+
+    public void setBoard(LeaderboardCatalog.Board board) {
+        this.board = board;
+        if (nameTextView != null) nameTextView.setText(board.name);
+        invalidate();
+    }
+
+    public static class BoardHolder {
+        public interface OnTap {
+            void onClick(View v);
+        }
+        public OnTap onTap;
+    }
+
+    public void setOnBoardTap(BoardHolder.OnTap tap) {
+        holder.onTap = tap;
+    }
+
+    private void build(int index) {
+        setBackground(rounded(MusicTokens.SURFACE_CONTAINER, MusicTokens.CARD_RADIUS));
+        setPadding(0, 0, 0, 0);
+
+        LinearLayout column = new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        LayoutParams columnLp = new LayoutParams(
+            LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT);
+        addView(column, columnLp);
+
+        // 封面（Expanded 权重 1）
+        CoverView cover = new CoverView(context, GRADIENTS[index % 4], index);
+        LinearLayout.LayoutParams coverLp = new LinearLayout.LayoutParams(
+            LayoutParams.MATCH_PARENT, 0, 1f);
+        column.addView(cover, coverLp);
+
+        // 底部信息行
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(11), dp(9), dp(9), dp(10));
+        column.addView(row, new LinearLayout.LayoutParams(
+            LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+
+        LinearLayout textCol = new LinearLayout(context);
+        textCol.setOrientation(LinearLayout.VERTICAL);
+        row.addView(textCol, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView name = text(board.name, 13, MusicTokens.ON_SURFACE, 700);
+        nameTextView = name;
+        textCol.addView(name);
+
+        TextView sub = text("实时更新", 10.5f, MusicTokens.ON_SURFACE_VARIANT, 500);
+        sub.setPadding(0, dp(3), 0, 0);
+        textCol.addView(sub);
+
+        TextView chevron = text("›", 19, MusicTokens.ON_SURFACE_VARIANT, 600);
+        row.addView(chevron);
+    }
+
+    private String boardName() {
+        return board == null ? "排行榜" : board.name;
+    }
+
+    private TextView text(String str, float sp, int color, int weight) {
+        TextView tv = new TextView(context);
+        tv.setText(str);
+        tv.setTextSize(sp);
+        tv.setTextColor(color);
+        tv.setTypeface(android.graphics.Typeface.create(
+            "sans-serif" + (weight >= 700 ? "-bold" : weight >= 500 ? "-medium" : ""),
+            android.graphics.Typeface.NORMAL));
+        return tv;
+    }
+
+    private int dp(int v) {
+        return ResUtil.dp2px(v);
+    }
+
+    /** 封面：渐变 + 右下 equalizer + 左下 TOP/名称（无 coverUrl 回退）。 */
+    private class CoverView extends View {
+        private final int[] colors;
+        private final int index;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF rect = new RectF();
+
+        CoverView(Context context, int[] colors, int index) {
+            super(context);
+            this.colors = colors;
+            this.index = index;
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            int w = getWidth();
+            int h = getHeight();
+            if (w == 0 || h == 0) return;
+            // 顶部圆角 20，底部直角
+            float radius = dp(MusicTokens.CARD_RADIUS);
+            rect.set(0, 0, w, h);
+            paint.setShader(new LinearGradient(0, 0, w, h, colors[0], colors[1], Shader.TileMode.CLAMP));
+            canvas.save();
+            canvas.clipRoundRect(rect, radius, radius);
+            canvas.drawRect(rect, paint);
+            // 右下 equalizer 图标（3 条竖线）
+            textPaint.setColor((colors[1] & 0xFFFFFF) | 0x1F000000);
+            textPaint.setStrokeWidth(dp(8));
+            int cx = w - dp(30);
+            int cy = h - dp(34);
+            for (int i = 0; i < 3; i++) {
+                int x = cx + i * dp(14);
+                float top = cy - dp(6) - i * dp(4);
+                canvas.drawLine(x, cy + dp(16), x, top, textPaint);
+            }
+            // 左下 TOP + 名称
+            textPaint.setColor(0xB8FFFFFF);
+            textPaint.setTextSize(dp(10));
+            textPaint.setFakeBoldText(true);
+            textPaint.setLetterSpacing(0.15f);
+            canvas.drawText("TOP", dp(12), h - dp(44), textPaint);
+            textPaint.setColor(Color.WHITE);
+            textPaint.setTextSize(dp(16));
+            textPaint.setFakeBoldText(true);
+            textPaint.setLetterSpacing(0f);
+            // 名称换行最多 2 行（用 boardName 简化）
+            canvas.drawText(boardName(), dp(12), h - dp(24), textPaint);
+            canvas.restore();
+        }
+    }
+
+    private GradientDrawable rounded(int color, int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(radius));
+        return d;
+    }
+}

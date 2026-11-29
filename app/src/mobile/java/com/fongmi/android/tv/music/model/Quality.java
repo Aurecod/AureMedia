@@ -1,5 +1,8 @@
 package com.fongmi.android.tv.music.model;
 
+import java.util.Arrays;
+import java.util.List;
+
 /**
  * 音质档位枚举（lx 协议 code 对齐 CyShineMusic）。
  * 档位序（kQualityRank，好→差）：master>atmos_plus>atmos>hires>flac24bit>flac>wav>ape>320k>192k>128k。
