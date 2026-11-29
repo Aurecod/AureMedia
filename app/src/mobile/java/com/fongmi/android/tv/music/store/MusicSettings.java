@@ -31,6 +31,8 @@ public final class MusicSettings {
     public String downloadQuality() { return p.getString("download_quality", "highest"); }
     public boolean replaceQueueOnPlay() { return p.getBoolean("replace_queue", true); }
     public boolean autoPlayOnStartup() { return p.getBoolean("auto_play", false); }
+    /** 定时关闭分钟数（0=未开启）。 */
+    public int sleepTimerMinutes() { return p.getInt("sleep_timer_min", 0); }
     public boolean grooveShift() { return p.getBoolean("groove_shift", false); }
     public boolean allowMix() { return p.getBoolean("allow_mix", false); }
     public boolean flowingLight() { return p.getBoolean("flowing_light", true); }

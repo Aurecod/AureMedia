@@ -132,6 +132,26 @@ public class MusicActivity extends BaseActivity {
         root.addView(miniPlayer, miniLp);
 
         switchTab(0);
+
+        // ★ 定时关闭（sleep_timer_min）+ 开机自动播放（auto_play_on_startup）
+        com.fongmi.android.tv.music.store.MusicSettings ms =
+            com.fongmi.android.tv.music.store.MusicSettings.get(this);
+        com.fongmi.android.tv.music.play.MusicPlayer.get().startSleepTimer(ms.sleepTimerMinutes());
+        if (ms.autoPlayOnStartup()) {
+            new Thread(() -> {
+                List<com.fongmi.android.tv.music.store.LocalSongScanner.LocalSong> local =
+                    com.fongmi.android.tv.music.store.LocalSongScanner.scan(this);
+                if (!local.isEmpty()) {
+                    runOnUiThread(() -> {
+                        com.fongmi.android.tv.music.store.LocalSongScanner.LocalSong s = local.get(0);
+                        com.fongmi.android.tv.music.play.MusicPlayer.get().play(s.dataUri, null,
+                            s.title == null || s.title.isEmpty() ? s.fileName : s.title,
+                            s.artist == null || s.artist.isEmpty() ? "未知歌手" : s.artist);
+                        startActivity(new Intent(MusicActivity.this, MusicPlayActivity.class));
+                    });
+                }
+            }).start();
+        }
     }
 
     @Override

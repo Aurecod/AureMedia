@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.music.api;
 
+import com.fongmi.android.tv.App;
+
 import org.json.JSONObject;
 
 import java.io.IOException;
@@ -24,11 +26,50 @@ public class MusicNet {
         void onError(String message);
     }
 
-    private static final OkHttpClient CLIENT = new OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .writeTimeout(30, TimeUnit.SECONDS)
-        .build();
+    private static final OkHttpClient CLIENT = newBuilder().build();
+
+    /** ★ 网络适配器（net_adapter）：system=系统 DNS、io=禁用 DNS 走直连、native=强制系统代理。 */
+    private static OkHttpClient.Builder newBuilder() {
+        OkHttpClient.Builder b = new OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS);
+        try {
+            String mode = com.fongmi.android.tv.music.store.MusicSettings.get(App.get()).netAdapter();
+            switch (mode) {
+                case "io":
+                    b.dns(new okhttp3.Dns() {
+                        @Override
+                        public java.util.List<java.net.InetAddress> lookup(String hostname) {
+                            java.util.List<java.net.InetAddress> out = new java.util.ArrayList<>();
+                            for (java.net.InetAddress a : java.net.InetAddress.getAllByName(hostname)) {
+                                if (a instanceof java.net.Inet4Address) out.add(a);
+                            }
+                            return out;
+                        }
+                    });
+                    break;
+                case "native":
+                    b.proxy(java.net.ProxySelector.getDefault());
+                    b.proxyAuthenticator((route, response) -> {
+                        android.net.ConnectivityManager cm =
+                            (android.net.ConnectivityManager) App.get()
+                                .getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
+                        if (cm == null) return null;
+                        android.net.ProxyInfo info = cm.getLastKnownProxyForUri(
+                            java.net.URI.create(response.request().url().toString()));
+                        if (info == null || info.getHost() == null) return null;
+                        okhttp3.Credentials credentials = info.getCredentials();
+                        if (credentials == null) return null;
+                        String header = "Proxy-Authorization: " + credentials;
+                        return response.request().newBuilder().addHeader(header).build();
+                    });
+                    break;
+                default: break;
+            }
+        } catch (Throwable ignored) { }
+        return b;
+    }
 
     private MusicNet() {}
 

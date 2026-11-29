@@ -51,6 +51,10 @@ public final class MusicPlayer {
     private final List<com.fongmi.android.tv.music.model.MusicInfo> queue = new ArrayList<>();
     private int queueIndex = -1;
     private Mode mode = Mode.SEQUENCE;
+    // ★ 定时关闭（sleep_timer_min）
+    private final android.os.Handler sleepHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private long sleepStartMs;
+    private long sleepDurationMs;
 
     private MusicPlayer() {
         boolean allowMix = com.fongmi.android.tv.music.store.MusicSettings.get(App.get()).allowMix();
@@ -60,9 +64,12 @@ public final class MusicPlayer {
         if (allowMix) aa.setAllowedCapturePolicy(android.media.AudioAttributes.ALLOW_CAPTURE_BY_ALL);
         httpFactory =
             new androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(com.github.catvod.net.OkHttp.player());
+        // ★ 双源：http/https 走 OkHttp（可带 Referer/UA），content:// 与 file:// 走默认源。
+        // 单源构造器 new DefaultMediaSourceFactory(httpFactory) 只处理 http —— 本地歌曲 content:// 会播不起。
         player = new ExoPlayer.Builder(App.get())
             .setAudioAttributes(aa.build(), true)
-            .setMediaSourceFactory(new androidx.media3.exoplayer.source.DefaultMediaSourceFactory(httpFactory))
+            .setMediaSourceFactory(new androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
+                App.get(), httpFactory, new androidx.media3.extractor.DefaultExtractorsFactory(App.get())))
             .build();
         player.addListener(new Player.Listener() {
             @Override
@@ -75,6 +82,8 @@ public final class MusicPlayer {
                 boolean loading = state == Player.STATE_BUFFERING;
                 boolean ended = state == Player.STATE_ENDED;
                 for (Listener l : listeners) l.onState(player.isPlaying(), loading, ended);
+                // ★ 智能过渡（groove_shift_enabled）：播完立即推进队列，不留空档
+                if (ended) advance();
             }
 
             @Override
@@ -121,6 +130,44 @@ public final class MusicPlayer {
 
     public void addListener(Listener listener) {
         if (listener != null) this.listeners.addIfAbsent(listener);
+    }
+
+    /**
+     * ★ 队列自动推进（groove_shift_enabled 接通）。
+     * 队列耗尽：单曲循环则回到当前，否则停止。
+     */
+    public void advance() {
+        if (queueIndex < 0 || queue.isEmpty()) return;
+        int next = queueIndex + 1;
+        if (next >= queue.size()) {
+            if (mode == Mode.REPEAT_ONE) next = queueIndex;
+            else return;
+        }
+        MusicInfo song = queue.get(next);
+        queueIndex = next;
+        for (Listener l : listeners) l.onQueueChanged();
+        com.fongmi.android.tv.music.play.MusicPlayback.play(
+            com.fongmi.android.tv.App.get(), song, null);
+    }
+
+    /** ★ 定时关闭：minutes 分钟后暂停播放（0=取消）。 */
+    public void startSleepTimer(int minutes) {
+        sleepHandler.removeCallbacksAndMessages(null);
+        if (minutes <= 0) { sleepDurationMs = 0; sleepStartMs = 0; return; }
+        sleepStartMs = System.currentTimeMillis();
+        sleepDurationMs = minutes * 60_000L;
+        sleepHandler.postDelayed(() -> {
+            sleepDurationMs = 0; sleepStartMs = 0;
+            try { player.pause(); } catch (Throwable ignored) { }
+            com.fongmi.android.tv.music.MusicDiag.playbackError("sleep timer reached");
+        }, sleepDurationMs);
+    }
+
+    /** 定时关闭剩余毫秒（0=未开启）。 */
+    public long sleepRemainingMs() {
+        if (sleepDurationMs <= 0) return 0;
+        long left = sleepDurationMs - (System.currentTimeMillis() - sleepStartMs);
+        return left > 0 ? left : 0;
     }
 
     public void removeListener(Listener listener) {
