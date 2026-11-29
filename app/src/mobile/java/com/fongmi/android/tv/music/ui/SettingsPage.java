@@ -13,7 +13,11 @@ import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 
+import java.util.List;
 import java.util.function.Consumer;
+
+import com.fongmi.android.tv.music.store.MusicSourceRecord;
+import com.fongmi.android.tv.music.store.MusicSourceStore;
 
 /**
  * ★ 设置页 —— 1:1 对标 CyShineMusic /settings。
@@ -42,6 +46,7 @@ public class SettingsPage {
         void openDebugLog();
         void showMenu(String title, String[] options, int selected, Consumer<Integer> onPick);
         void showMultiSelect(String title, String[] options, int[] selectedFlags, Consumer<int[]> onPick);
+        void showLogCategories();
         void showSwitch(String label, boolean value, Consumer<Boolean> onToggle);
         void toast(String message);
     }
@@ -109,13 +114,13 @@ public class SettingsPage {
             }
             col.addView(card, cardLp());
             addGap(col, 24);
-            // 配置卡片
+            // 配置卡片（真实导出/导入待 P1，先去假成功 toast）
             addSectionHeader(col, "配置");
             LinearLayout cfgCard = card();
             cfgCard.addView(actionRow("⬆", "导出配置", "包含设置和音源", "▸",
-                () -> host.toast("配置和音源已导出")));
+                () -> host.toast("导出配置功能待完善")));
             cfgCard.addView(actionRow("⬇", "导入配置", "从 JSON 文件恢复", "▸",
-                () -> host.toast("请选择配置文件")));
+                () -> host.toast("导入配置功能待完善")));
             col.addView(cfgCard, cardLp());
             addGap(col, 32);
             // 版本 label
@@ -347,9 +352,10 @@ public class SettingsPage {
         card.addView(actionRow("☁", "WebDAV 同步", "未配置", "▸", () -> host.toast("WebDAV 同步待接入")));
         // 网络适配器
         card.addView(actionRow("🔌", "网络适配器", netAdapterName(), "▸", () ->
-            host.showMenu("网络适配器", new String[]{"系统", "代理", "直连"}, netAdapterIndex(), i -> {
-                prefs.edit().putString("net_adapter", new String[]{"system", "proxy", "direct"}[i]).apply();
+            host.showMenu("网络适配器", new String[]{"自动（推荐）", "Dio IO", "Native"}, netAdapterIndex(), i -> {
+                prefs.edit().putString("net_adapter", new String[]{"system", "io", "native"}[i]).apply();
                 onChanged.run();
+                host.toast("网络适配器已切换为 " + new String[]{"自动（推荐）", "Dio IO", "Native"}[i]);
             })));
         // 发现页平台顺序
         card.addView(actionRow("🧭", "发现页平台顺序", platformOrder(), "▸", () ->
@@ -368,12 +374,19 @@ public class SettingsPage {
         card.addView(actionRow("🔍", "搜索源管理", searchSourcesSummary(), "▸", () ->
             host.showMultiSelect("搜索源管理", searchSourceNames(), searchSourceFlags(),
                 flags -> {
+                    int n = 0; for (int f : flags) n += f;
+                    if (n == 0) { host.toast("至少保留一个搜索源"); return; }
                     StringBuilder sb = new StringBuilder();
-                    String[] codes = {"wy", "tx", "kg", "kw", "mg", "qs"};
+                    String[] codes = {"kw", "kg", "tx", "wy", "mg", "qs"};
                     for (int i = 0; i < flags.length; i++)
                         if (flags[i] > 0) sb.append(codes[i]).append(",");
                     if (sb.length() > 0) sb.setLength(sb.length() - 1);
-                    prefs.edit().putString("search_sources", sb.length() == 0 ? "wy" : sb.toString()).apply();
+                    prefs.edit().putString("search_sources", sb.toString()).apply();
+                    // 默认平台被关 → 回落 all
+                    String def = prefs.getString("default_search_source", "all");
+                    if (!"all".equals(def) && !sb.toString().contains(def)) {
+                        prefs.edit().putString("default_search_source", "all").apply();
+                    }
                     onChanged.run();
                 })));
         // 默认搜索平台
@@ -441,7 +454,7 @@ public class SettingsPage {
             })));
         dlCard.addView(actionRow("✎", "文件命名方式", fileNamingName(), "▸", () ->
             host.showMenu("文件命名方式", new String[]{"歌手 - 歌名", "歌名 - 歌手"}, fileNamingIndex(), i -> {
-                prefs.edit().putString("file_naming", i == 0 ? "artist-title" : "title-artist").apply(); onChanged.run();
+                prefs.edit().putString("file_naming", i == 0 ? "artist_title" : "title_artist").apply(); onChanged.run();
             })));
         dlCard.addView(actionRow("📁", "下载位置", downloadDirLabel(), "▸", () ->
             host.showMenu("下载位置", new String[]{"Music/AureMedia", "Music"}, 0, i -> {
@@ -470,8 +483,8 @@ public class SettingsPage {
         // 动态配色
         card.addView(switchRow("🎨", "动态配色",
             prefs.getBoolean("dynamic_color", false), b -> { prefs.edit().putBoolean("dynamic_color", b).apply(); onChanged.run(); }));
-        // 应用图标
-        card.addView(actionRow("🖼", "应用图标", "经典白", "▸", () -> host.toast("应用图标")));
+        // 应用图标（未实现 activity-alias 切换，先隐藏；原版 supportsCustomAppIcons 才显示）
+        // card.addView(actionRow("🖼", "应用图标", "经典白", "▸", () -> host.toast("应用图标")));
         // 跳过启动页
         card.addView(switchRow("⏭", "跳过启动页",
             prefs.getBoolean("skip_splash", false), b -> { prefs.edit().putBoolean("skip_splash", b).apply(); onChanged.run(); }));
@@ -515,8 +528,10 @@ public class SettingsPage {
         LinearLayout card = card();
         card.addView(switchRow("🐞", "调试模式",
             prefs.getBoolean("debug_mode", false), b -> { prefs.edit().putBoolean("debug_mode", b).apply(); onChanged.run(); }));
-        card.addView(actionRow("⏺", "日志录制", logRecordLabel(), "▸", () -> host.toast("日志录制")));
-        card.addView(actionRow("▣", "日志控制台", null, "▸", () -> host.openDebugLog()));
+        card.addView(actionRow("📝", "记录分类", logRecordLabel(), "▸", () -> host.showLogCategories()));
+        if (prefs.getBoolean("debug_mode", false)) {
+            card.addView(actionRow("▣", "日志控制台", null, "▸", () -> host.openDebugLog()));
+        }
         col.addView(card, cardLp());
     }
 
@@ -530,20 +545,29 @@ public class SettingsPage {
     }
 
     private String sourceSummary() {
-        int n = prefs.getInt("music_enabled_sources", 0);
-        return n == 0 ? "未启用音源" : "已启用 " + n + " 个";
+        try {
+            MusicSourceStore store = new MusicSourceStore(context);
+            List<String> enabled = store.enabledIds();
+            if (enabled.isEmpty()) return "未启用音源";
+            String primaryName = store.activeId();
+            if (primaryName != null) {
+                for (MusicSourceRecord r : store.load())
+                    if (r.id.equals(primaryName)) { primaryName = r.name; break; }
+            }
+            return "已启用 " + enabled.size() + " 个 · 首选：" + (primaryName == null ? "无" : primaryName);
+        } catch (Throwable e) { return "音源状态读取失败"; }
     }
 
     private String netAdapterName() {
         String s = prefs.getString("net_adapter", "system");
-        if ("proxy".equals(s)) return "代理";
-        if ("direct".equals(s)) return "直连";
-        return "系统";
+        if ("io".equals(s)) return "Dio IO";
+        if ("native".equals(s)) return "Native";
+        return "自动（推荐）";
     }
     private int netAdapterIndex() {
         String s = prefs.getString("net_adapter", "system");
-        if ("proxy".equals(s)) return 1;
-        if ("direct".equals(s)) return 2;
+        if ("io".equals(s)) return 1;
+        if ("native".equals(s)) return 2;
         return 0;
     }
 
@@ -557,11 +581,11 @@ public class SettingsPage {
         return all[Math.min(i, all.length - 1)];
     }
 
-    private String[] searchSourceNames() { return new String[]{"网易云", "QQ", "酷狗", "酷我", "咪咕", "汽水"}; }
+    private String[] searchSourceNames() { return new String[]{"酷我", "酷狗", "QQ", "网易云", "咪咕", "汽水"}; }
     private int[] searchSourceFlags() {
-        String s = prefs.getString("search_sources", "wy,tx,kg,kw,mg,qs");
+        String s = prefs.getString("search_sources", "kw,kg,tx,wy,qs");
         String[] parts = s.split(",");
-        String[] codes = {"wy", "tx", "kg", "kw", "mg", "qs"};
+        String[] codes = {"kw", "kg", "tx", "wy", "mg", "qs"};
         int[] flags = new int[6];
         for (String p : parts)
             for (int i = 0; i < codes.length; i++) if (codes[i].equals(p.trim())) flags[i] = 1;
@@ -570,11 +594,11 @@ public class SettingsPage {
     private String searchSourcesSummary() {
         int[] flags = searchSourceFlags();
         int n = 0; for (int f : flags) n += f;
-        return n == 6 ? "全部平台" : "已启用 " + n + " 个";
+        return "已启用 " + n + " 项";
     }
 
-    private String[] defaultSearchOptions() { return new String[]{"全平台", "网易云", "QQ", "酷狗", "酷我", "咪咕", "汽水"}; }
-    private String[] defaultSearchCodes() { return new String[]{"all", "wy", "tx", "kg", "kw", "mg", "qs"}; }
+    private String[] defaultSearchOptions() { return new String[]{"全平台", "酷我", "酷狗", "QQ", "网易云", "咪咕", "汽水"}; }
+    private String[] defaultSearchCodes() { return new String[]{"all", "kw", "kg", "tx", "wy", "mg", "qs"}; }
     private int defaultSearchIndex() {
         String s = prefs.getString("default_search_source", "all");
         for (int i = 0; i < defaultSearchCodes().length; i++) if (defaultSearchCodes()[i].equals(s)) return i;
@@ -595,7 +619,17 @@ public class SettingsPage {
     }
     private String[] qualityNames() { return QUALITY_LABELS; }
 
-    private String equalizerSummary() { return "平直"; }
+    private String equalizerSummary() {
+        String s = prefs.getString("bass_equalizer_settings_v1", "");
+        if (s == null || s.isEmpty()) return "已关闭 · 参数会保留";
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(s);
+            if (!o.optBoolean("enabled", false)) return "已关闭 · 参数会保留";
+            org.json.JSONArray bands = o.optJSONArray("bands");
+            int n = bands == null ? 0 : bands.length();
+            return "自定义 · " + n + " 段启用";
+        } catch (Throwable e) { return "已关闭 · 参数会保留"; }
+    }
     private String sleepLabel() {
         int m = prefs.getInt("sleep_timer_min", 0);
         return m == 0 ? "未开启" : m + " 分钟后";
@@ -607,9 +641,9 @@ public class SettingsPage {
 
     private String storagePermissionLabel() { return "已授权"; }
     private String fileNamingName() {
-        return prefs.getString("file_naming", "artist-title").equals("artist-title") ? "歌手 - 歌名" : "歌名 - 歌手";
+        return prefs.getString("file_naming", "artist_title").equals("artist_title") ? "歌手 - 歌名" : "歌名 - 歌手";
     }
-    private int fileNamingIndex() { return prefs.getString("file_naming", "artist-title").equals("artist-title") ? 0 : 1; }
+    private int fileNamingIndex() { return prefs.getString("file_naming", "artist_title").equals("artist_title") ? 0 : 1; }
     private String downloadDirLabel() {
         String s = prefs.getString("download_dir", "/storage/emulated/0/Music/AureMedia");
         return s.contains("AureMedia") ? "Music/AureMedia" : "Music";
@@ -632,5 +666,8 @@ public class SettingsPage {
     }
     private int platformPosIndex() { return prefs.getBoolean("platform_button_on_left", false) ? 1 : 0; }
 
-    private String logRecordLabel() { return prefs.getBoolean("log_recording", false) ? "录制中" : "关闭"; }
+    private String logRecordLabel() {
+        String s = prefs.getString("log_categories", "全部关闭");
+        return s == null || s.isEmpty() ? "全部关闭" : s;
+    }
 }

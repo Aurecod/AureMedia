@@ -205,6 +205,26 @@ public class MusicActivity extends BaseActivity {
                 .setNegativeButton("取消", null)
                 .show();
         }
+        @Override public void showLogCategories() {
+            String[] labels = {"智能过渡", "播放", "下载", "音源", "搜索", "应用运行", "全部关闭"};
+            String[] codes = {"smartTransition", "playback", "download", "musicSource", "search", "application", "allOff"};
+            String cur = getSharedPreferences("music_prefs", MODE_PRIVATE).getString("log_categories", "全部关闭");
+            final boolean[] checked = new boolean[7];
+            for (int i = 0; i < 7; i++) checked[i] = cur.contains(codes[i]);
+            if (cur.equals("全部关闭")) checked[6] = true;
+            new android.app.AlertDialog.Builder(MusicActivity.this)
+                .setTitle("记录分类")
+                .setMultiChoiceItems(labels, checked, (d, which, isChecked) -> checked[which] = isChecked)
+                .setPositiveButton("确定", (d, w) -> {
+                    StringBuilder sb = new StringBuilder();
+                    for (int i = 0; i < 7; i++) if (checked[i]) sb.append(codes[i]).append(",");
+                    String val = sb.length() == 0 ? "全部关闭" : sb.substring(0, sb.length() - 1);
+                    getSharedPreferences("music_prefs", MODE_PRIVATE).edit().putString("log_categories", val).apply();
+                    refreshSettings();
+                })
+                .setNegativeButton("取消", null)
+                .show();
+        }
         @Override public void showSwitch(String label, boolean value,
                                          java.util.function.Consumer<Boolean> onToggle) {
             new android.app.AlertDialog.Builder(MusicActivity.this)
