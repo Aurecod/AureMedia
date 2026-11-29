@@ -490,5 +490,3 @@ public final class MusicSourceManager {
         drain();
     }
 }
-    }
-}
