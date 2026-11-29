@@ -165,7 +165,7 @@ public class PlaylistDetailActivity extends BaseActivity {
                 MusicPlayer.get().play(track.dataUri != null && !track.dataUri.isEmpty()
                     ? track.dataUri : track.path, null,
                     track.title, track.artist, null);
-                startActivity(new android.content.Intent(this, MusicPlayActivity.class));
+                startActivity(new android.content.Intent(PlaylistDetailActivity.this, MusicPlayActivity.class));
             });
         }
 
