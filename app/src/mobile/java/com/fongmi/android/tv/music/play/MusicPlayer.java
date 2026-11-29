@@ -6,6 +6,7 @@ import android.os.Handler;
 import android.os.Looper;
 
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.RequestMetadata;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -157,12 +158,35 @@ public final class MusicPlayer {
                     return;
                 }
                 ExoPlayer p = player();
-                p.setMediaItem(MediaItem.fromUri(Uri.parse(url)));
+                p.setMediaItem(buildMediaItem(url, song.platform));
                 p.prepare();
                 p.setPlayWhenReady(true);
                 playing = true;
             });
         }, "music-resolve").start();
+    }
+
+    /**
+     * 构造 MediaItem —— 网页不需要处理、Android 必须做的：
+     * CDN 直链常要求 Referer，浏览器自动带而 ExoPlayer 默认不带，缺了会 403。
+     */
+    private MediaItem buildMediaItem(String url, String platform) {
+        java.util.Map<String, String> h = new java.util.HashMap<>();
+        h.put("User-Agent", "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 "
+                + "(KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36");
+        if (platform != null) {
+            switch (platform) {
+                case "netease": h.put("Referer", "https://music.163.com/"); break;
+                case "kuwo": h.put("Referer", "https://www.kuwo.cn/"); break;
+                case "kugou": h.put("Referer", "https://www.kugou.com/"); break;
+                case "qq": h.put("Referer", "https://y.qq.com/"); break;
+                default: break;
+            }
+        }
+        return new MediaItem.Builder(Uri.parse(url))
+                .setMimeType("audio/mp4")
+                .setRequestMetadata(new RequestMetadata.Builder().setHeaders(h).build())
+                .build();
     }
 
     /** 播放/暂停 */
