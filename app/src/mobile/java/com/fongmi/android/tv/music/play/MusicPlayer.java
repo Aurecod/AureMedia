@@ -8,7 +8,6 @@ import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
 
 import com.fongmi.android.tv.App;
-import com.fongmi.android.tv.player.PlayerHelper;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -41,6 +40,7 @@ public final class MusicPlayer {
     }
 
     private final ExoPlayer player;
+    private androidx.media3.datasource.okhttp.OkHttpDataSource.Factory httpFactory;
     private android.support.v4.media.session.MediaSessionCompat mediaSession;
     private String btTitle = "", btArtist = "", btLine = "", btFullLyric = "";
     private boolean btLineEnabled, btFullEnabled;
@@ -58,7 +58,12 @@ public final class MusicPlayer {
             .setUsage(androidx.media3.common.C.USAGE_MEDIA)
             .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MUSIC);
         if (allowMix) aa.setAllowedCapturePolicy(android.media.AudioAttributes.ALLOW_CAPTURE_BY_ALL);
-        player = new ExoPlayer.Builder(App.get()).setAudioAttributes(aa.build(), true).build();
+        httpFactory =
+            new androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(com.github.catvod.net.OkHttp.player());
+        player = new ExoPlayer.Builder(App.get())
+            .setAudioAttributes(aa.build(), true)
+            .setMediaSourceFactory(new androidx.media3.datasource.DefaultMediaSourceFactory(httpFactory))
+            .build();
         player.addListener(new Player.Listener() {
             @Override
             public void onIsPlayingChanged(boolean isPlaying) {
@@ -193,13 +198,9 @@ public final class MusicPlayer {
                      com.fongmi.android.tv.music.model.MusicInfo musicInfo) {
         this.currentMusic = musicInfo;
         Map<String, String> safeHeaders = headers == null ? new HashMap<>() : headers;
-        MediaItem.RequestMetadata metadata = new MediaItem.RequestMetadata.Builder()
-            .setMediaUri(Uri.parse(url))
-            .setExtras(PlayerHelper.toBundle(safeHeaders))
-            .build();
+        try { httpFactory.setDefaultRequestProperties(safeHeaders); } catch (Throwable ignored) { }
         MediaItem item = new MediaItem.Builder()
             .setUri(Uri.parse(url))
-            .setRequestMetadata(metadata)
             .setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder()
                 .setTitle(title)
                 .setArtist(artist)
