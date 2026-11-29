@@ -36,15 +36,17 @@ public class SongsPage {
 
     private final Context context;
     private final OnPlayLocal onPlayLocal;
+    private final Runnable onDownload;
     private final List<LocalSongScanner.LocalSong> songs = new ArrayList<>();
     private final List<LocalSongScanner.LocalSong> shown = new ArrayList<>();
     private SortMode sortMode = SortMode.TITLE;
     private RecyclerView list;
     private TextView statusText;
 
-    public SongsPage(Context context, OnPlayLocal onPlayLocal) {
+    public SongsPage(Context context, OnPlayLocal onPlayLocal, Runnable onDownload) {
         this.context = context;
         this.onPlayLocal = onPlayLocal;
+        this.onDownload = onDownload;
     }
 
     public View build() {
@@ -77,6 +79,15 @@ public class SongsPage {
         sort.setPadding(ResUtil.dp2px(10), ResUtil.dp2px(6), ResUtil.dp2px(10), ResUtil.dp2px(6));
         sort.setOnClickListener(v -> showSortSheet());
         header.addView(sort);
+        if (onDownload != null) {
+            TextView dl = new TextView(context);
+            dl.setText("下载 ▾");
+            dl.setTextSize(13f);
+            dl.setTextColor(MusicTokens.PRIMARY);
+            dl.setPadding(ResUtil.dp2px(10), ResUtil.dp2px(6), ResUtil.dp2px(10), ResUtil.dp2px(6));
+            dl.setOnClickListener(v -> onDownload.run());
+            header.addView(dl);
+        }
         column.addView(header);
 
         // 状态

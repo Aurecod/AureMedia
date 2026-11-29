@@ -138,24 +138,13 @@ public class MusicActivity extends BaseActivity {
             LinearLayout songsWrap = new LinearLayout(this);
             songsWrap.setOrientation(LinearLayout.VERTICAL);
             songsWrap.setBackgroundColor(MusicTokens.SURFACE);
-            LinearLayout downloadEntry = new LinearLayout(this);
-            downloadEntry.setOrientation(LinearLayout.HORIZONTAL);
-            downloadEntry.setGravity(Gravity.CENTER_VERTICAL);
-            downloadEntry.setPadding(dp(20), dp(12), dp(20), dp(4));
-            TextView dlTitle = text("下载", 15, MusicTokens.PRIMARY);
-            downloadEntry.addView(dlTitle, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            TextView dlChevron = text("›", 20, MusicTokens.ON_SURFACE_VARIANT);
-            downloadEntry.addView(dlChevron);
-            downloadEntry.setOnClickListener(v -> showDownload());
-            songsWrap.addView(downloadEntry);
             SongsPage songsPage = new SongsPage(this, song -> {
                 // 本地歌曲：直接播放 content:// uri
                 MusicPlayer.get().play(song.dataUri, null,
                     song.title == null || song.title.isEmpty() ? song.fileName : song.title,
                     song.artist == null || song.artist.isEmpty() ? "未知歌手" : song.artist);
                 startActivity(new Intent(MusicActivity.this, MusicPlayActivity.class));
-            });
+            }, this::showDownload);
             songsWrap.addView(songsPage.build(), new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
             contentContainer.addView(songsWrap, new FrameLayout.LayoutParams(

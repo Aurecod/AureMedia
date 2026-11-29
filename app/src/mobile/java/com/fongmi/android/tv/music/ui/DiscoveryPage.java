@@ -84,7 +84,7 @@ public class DiscoveryPage {
         scroll.setBackgroundColor(MusicTokens.SURFACE);
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(12), statusBarHeight() + dp(10), dp(12), dp(160));
+        root.setPadding(dp(12), dp(2), dp(12), dp(160));
 
         // ★ ShellSectionHeader：标题「发现」22px w600
         TextView title = new TextView(context);

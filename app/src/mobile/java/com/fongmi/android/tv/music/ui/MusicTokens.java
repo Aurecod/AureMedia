@@ -46,7 +46,7 @@ public final class MusicTokens {
     public static final float CARD_ASPECT_RATIO = 0.82f;
     public static final int BOARD_ICON_SIZE = 40;
     public static final int BOARD_ICON_RADIUS = 12;
-    public static final int HEADER_EXTRA_TOP = 72;
+    public static final int HEADER_EXTRA_TOP = 10;
     public static final int NAV_BAR_HEIGHT = 64;
     public static final int NAV_BAR_MAX_WIDTH = 360;
     public static final int CARD_IMAGE_RADIUS = 20;
