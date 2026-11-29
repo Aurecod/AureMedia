@@ -175,8 +175,10 @@ public class SongsPage {
 
     private void scan() {
         if (statusText != null) statusText.setText("正在扫描本地歌曲…");
+        // ★ 按设置页「音乐扫描」的目录过滤（原版 local_music_dirs）
+        final List<String> dirs = readScanDirs();
         new Thread(() -> {
-            List<LocalSongScanner.LocalSong> result = LocalSongScanner.scan(context);
+            List<LocalSongScanner.LocalSong> result = LocalSongScanner.scan(context, dirs);
             context.getMainExecutor().execute(() -> {
                 songs.clear();
                 songs.addAll(result);
@@ -184,6 +186,18 @@ public class SongsPage {
                 resort();
             });
         }).start();
+    }
+
+    /** 读设置里的扫描目录（空 = 扫全设备，对齐原版「仅扫描下载位置」语义）。 */
+    private List<String> readScanDirs() {
+        List<String> out = new ArrayList<>();
+        android.content.SharedPreferences prefs =
+            context.getSharedPreferences("music_prefs", Context.MODE_PRIVATE);
+        String s = prefs.getString("local_music_dirs", null);
+        if (s != null && !s.isEmpty()) {
+            for (String d : s.split("\\|")) if (!d.trim().isEmpty()) out.add(d.trim());
+        }
+        return out;
     }
 
     private void resort() {

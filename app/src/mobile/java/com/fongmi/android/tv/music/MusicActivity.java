@@ -76,6 +76,9 @@ public class MusicActivity extends BaseActivity {
     private final ActivityResultLauncher<android.net.Uri> pickDownloadDir = registerForActivityResult(
         new ActivityResultContracts.OpenDocumentTree(), this::onDownloadDirPicked);
 
+    private final ActivityResultLauncher<android.net.Uri> pickScanDir = registerForActivityResult(
+        new ActivityResultContracts.OpenDocumentTree(), this::onScanDirPicked);
+
     @Override
     protected ViewBinding getBinding() {
         if (mBinding == null) {
@@ -202,6 +205,11 @@ public class MusicActivity extends BaseActivity {
 
         @Override public void pickDownloadDir() {
             pickDownloadDir.launch(null);
+        }
+
+        @Override public void pickMusicScanDir() {
+            // 原版：SafStorage.pickDirectory(writable:false) 选本地扫描文件夹
+            pickScanDir.launch(null);
         }
 
         @Override public void openFileBrowser(String title, boolean writable) {
@@ -658,6 +666,47 @@ public class MusicActivity extends BaseActivity {
             .putString("download_dir", p).apply();
         com.fongmi.android.tv.utils.Notify.show("下载目录已切换");
         refreshSettings();
+    }
+
+    /** ★ 音乐扫描文件夹选择结果：解析本地根路径后追加到 local_music_dirs。 */
+    private void onScanDirPicked(android.net.Uri uri) {
+        if (uri == null) return; // 取消
+        String root = resolveLocalRoot(uri);
+        if (root == null || root.isEmpty()) {
+            com.fongmi.android.tv.utils.Notify.show("请选择内部存储、SD卡或U盘中的本地文件夹");
+            return;
+        }
+        android.content.SharedPreferences prefs = getSharedPreferences("music_prefs", MODE_PRIVATE);
+        String old = prefs.getString("local_music_dirs", null);
+        java.util.ArrayList<String> list = new java.util.ArrayList<>();
+        if (old != null) for (String s : old.split("\\|")) if (!s.trim().isEmpty()) list.add(s.trim());
+        if (!list.contains(root)) list.add(root);
+        prefs.edit().putString("local_music_dirs", String.join("|", list)).apply();
+        com.fongmi.android.tv.utils.Notify.show("已添加扫描文件夹");
+        refreshSettings();
+    }
+
+    /**
+     * SAF tree URI → 真实本地根路径。
+     * SAF documentId：primary:Music/songs → /storage/emulated/0/Music/songs；
+     * 挂载盘（1234-5678:Music）→ /storage/1234-5678/Music；
+     * 拿不到时回退 tree URI 自身（仍可在目录列表展示）。
+     */
+    private static String resolveLocalRoot(android.net.Uri treeUri) {
+        String path = treeUri.getPath();
+        String doc = path == null ? null : path.replaceFirst("^/", "");
+        if (doc != null && doc.contains(":")) {
+            String[] sp = doc.split(":", 2);
+            String volume = sp[0];
+            String sub = sp[1];
+            String base = volume.equals("primary")
+                ? "/storage/emulated/0"
+                : "/storage/" + volume;
+            if (sub.startsWith("/")) return base + sub;
+            if (!sub.isEmpty()) return base + "/" + sub;
+            return base;
+        }
+        return path == null ? treeUri.toString() : path;
     }
 
     /** 在线播放音质（play_quality → Quality；highest 用 meta 最佳）。 */

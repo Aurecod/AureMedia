@@ -76,6 +76,38 @@ public class LocalSongScanner {
         return result;
     }
 
+    /**
+     * ★ 按指定扫描目录过滤（对齐原版 LocalSongScanner.scan(directories)）。
+     * dirs 为空时扫全设备；否则只保留相对路径落在指定目录下的音频。
+     */
+    public static List<LocalSong> scan(Context context, List<String> dirs) {
+        List<LocalSong> all = scan(context);
+        if (dirs == null || dirs.isEmpty()) return all;
+        List<String> roots = new ArrayList<>();
+        for (String d : dirs) {
+            if (d == null || d.trim().isEmpty()) continue;
+            String s = d.trim();
+            int q = s.indexOf(':');
+            if (q > 0 && q < s.length() - 1 && !s.substring(0, q).contains("/")) {
+                s = "/" + s.substring(q + 1);
+            }
+            if (s.endsWith("/")) s = s.substring(0, s.length() - 1);
+            roots.add(s);
+        }
+        if (roots.isEmpty()) return all;
+        List<LocalSong> result = new ArrayList<>();
+        for (LocalSong song : all) {
+            if (song.path == null) continue;
+            for (String r : roots) {
+                if (song.path.equals(r) || song.path.startsWith(r + "/")) {
+                    result.add(song);
+                    break;
+                }
+            }
+        }
+        return result;
+    }
+
     public static boolean isAudio(String ext) {
         if (ext == null) return false;
         String lower = ext.toLowerCase();

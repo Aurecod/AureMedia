@@ -48,6 +48,7 @@ public class SettingsPage {
         void openWebDav();
         void openEqualizer();
         void pickDownloadDir();
+        void pickMusicScanDir();
         void openFileBrowser(String title, boolean writable);
         void showMenu(String title, String[] options, int selected, Consumer<Integer> onPick);
         void showMenuAt(View anchor, String title, String[] options, int selected, Consumer<Integer> onPick);
@@ -552,10 +553,16 @@ public class SettingsPage {
                 }));
             }
         }
-        scanCard.addView(actionRow("＋", "添加扫描文件夹", null, "＋", () -> host.toast("选择要扫描的文件夹")));
+        scanCard.addView(actionRow("＋", "添加扫描文件夹", null, "＋", () -> host.pickMusicScanDir()));
         // 仅扫描下载位置
         scanCard.addView(actionRow("🔄", "仅扫描下载位置", null, null, () -> {
             String dd = prefs.getString("download_dir", "/storage/emulated/0/Music/AureMedia");
+            if (dd.startsWith("content://")) {
+                int cut = dd.indexOf(":", 10);
+                dd = cut > 0 ? dd.substring(0, cut) : "/storage/emulated/0/Music";
+            }
+            int slash = dd.lastIndexOf('/');
+            if (slash > 0) dd = dd.substring(0, slash);
             prefs.edit().putString("local_music_dirs", dd).apply();
             host.toast("已设为仅扫描下载位置");
             onChanged.run();
