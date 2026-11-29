@@ -34,12 +34,12 @@ public class MusicNet {
 
     public static void get(String url, Map<String, String> headers, Callback callback) {
         Request.Builder builder = new Request.Builder().url(url);
+        builder.header("User-Agent", "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36");
         if (headers != null) {
             for (Map.Entry<String, String> e : headers.entrySet()) {
                 builder.header(e.getKey(), e.getValue());
             }
         }
-        builder.header("User-Agent", "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36");
         CLIENT.newCall(builder.build()).enqueue(new okhttp3.Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
@@ -63,12 +63,12 @@ public class MusicNet {
     /** 同步 GET（用于串行流程）。 */
     public static JSONObject getSync(String url, Map<String, String> headers) throws Exception {
         Request.Builder builder = new Request.Builder().url(url);
+        builder.header("User-Agent", "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36");
         if (headers != null) {
             for (Map.Entry<String, String> e : headers.entrySet()) {
                 builder.header(e.getKey(), e.getValue());
             }
         }
-        builder.header("User-Agent", "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36");
         try (Response response = CLIENT.newCall(builder.build()).execute()) {
             String body = response.body() == null ? "" : response.body().string();
             return new JSONObject(body);
@@ -87,12 +87,12 @@ public class MusicNet {
             body,
             MediaType.parse("application/json; charset=utf-8"));
         Request.Builder builder = new Request.Builder().url(url).post(requestBody);
+        builder.header("User-Agent", "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36");
         if (headers != null) {
             for (Map.Entry<String, String> e : headers.entrySet()) {
                 builder.header(e.getKey(), e.getValue());
             }
         }
-        builder.header("User-Agent", "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36");
         CLIENT.newCall(builder.build()).enqueue(new okhttp3.Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
@@ -131,12 +131,12 @@ public class MusicNet {
         } else {
             builder.method(method, null);
         }
+        builder.header("User-Agent", "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36");
         if (headers != null) {
             for (Map.Entry<String, String> e : headers.entrySet()) {
                 builder.header(e.getKey(), e.getValue());
             }
         }
-        builder.header("User-Agent", "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36");
         CLIENT.newCall(builder.build()).enqueue(new okhttp3.Callback() {
             @Override
             public void onFailure(Call call, IOException e) {

@@ -379,9 +379,6 @@ public class MusicPlatformApi {
 
     // ---- MG ----
 
-    private static final String MG_DEVICE_ID = "963B7AA0D21511ED807EE5846EC87D20";
-    private static final String MG_SIGNATURE = "6cdc72a439cef99a3418d2a78aa28c73";
-
     private static void mg(String boardId, Callback callback) {
         String url = "https://app.c.nf.migu.cn/MIGUM2.0/v1.0/content/"
             + "querycontentbyId.do?columnId=" + boardId + "&needAll=0";
@@ -548,6 +545,62 @@ public class MusicPlatformApi {
             @Override
             public void onError(String message) {
                 callback.onError(message);
+            }
+        });
+    }
+
+    /**
+     * ★ 汽水榜单目录（对齐原版 qishuiSdk.boards()，动态 discover）。
+     * 原版 qs 目录不走静态表：POST /luna/pc/discover，取
+     * blocks[].type=='discover_top_song_list' → inner_block[].type=='discover_track_top_list'
+     * 的 inner_block_id 作为 boardId，并自带 previewTracks。
+     */
+    public static void loadQsBoards(final com.fongmi.android.tv.music.ui.LeaderboardCatalog.Callback cb) {
+        String url = qsUrlFor("/luna/pc/discover", null);
+        MusicNet.postRaw(url, "{}", qsHeaders("{}"), new MusicNet.Callback() {
+            @Override
+            public void onResult(JSONObject json) {
+                try {
+                    java.util.LinkedHashSet<String> seen = new java.util.LinkedHashSet<>();
+                    List<com.fongmi.android.tv.music.ui.LeaderboardCatalog.Board> boards = new ArrayList<>();
+                    JSONArray blocks = json.optJSONArray("blocks");
+                    if (blocks == null) { cb.onResult(boards); return; }
+                    for (int i = 0; i < blocks.length(); i++) {
+                        JSONObject block = blocks.optJSONObject(i);
+                        if (block == null || !"discover_top_song_list".equals(block.optString("type", ""))) continue;
+                        JSONArray inners = block.optJSONArray("inner_block");
+                        if (inners == null) continue;
+                        for (int j = 0; j < inners.length(); j++) {
+                            JSONObject inner = inners.optJSONObject(j);
+                            if (inner == null || !"discover_track_top_list".equals(inner.optString("type", ""))) continue;
+                            String id = inner.optString("inner_block_id", "");
+                            if (id.isEmpty() || !seen.add(id)) continue;
+                            com.fongmi.android.tv.music.ui.LeaderboardCatalog.Board board =
+                                new com.fongmi.android.tv.music.ui.LeaderboardCatalog.Board(
+                                    id, inner.optString("title", ""), "qs");
+                            board.updateFrequency = inner.optString("desc", "");
+                            List<MusicInfo> tracks = new ArrayList<>();
+                            JSONArray resources = inner.optJSONArray("resources");
+                            if (resources != null) {
+                                for (int k = 0; k < resources.length() && tracks.size() < 3; k++) {
+                                    JSONObject res = resources.optJSONObject(k);
+                                    MusicInfo m = res == null ? null : parseQsTrack(res.optJSONObject("track"));
+                                    if (m != null) tracks.add(m);
+                                }
+                            }
+                            board.previewTracks = tracks;
+                            boards.add(board);
+                        }
+                    }
+                    cb.onResult(boards);
+                } catch (Exception e) {
+                    cb.onError(e.getMessage() == null ? "汽水音乐榜单加载失败" : e.getMessage());
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+                cb.onError(message == null ? "汽水音乐榜单加载失败" : message);
             }
         });
     }

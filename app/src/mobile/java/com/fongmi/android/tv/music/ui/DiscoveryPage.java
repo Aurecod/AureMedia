@@ -187,24 +187,7 @@ public class DiscoveryPage {
         this.spotRow = spotRow;
         spotRow.setOrientation(LinearLayout.HORIZONTAL);
         spotRow.setPadding(dp(2), 0, dp(2), 0);
-        List<LeaderboardCatalog.Board> boards = LeaderboardCatalog.forSource(currentSource);
-        int spotlightCount = Math.min(4, boards.size());
-        int cardW = spotCardWidth();
-        this.spotCardWidthPx = cardW;
-        for (int i = 0; i < spotlightCount; i++) {
-            final LeaderboardCatalog.Board b = boards.get(i);
-            LeaderboardPreviewCard card = new LeaderboardPreviewCard(context, b, i);
-            card.setOnTap(this::openLeaderboardDetail);
-            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(cardW, dp(154));
-            clp.setMargins(0, 0, dp(10), 0);
-            spotRow.addView(card, clp);
-            LeaderboardPreviewLoader.load(currentSource, b, 3, new LeaderboardPreviewLoader.Callback() {
-                @Override public void onResult(LeaderboardCatalog.Board board) {
-                    handler.post(card::refresh);
-                }
-                @Override public void onError(String message) { /* 保留渐变封面 + 占位 */ }
-            });
-        }
+        this.spotCardWidthPx = spotCardWidth();
         spotScroll.addView(spotRow);
         root.addView(spotScroll);
 
@@ -303,6 +286,17 @@ public class DiscoveryPage {
         return dp(Math.min(336, Math.max(286, screenDp - 28)));
     }
 
+    /** 榜单空态/失败提示卡（对齐原版榜单加载失败态）。 */
+    private View errorText(String message, int width) {
+        TextView view = new TextView(context);
+        view.setText(message);
+        view.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
+        view.setTextSize(13f);
+        view.setPadding(dp(14), 0, dp(14), 0);
+        view.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        return view;
+    }
+
     private String defaultCategory(String source) {
         switch (source == null ? "" : source) {
             case "tx": return "-1";
@@ -365,26 +359,58 @@ public class DiscoveryPage {
 
     /** 平台切换后重建排行榜横向卡（原版 LeaderboardSpotlight 跟随 source 切换）。 */
     private void reloadLeaderboards() {
+        fillSpotlight();
+    }
+
+    /**
+     * ★ 填充排行榜横向卡。对齐原版：榜单目录走 LeaderboardCatalog.loadBoards ——
+     * 静态目录（kw/kg/tx/wy/mg）同步回调，汽水 qs 动态 discover 异步加载。
+     */
+    private void fillSpotlight() {
         if (spotRow == null) return;
         spotRow.removeAllViews();
-        List<LeaderboardCatalog.Board> boards = LeaderboardCatalog.forSource(currentSource);
-        int count = Math.min(4, boards.size());
-        for (int i = 0; i < count; i++) {
-            final LeaderboardCatalog.Board b = boards.get(i);
-            LeaderboardPreviewCard card = new LeaderboardPreviewCard(context, b, i);
-            card.setOnTap(this::openLeaderboardDetail);
-            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
-                spotCardWidthPx > 0 ? spotCardWidthPx : spotCardWidth(), dp(154));
-            clp.setMargins(0, 0, dp(10), 0);
-            spotRow.addView(card, clp);
-            LeaderboardPreviewLoader.load(currentSource, b, 3, new LeaderboardPreviewLoader.Callback() {
-                @Override public void onResult(LeaderboardCatalog.Board board) {
-                    handler.post(card::refresh);
-                }
-                @Override public void onError(String message) { /* 保留渐变封面 */ }
-            });
-        }
-        if (spotScroll != null) spotScroll.scrollTo(0, 0);
+        final java.util.function.Consumer<LeaderboardCatalog.Board> openDetail = this::openLeaderboardDetail;
+        LeaderboardCatalog.loadBoards(currentSource, new LeaderboardCatalog.Callback() {
+            @Override
+            public void onResult(List<LeaderboardCatalog.Board> boards) {
+                handler.post(() -> {
+                    if (boards.isEmpty()) {
+                        if (!spotRow.isAttachedToWindow()) return;
+                        spotRow.removeAllViews();
+                        spotRow.addView(errorText("暂未收录该平台的排行榜", spotCardWidthPx > 0 ? spotCardWidthPx : spotCardWidth()));
+                        return;
+                    }
+                    spotRow.removeAllViews();
+                    int count = Math.min(4, boards.size());
+                    for (int i = 0; i < count; i++) {
+                        final LeaderboardCatalog.Board b = boards.get(i);
+                        LeaderboardPreviewCard card = new LeaderboardPreviewCard(context, b, i);
+                        card.setOnTap(openDetail);
+                        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                            spotCardWidthPx > 0 ? spotCardWidthPx : spotCardWidth(), dp(154));
+                        clp.setMargins(0, 0, dp(10), 0);
+                        spotRow.addView(card, clp);
+                        LeaderboardPreviewLoader.load(currentSource, b, 3, new LeaderboardPreviewLoader.Callback() {
+                            @Override public void onResult(LeaderboardCatalog.Board board) {
+                                handler.post(card::refresh);
+                            }
+                            @Override public void onError(String message) { /* 保留渐变封面 */ }
+                        });
+                    }
+                    if (spotScroll != null) spotScroll.scrollTo(0, 0);
+                });
+            }
+
+            @Override
+            public void onError(String message) {
+                handler.post(() -> {
+                    if (!spotRow.isAttachedToWindow()) return;
+                    spotRow.removeAllViews();
+                    spotRow.addView(errorText(message == null ? "榜单加载失败" : message,
+                        spotCardWidthPx > 0 ? spotCardWidthPx : spotCardWidth()));
+                });
+            }
+        });
     }
 
     private void loadPlatformIcon(ImageView view, String code) {

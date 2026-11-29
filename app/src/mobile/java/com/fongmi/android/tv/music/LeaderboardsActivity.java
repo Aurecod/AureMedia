@@ -36,6 +36,8 @@ public class LeaderboardsActivity extends BaseActivity {
     private List<LeaderboardCatalog.Board> all = new ArrayList<>();
     private RecyclerView grid;
     private TextView emptyView;
+    private TextView headerCount;
+    private Adapter adapter;
 
     @Override
     protected ViewBinding getBinding() {
@@ -87,7 +89,20 @@ public class LeaderboardsActivity extends BaseActivity {
         root.addView(search, searchLp);
 
         // 头部行（40×40 secondaryContainer 圆角 12 图标 + {平台}排行榜 + 收录 N 个榜单）
-        all = LeaderboardCatalog.forSource(source);
+        all = new ArrayList<>();
+        // ★ 榜单目录异步加载：静态目录（kw/kg/tx/wy/mg）同步回调，汽水 qs 动态 discover
+        LeaderboardCatalog.loadBoards(source, new LeaderboardCatalog.Callback() {
+            @Override
+            public void onResult(List<LeaderboardCatalog.Board> boards) {
+                all = boards;
+                refreshCatalog();
+            }
+
+            @Override
+            public void onError(String message) {
+                refreshCatalog();
+            }
+        });
         LinearLayout headerRow = new LinearLayout(this);
         headerRow.setOrientation(LinearLayout.HORIZONTAL);
         headerRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -114,6 +129,7 @@ public class LeaderboardsActivity extends BaseActivity {
             android.graphics.Typeface.NORMAL));
         headerText.addView(headerTitle);
         TextView header = new TextView(this);
+        headerCount = header;
         header.setText("收录 " + all.size() + " 个榜单 · 实时掌握流行趋势");
         header.setTextSize(11f);
         header.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
@@ -132,7 +148,8 @@ public class LeaderboardsActivity extends BaseActivity {
         grid.setPadding(dp(12), 0, dp(12), dp(80));
         grid.setClipToPadding(false);
         grid.setBackgroundColor(MusicTokens.SURFACE);
-        grid.setAdapter(new Adapter(source, all, board -> openDetail(board)));
+        adapter = new Adapter(source, all, board -> openDetail(board));
+        grid.setAdapter(adapter);
         root.addView(grid, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -160,6 +177,15 @@ public class LeaderboardsActivity extends BaseActivity {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
+    /** 榜单目录加载完成后刷新表头计数与网格（qs 异步加载会晚于首帧回调）。 */
+    private void refreshCatalog() {
+        runOnUiThread(() -> {
+            if (headerCount != null) headerCount.setText("收录 " + all.size() + " 个榜单 · 实时掌握流行趋势");
+            if (adapter != null) adapter.setData(all);
+            filter("");
+        });
+    }
+
     private void filter(String q) {
         List<LeaderboardCatalog.Board> filtered = new ArrayList<>();
         for (LeaderboardCatalog.Board b : all) {
@@ -178,6 +204,8 @@ public class LeaderboardsActivity extends BaseActivity {
             case "kg": return "酷狗";
             case "kw": return "酷我";
             case "wy": return "网易云";
+            case "mg": return "咪咕";
+            case "qs": return "汽水";
             default: return "平台";
         }
     }
@@ -222,6 +250,11 @@ public class LeaderboardsActivity extends BaseActivity {
             this.source = source;
             this.boards = boards;
             this.onTap = onTap;
+        }
+        void setData(List<LeaderboardCatalog.Board> next) {
+            boards.clear();
+            boards.addAll(next);
+            notifyDataSetChanged();
         }
         @Override public VH onCreateViewHolder(ViewGroup parent, int viewType) {
             // 卡间距 12（GridLayoutManager 无内置间距，用 margin）

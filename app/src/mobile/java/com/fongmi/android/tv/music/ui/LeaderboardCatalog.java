@@ -37,9 +37,37 @@ public final class LeaderboardCatalog {
             case "kg": result.addAll(KG); break;
             case "tx": result.addAll(TX); break;
             case "wy": result.addAll(WY); break;
+            case "mg": result.addAll(MG); break;
             default: break;
         }
         return result;
+    }
+
+    /**
+     * ★ 汽水榜单目录（对齐原版 qishuiSdk.boards()，动态 discover）。
+     * 原版 qs 目录不走静态表，从 POST /luna/pc/discover 的
+     * blocks[].type=='discover_top_song_list' 取 inner_block_id。
+     */
+    public static void loadQsBoards(final Callback callback) {
+        com.fongmi.android.tv.music.api.MusicPlatformApi.loadQsBoards(callback);
+    }
+
+    /** 榜单目录异步回调。 */
+    public interface Callback {
+        void onResult(List<Board> boards);
+        void onError(String message);
+    }
+
+    /**
+     * ★ 统一榜单目录入口：静态目录（kw/kg/tx/wy/mg）同步回调；
+     * 汽水 qs 走动态 discover 异步加载（对齐原版 qishuiSdk.boards()）。
+     */
+    public static void loadBoards(final String source, final Callback callback) {
+        if ("qs".equals(source)) {
+            loadQsBoards(callback);
+            return;
+        }
+        callback.onResult(forSource(source));
     }
 
     private static Board b(String boardId, String name) {
@@ -116,5 +144,10 @@ public final class LeaderboardCatalog {
         {"7603212484","LOOK直播歌曲榜"},{"7775163417","赏音榜"},
         {"7785123708","黑胶VIP新歌榜"},{"7785066739","黑胶VIP热歌榜"},
         {"7785091694","黑胶VIP爱搜榜"},
+    });
+
+    private static final List<Board> MG = list("mg", new String[][]{
+        {"27553319","新歌榜"},{"27186466","热歌榜"},{"27553408","原创榜"},
+        {"75959118","音乐风向榜"},{"76557036","彩铃分贝榜"},{"76557745","会员臻爱榜"},
     });
 }

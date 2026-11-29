@@ -31,7 +31,7 @@ public class FeaturedPlaylistApi {
             case WY: return "hot";
             case TX: return "-1";
             case KG: return "5";
-            case KW: return "hot";
+            case KW: return "new";
             default: return "hot";
         }
     }
