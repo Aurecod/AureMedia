@@ -203,6 +203,21 @@ public class LeaderboardDetailActivity extends BaseActivity {
         loadTracks(boardId);
     }
 
+    private Quality qualityFor(MusicInfo music) {
+        String q = com.fongmi.android.tv.music.store.MusicSettings.get(this).playQuality();
+        Quality preferred = null;
+        switch (q == null ? "highest" : q) {
+            case "hires": preferred = Quality.HIRES; break;
+            case "flac": preferred = Quality.FLAC; break;
+            case "320k": preferred = Quality.K320; break;
+            case "128k": preferred = Quality.K128; break;
+            default: break;
+        }
+        if (preferred == null) return music.meta == null || music.meta.bestQuality() == null
+            ? Quality.K128 : music.meta.bestQuality();
+        return preferred;
+    }
+
     private void loadTracks(String boardId) {
         MusicPlatformApi.load(source, boardId, new MusicPlatformApi.Callback() {
             @Override
@@ -364,8 +379,7 @@ public class LeaderboardDetailActivity extends BaseActivity {
             return;
         }
         statusText.setText("正在解析「" + music.name + "」…");
-        Quality quality = music.meta == null || music.meta.bestQuality() == null
-            ? Quality.K128 : music.meta.bestQuality();
+        Quality quality = qualityFor(music);
         manager.resolveWithSource(src.runtimeKey(), src.script, music, quality,
             new MusicSourceManager.Callback<Map<String, Object>>() {
                 @Override

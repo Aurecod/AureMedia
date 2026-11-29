@@ -29,6 +29,21 @@ public final class MusicPlayback {
     /**
      * 解析并播放一首歌（启用音源中找支持该平台的，逐音源降级）。
      */
+    private static Quality qualityFor(Context ctx, MusicInfo music) {
+        String q = com.fongmi.android.tv.music.store.MusicSettings.get(ctx).playQuality();
+        Quality preferred = null;
+        switch (q == null ? "highest" : q) {
+            case "hires": preferred = Quality.HIRES; break;
+            case "flac": preferred = Quality.FLAC; break;
+            case "320k": preferred = Quality.K320; break;
+            case "128k": preferred = Quality.K128; break;
+            default: break;
+        }
+        if (preferred == null) return music.meta == null || music.meta.bestQuality() == null
+            ? Quality.K128 : music.meta.bestQuality();
+        return preferred;
+    }
+
     public static void play(Context ctx, MusicInfo music, OnStarted onStarted) {
         MusicSourceStore store = new MusicSourceStore(ctx);
         MusicSourceManager manager = new MusicSourceManager();
@@ -47,8 +62,7 @@ public final class MusicPlayback {
             Notify.show("请先在设置页导入并启用支持" + music.source.getLabel() + "的音源");
             return;
         }
-        Quality quality = music.meta == null || music.meta.bestQuality() == null
-            ? Quality.K128 : music.meta.bestQuality();
+        Quality quality = qualityFor(ctx, music);
         manager.resolveWithSource(source.runtimeKey(), source.script, music, quality,
             new MusicSourceManager.Callback<Map<String, Object>>() {
                 @Override
@@ -68,9 +82,17 @@ public final class MusicPlayback {
                     if (idx >= 0) {
                         MusicPlayer.get().setQueueIndex(idx);
                     } else {
-                        java.util.List<MusicInfo> single = new java.util.ArrayList<>();
-                        single.add(music);
-                        MusicPlayer.get().setQueue(single, 0);
+                        boolean replaceQueue = com.fongmi.android.tv.music.store.MusicSettings.get(ctx).replaceQueueOnPlay();
+                        java.util.List<MusicInfo> qq = MusicPlayer.get().getQueue();
+                        if (replaceQueue || qq.isEmpty()) {
+                            java.util.List<MusicInfo> single = new java.util.ArrayList<>();
+                            single.add(music);
+                            MusicPlayer.get().setQueue(single, 0);
+                        } else {
+                            // 追加到队尾（replace_queue=false：播放歌曲不替换列表）
+                            MusicPlayer.get().addToQueue(music);
+                            MusicPlayer.get().setQueueIndex(qq.size());
+                        }
                     }
                     MusicPlayer.get().play(url, headersFor(music.source), music.name, music.singer, music);
                     if (onStarted != null) onStarted.onStarted();

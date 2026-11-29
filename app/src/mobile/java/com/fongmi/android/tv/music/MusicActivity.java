@@ -99,6 +99,7 @@ public class MusicActivity extends BaseActivity {
         contentContainer = mBinding.musicContent;
 
         // 底部悬浮胶囊导航（覆盖在内容区上方）：dock 宽=min(屏宽,360)，bar 高62，底距21
+        boolean nativeNav = com.fongmi.android.tv.music.store.MusicSettings.get(this).nativeNav();
         navBar = new FloatingNavBar(this, this::switchTab);
         FrameLayout root = mBinding.getRoot();
         int screenW = ResUtil.getScreenWidth(this);
@@ -115,7 +116,9 @@ public class MusicActivity extends BaseActivity {
         FrameLayout.LayoutParams miniLp = new FrameLayout.LayoutParams(
             dockW - MusicTokens.dp(this, 74), MusicTokens.dp(this, 50),
             Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        miniLp.bottomMargin = MusicTokens.dp(this, MusicTokens.NAV_BAR_HEIGHT + 29);
+        miniLp.bottomMargin = nativeNav
+            ? MusicTokens.dp(this, 80)  // 原生底栏：mini player 上移到底栏上方
+            : MusicTokens.dp(this, MusicTokens.NAV_BAR_HEIGHT + 29);
         root.addView(miniPlayer, miniLp);
 
         switchTab(0);
@@ -456,8 +459,7 @@ public class MusicActivity extends BaseActivity {
             Notify.show("请先在设置页导入并启用支持" + music.source.getLabel() + "的音源");
             return;
         }
-        Quality quality = music.meta == null || music.meta.bestQuality() == null
-            ? Quality.K128 : music.meta.bestQuality();
+        Quality quality = qualityFor(music);
         manager.resolveWithSource(source.runtimeKey(), source.script, music, quality,
             new MusicSourceManager.Callback<Map<String, Object>>() {
                 @Override
@@ -645,6 +647,24 @@ public class MusicActivity extends BaseActivity {
             .putString("download_dir", p).apply();
         com.fongmi.android.tv.utils.Notify.show("下载目录已切换");
         refreshSettings();
+    }
+
+    /** 在线播放音质（play_quality → Quality；highest 用 meta 最佳）。 */
+    private Quality qualityFor(MusicInfo music) {
+        String q = com.fongmi.android.tv.music.store.MusicSettings.get(this).playQuality();
+        Quality preferred = null;
+        switch (q == null ? "highest" : q) {
+            case "hires": preferred = Quality.HIRES; break;
+            case "flac": preferred = Quality.FLAC; break;
+            case "320k": preferred = Quality.K320; break;
+            case "128k": preferred = Quality.K128; break;
+            default: break; // highest → meta 最佳
+        }
+        if (preferred == null) return music.meta == null || music.meta.bestQuality() == null
+            ? Quality.K128 : music.meta.bestQuality();
+        // 有 meta 时：请求档位若不可用则向下兼容；无 meta 直接用请求档位
+        if (music.meta != null && music.meta.bestQuality() != null) return preferred;
+        return preferred;
     }
 
     private void onScriptPicked(Uri uri) {

@@ -57,6 +57,9 @@ public class SearchPage {
     public SearchPage(Context context, OnPlay onPlay) {
         this.context = context;
         this.onPlay = onPlay;
+        // 默认搜索平台（对齐设置页 default_search_source；all 回退 wy）
+        String d = com.fongmi.android.tv.music.store.MusicSettings.get(context).defaultSearchSource();
+        this.currentSource = ("all".equals(d) || d == null || d.isEmpty()) ? "wy" : d;
     }
 
     public View build() {
@@ -208,10 +211,16 @@ public class SearchPage {
     private void showPlatformMenu() {
         android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(context);
         b.setTitle("平台");
+        // 仅显示启用平台（对齐设置页 search_sources）
+        String[] enabled = com.fongmi.android.tv.music.store.MusicSettings.get(context).searchSources();
+        String[] labels = new String[enabled.length];
         int sel = 0;
-        for (int i = 0; i < PLATFORMS.length; i++) if (PLATFORMS[i].equals(currentSource)) sel = i;
-        b.setSingleChoiceItems(PLATFORM_LABELS, sel, (d, which) -> {
-            currentSource = PLATFORMS[which];
+        for (int i = 0; i < enabled.length; i++) {
+            labels[i] = platformShortName(enabled[i]);
+            if (enabled[i].equals(currentSource)) sel = i;
+        }
+        b.setSingleChoiceItems(labels, sel, (d, which) -> {
+            currentSource = enabled[which];
             platformLabel.setText(platformShortName(currentSource));
             platformDot.setBackground(circle(platformColor(currentSource)));
             String q = input.getText().toString().trim();

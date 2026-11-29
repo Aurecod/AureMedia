@@ -50,7 +50,12 @@ public final class MusicPlayer {
     private Mode mode = Mode.SEQUENCE;
 
     private MusicPlayer() {
-        player = new ExoPlayer.Builder(App.get()).build();
+        boolean allowMix = com.fongmi.android.tv.music.store.MusicSettings.get(App.get()).allowMix();
+        androidx.media3.common.AudioAttributes.Builder aa = new androidx.media3.common.AudioAttributes.Builder()
+            .setUsage(androidx.media3.common.C.USAGE_MEDIA)
+            .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MUSIC);
+        if (allowMix) aa.setAllowedCapturePolicy(androidx.media3.common.AudioAttributes.ALLOW_CAPTURE_BY_ALL);
+        player = new ExoPlayer.Builder(App.get()).setAudioAttributes(aa.build(), true).build();
         player.addListener(new Player.Listener() {
             @Override
             public void onIsPlayingChanged(boolean isPlaying) {
@@ -99,6 +104,10 @@ public final class MusicPlayer {
     public void addToQueue(com.fongmi.android.tv.music.model.MusicInfo song) {
         queue.add(song);
         for (Listener l : listeners) l.onQueueChanged();
+    }
+
+    public void addToQueue(com.fongmi.android.tv.music.model.MusicInfo song) {
+        queue.add(song);
     }
 
     public List<com.fongmi.android.tv.music.model.MusicInfo> getQueue() {
