@@ -161,9 +161,10 @@ public class MiniPlayerBar extends FrameLayout {
         };
         player.addListener(playerListener);
         // 反复重建时反注册，避免 listener 累积（回调到已回收 view）
-        setOnDetachedFromWindowListener(new View.OnDetachedFromWindowListener() {
-            @Override public void onDetachedFromWindow() {
-                setOnDetachedFromWindowListener(null);
+        addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { }
+            @Override public void onViewDetachedFromWindow(View v) {
+                removeOnAttachStateChangeListener(this);
                 player.removeListener(playerListener);
             }
         });

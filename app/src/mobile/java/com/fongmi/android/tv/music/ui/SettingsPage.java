@@ -36,7 +36,7 @@ public class SettingsPage {
     private final SharedPreferences prefs;
     private final Runnable onChanged;
     private final SettingsHost host;
-    private final int dp;
+    private final float dp;
 
     /** 由宿主实现：打开子页 / 弹菜单 / 弹 toast。 */
     public interface SettingsHost {
@@ -249,7 +249,7 @@ public class SettingsPage {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(px(16), px(13), px(16), px(13));
-        row.setMinHeight(px(56));
+        row.setMinimumHeight(px(56));
         row.setBackground(ripple());
         // 图标
         TextView ic = new TextView(context);
@@ -300,7 +300,7 @@ public class SettingsPage {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(px(16), px(13), px(16), px(13));
-        row.setMinHeight(px(56));
+        row.setMinimumHeight(px(56));
         row.setBackground(ripple());
         TextView ic = new TextView(context);
         ic.setText(icon);
