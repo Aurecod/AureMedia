@@ -31,7 +31,7 @@ public class MusicActivity extends BaseActivity {
     @Override
     protected void initView(Bundle savedInstanceState) {
         sideNav = SideNavController.attach(this, mBinding.getRoot(), mBinding.sideNavRoot.getRoot(), "music", id -> {
-            if ("vod".equals(id)) {
+            if ("video".equals(id)) {
                 finish();
             } else if ("read".equals(id)) {
                 Notify.show("「阅读」版块待开发");
