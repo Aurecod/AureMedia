@@ -37,7 +37,7 @@ public class EqualizerActivity extends BaseActivity {
         ScrollView sv = new ScrollView(this);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(16), dp(16), dp(16), dp(24));
+        root.setPadding(dp(16), dp(16) + statusBarHeight(), dp(16), dp(24));
         sv.addView(root);
 
         // 标题
@@ -203,6 +203,11 @@ public class EqualizerActivity extends BaseActivity {
     }
 
     private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
+
+    private int statusBarHeight() {
+        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        return id > 0 ? getResources().getDimensionPixelSize(id) : 0;
+    }
 
     @Override
     protected void initView(Bundle savedInstanceState) {}

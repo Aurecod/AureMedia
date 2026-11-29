@@ -45,12 +45,17 @@ public class WebDavSyncActivity extends Activity {
 
     private int dp(int v) { return (int) (getResources().getDisplayMetrics().density * v); }
 
+    private int statusBarHeight() {
+        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        return id > 0 ? getResources().getDimensionPixelSize(id) : 0;
+    }
+
     private View build() {
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(Color.parseColor("#12141A"));
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(16), dp(16), dp(16), dp(32));
+        col.setPadding(dp(16), dp(16) + statusBarHeight(), dp(16), dp(32));
         scroll.addView(col, new ScrollView.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 

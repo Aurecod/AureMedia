@@ -63,12 +63,17 @@ public class MusicSourceManageActivity extends BaseActivity {
     protected void initEvent() {
     }
 
+    private int statusBarHeight() {
+        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        return id > 0 ? getResources().getDimensionPixelSize(id) : 0;
+    }
+
     private void build() {
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(MusicTokens.SURFACE);
         LinearLayout column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
-        column.setPadding(MusicTokens.dp(this, 20), MusicTokens.dp(this, 20),
+        column.setPadding(MusicTokens.dp(this, 20), MusicTokens.dp(this, 20) + statusBarHeight(),
             MusicTokens.dp(this, 20), MusicTokens.dp(this, 160));
         scroll.addView(column);
 

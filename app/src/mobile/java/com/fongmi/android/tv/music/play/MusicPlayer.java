@@ -95,8 +95,8 @@ public final class MusicPlayer {
         btLineEnabled = lineEnabled;
         btFullEnabled = fullEnabled;
         boolean showLine = btLineEnabled && !btLine.isEmpty();
-        android.media.session.MediaSession.MediaMetadata.Builder b =
-            new android.media.session.MediaSession.MediaMetadata.Builder();
+        android.media.session.MediaMetadata.Builder b =
+            new android.media.session.MediaMetadata.Builder();
         if (showLine) {
             b.putString("android.media.metadata.TITLE", btLine);
             b.putString("android.media.metadata.ARTIST", btTitle + " - " + btArtist);

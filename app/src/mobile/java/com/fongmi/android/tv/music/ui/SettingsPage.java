@@ -99,6 +99,11 @@ public class SettingsPage {
 
     private int dp(int d) { return px(d); }
 
+    private int statusBarHeight() {
+        int id = context.getResources().getIdentifier("status_bar_height", "dimen", "android");
+        return id > 0 ? context.getResources().getDimensionPixelSize(id) : 0;
+    }
+
     public View build() {
         FrameLayout root = new FrameLayout(context);
         this.root = root;
@@ -113,7 +118,7 @@ public class SettingsPage {
         scroll.setFillViewport(true);
         LinearLayout col = new LinearLayout(context);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(px(16), px(10), px(16), px(118));
+        col.setPadding(px(16), px(10) + statusBarHeight(), px(16), px(118));
         scroll.addView(col, new ScrollView.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
