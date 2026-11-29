@@ -54,7 +54,7 @@ public class FloatingNavBar extends FrameLayout {
     }
 
     private void build(Context context) {
-        setBackground(rounded(MusicTokens.SURFACE_HIGH, 32));
+        setBackground(rounded(MusicTokens.SURFACE_HIGH, 31));
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER);

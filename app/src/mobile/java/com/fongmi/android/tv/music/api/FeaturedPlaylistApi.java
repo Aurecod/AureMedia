@@ -143,12 +143,25 @@ public class FeaturedPlaylistApi {
                 for (int i = 0; i < list.length(); i++) {
                     JSONObject it = list.optJSONObject(i);
                     if (it == null) continue;
+                    // ★ 原版结构：recommend 每项 = {Playlist:{basic:...}}，非 recommend 每项 = {basic:...}
+                    JSONObject entry = recommend ? it.optJSONObject("Playlist") : it;
+                    JSONObject basic = entry == null ? null : entry.optJSONObject("basic");
+                    if (basic == null) continue;
                     PlaylistSummary p = new PlaylistSummary();
-                    p.id = String.valueOf(it.optLong("dissid"));
-                    p.name = it.optString("dissname");
+                    p.id = String.valueOf(basic.optLong("tid"));
+                    p.name = basic.optString("title");
                     p.source = MusicSource.TX;
-                    p.coverUrl = it.optString("imgurl");
-                    p.trackCount = it.optInt("total_song_num");
+                    JSONObject cover = basic.optJSONObject("cover");
+                    String cu = "";
+                    if (cover != null) {
+                        cu = cover.optString("medium_url", "");
+                        if (cu.isEmpty()) cu = cover.optString("default_url", "");
+                    }
+                    p.coverUrl = cu;
+                    JSONObject creator = basic.optJSONObject("creator");
+                    p.creator = creator == null ? "" : creator.optString("nick");
+                    p.trackCount = basic.optInt("song_cnt");
+                    p.playCount = basic.optInt("play_cnt");
                     out.add(p);
                 }
                 callback.onResult(out);

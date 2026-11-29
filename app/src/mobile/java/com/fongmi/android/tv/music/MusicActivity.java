@@ -92,24 +92,24 @@ public class MusicActivity extends BaseActivity {
         mBinding.musicPlaceholder.setVisibility(View.GONE);
         contentContainer = mBinding.musicContent;
 
-        // 底部悬浮胶囊导航（覆盖在内容区上方）
+        // 底部悬浮胶囊导航（覆盖在内容区上方）：dock 宽=min(屏宽,360)，bar 高62，底距21
         navBar = new FloatingNavBar(this, this::switchTab);
         FrameLayout root = mBinding.getRoot();
+        int screenW = ResUtil.getScreenWidth(this);
+        int dockW = Math.min(screenW, MusicTokens.dp(this, MusicTokens.NAV_BAR_MAX_WIDTH));
         FrameLayout.LayoutParams navLp = new FrameLayout.LayoutParams(
-            MusicTokens.dp(this, MusicTokens.NAV_BAR_MAX_WIDTH),
-            MusicTokens.dp(this, MusicTokens.NAV_BAR_HEIGHT),
+            dockW, MusicTokens.dp(this, MusicTokens.NAV_BAR_HEIGHT),
             Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        navLp.bottomMargin = MusicTokens.dp(this, 10);
+        navLp.bottomMargin = MusicTokens.dp(this, 21);
         root.addView(navBar, navLp);
 
-        // ★ 悬浮 mini player：恒定位置，底部导航上方（宽=dock-74，高 50，居中）
+        // ★ 悬浮 mini player：恒定位置，dock 上方（宽=dock-74，高 50，圆角胶囊）
         MiniPlayerBar miniPlayer = new MiniPlayerBar(this, () ->
             startActivity(new Intent(this, MusicPlayActivity.class)));
-        int dockW = MusicTokens.dp(this, MusicTokens.NAV_BAR_MAX_WIDTH);
         FrameLayout.LayoutParams miniLp = new FrameLayout.LayoutParams(
             dockW - MusicTokens.dp(this, 74), MusicTokens.dp(this, 50),
             Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        miniLp.bottomMargin = MusicTokens.dp(this, MusicTokens.NAV_BAR_HEIGHT + 8);
+        miniLp.bottomMargin = MusicTokens.dp(this, MusicTokens.NAV_BAR_HEIGHT + 29);
         root.addView(miniPlayer, miniLp);
 
         switchTab(0);

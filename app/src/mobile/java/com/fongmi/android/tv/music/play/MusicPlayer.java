@@ -41,7 +41,8 @@ public final class MusicPlayer {
     }
 
     private final ExoPlayer player;
-    private Listener listener;
+    private final java.util.concurrent.CopyOnWriteArrayList<Listener> listeners =
+        new java.util.concurrent.CopyOnWriteArrayList<>();
     private com.fongmi.android.tv.music.model.MusicInfo currentMusic;
     private long lastPosition;
     private final List<com.fongmi.android.tv.music.model.MusicInfo> queue = new ArrayList<>();
@@ -53,28 +54,31 @@ public final class MusicPlayer {
         player.addListener(new Player.Listener() {
             @Override
             public void onIsPlayingChanged(boolean isPlaying) {
-                if (listener != null) listener.onState(isPlaying, false, false);
+                for (Listener l : listeners) l.onState(isPlaying, false, false);
             }
 
             @Override
             public void onPlaybackStateChanged(int state) {
-                if (listener == null) return;
                 boolean loading = state == Player.STATE_BUFFERING;
                 boolean ended = state == Player.STATE_ENDED;
-                listener.onState(player.isPlaying(), loading, ended);
+                for (Listener l : listeners) l.onState(player.isPlaying(), loading, ended);
             }
 
             @Override
             public void onPlayerError(PlaybackException error) {
-                if (listener != null) {
-                    listener.onError(error.getMessage() == null ? "播放失败" : error.getMessage());
-                }
+                String msg = error.getMessage() == null ? "播放失败" : error.getMessage();
+                for (Listener l : listeners) l.onError(msg);
             }
         });
     }
 
     public void setListener(Listener listener) {
-        this.listener = listener;
+        this.listeners.clear();
+        if (listener != null) this.listeners.add(listener);
+    }
+
+    public void addListener(Listener listener) {
+        if (listener != null) this.listeners.addIfAbsent(listener);
     }
 
     // ---- 队列 ----

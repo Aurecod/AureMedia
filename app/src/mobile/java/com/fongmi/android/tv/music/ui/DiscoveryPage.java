@@ -96,6 +96,8 @@ public class DiscoveryPage {
         toolbar.setOrientation(LinearLayout.HORIZONTAL);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
         toolbar.setPadding(dp(12), statusBarHeight() + dp(10), dp(12), dp(4));
+        // 原版顶栏/状态栏背景色板（scaffoldBackgroundColor = surface）
+        toolbar.setBackgroundColor(MusicTokens.SURFACE);
 
         LinearLayout platformBtn = new LinearLayout(context);
         platformBtn.setOrientation(LinearLayout.HORIZONTAL);

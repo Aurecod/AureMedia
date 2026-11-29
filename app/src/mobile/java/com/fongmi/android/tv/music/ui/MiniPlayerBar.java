@@ -1,14 +1,18 @@
 package com.fongmi.android.tv.music.ui;
 
 import android.content.Context;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
+import android.view.animation.LinearInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.music.model.MusicInfo;
 import com.fongmi.android.tv.music.play.MusicPlayback;
 import com.fongmi.android.tv.music.play.MusicPlayer;
@@ -18,11 +22,14 @@ import com.fongmi.android.tv.utils.ResUtil;
 import java.util.List;
 
 /**
- * ★ 悬浮 mini player —— 对标 CyShineMusic MiniPlayerBar。
- * 恒定悬浮位置（底部导航上方）：封面40(圆) + 标题14 w600/歌手11.5 + 上一首 +
- * 播放/暂停(圆 primaryContainer) + 下一首。点击主体 → 播放页。监听 MusicPlayer。
+ * ★ 悬浮 mini player —— 完全对标 CyShineMusic MiniPlayerBar。
+ * 结构（原版 mini_player_bar.dart + toolbar_capsule.dart + floating_player_bar.dart）：
+ *   - 根 FrameLayout：内容层 + 进度条层（沿胶囊边框描边 2.4px，primary 86%）
+ *   - 内容（原版 Row）：封面40(旋转) + 间距10 + 标题14 w600/歌手11.5 w500(间距1)
+ *     + 上一首40(icon24) + 播放40(圆primaryContainer,icon26) + 下一首40(icon24)
+ *   - 手势：水平滑动切歌（阻力0.55/max44/commit26.4/弹簧回位/滑出130ms切歌滑入）
  */
-public class MiniPlayerBar extends LinearLayout {
+public class MiniPlayerBar extends FrameLayout {
 
     private final Context context;
     private final MusicPlayer player;
@@ -30,9 +37,13 @@ public class MiniPlayerBar extends LinearLayout {
     private final ImageView cover;
     private final TextView titleView;
     private final TextView artistView;
-    private final TextView playBtn;
+    private final ImageView playBtn;
+    private final MiniPlayerProgressView progressView;
+    private ObjectAnimator spinAnimator;
+    private float shift;
     private String currentTitle = "";
     private String currentArtist = "";
+    private float lastTouchX;
 
     public MiniPlayerBar(Context context, Runnable onOpen) {
         super(context);
@@ -40,22 +51,24 @@ public class MiniPlayerBar extends LinearLayout {
         this.onOpen = onOpen;
         this.player = MusicPlayer.get();
 
-        setOrientation(HORIZONTAL);
-        setGravity(Gravity.CENTER_VERTICAL);
-        setPadding(dp(5), 0, dp(5), 0);
-        setMinimumHeight(dp(50));
+        // 内容层（原版 Row）
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.HORIZONTAL);
+        content.setGravity(Gravity.CENTER_VERTICAL);
+        content.setPadding(dp(5), 0, dp(5), 0);
+        addView(content, new LayoutParams(LayoutParams.MATCH_PARENT, dp(50)));
 
-        // 封面（圆 40）
+        // 封面（圆 40，旋转）
         cover = new ImageView(context);
         cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
         cover.setBackground(circle(MusicTokens.PRIMARY_CONTAINER));
-        addView(cover, new LayoutParams(dp(40), dp(40)));
+        content.addView(cover, new LinearLayout.LayoutParams(dp(40), dp(40)));
         View gap1 = new View(context);
-        addView(gap1, new LayoutParams(dp(10), 1));
+        content.addView(gap1, new LinearLayout.LayoutParams(dp(10), 1));
 
         // 标题/歌手
         LinearLayout labels = new LinearLayout(context);
-        labels.setOrientation(VERTICAL);
+        labels.setOrientation(LinearLayout.VERTICAL);
         titleView = text("暂无播放", 14, MusicTokens.ON_SURFACE, 600);
         titleView.setSingleLine(true);
         titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -65,33 +78,78 @@ public class MiniPlayerBar extends LinearLayout {
         artistView.setEllipsize(android.text.TextUtils.TruncateAt.END);
         artistView.setVisibility(GONE);
         labels.addView(artistView);
-        addView(labels, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+        content.addView(labels, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         // 点击主体 → 播放页
-        setOnClickListener(v -> { if (onOpen != null) onOpen.run(); });
+        content.setOnClickListener(v -> { if (onOpen != null) onOpen.run(); });
 
-        // 上一首
-        TextView prev = iconBtn("⏮", 24, MusicTokens.ON_SURFACE_VARIANT);
+        // 上一首（Material skip_previous）
+        ImageView prev = iconBtnDrawable(R.drawable.ic_audio_skip_previous, 24, MusicTokens.ON_SURFACE_VARIANT);
         prev.setOnClickListener(v -> playRelative(false));
-        addView(prev, new LayoutParams(dp(40), dp(40)));
+        content.addView(prev, new LinearLayout.LayoutParams(dp(40), dp(40)));
 
-        // 播放/暂停（圆 primaryContainer）
-        playBtn = iconBtn("▶", 26, MusicTokens.ON_PRIMARY_CONTAINER);
+        // 播放/暂停（Material play/pause/replay，圆 primaryContainer，icon 26）
+        playBtn = iconBtnDrawable(R.drawable.ic_audio_play, 26, MusicTokens.ON_PRIMARY_CONTAINER);
         playBtn.setBackground(circle(MusicTokens.PRIMARY_CONTAINER));
         playBtn.setOnClickListener(v -> {
             if (!player.hasTrack()) return;
             player.toggle();
         });
-        addView(playBtn, new LayoutParams(dp(40), dp(40)));
+        content.addView(playBtn, new LinearLayout.LayoutParams(dp(40), dp(40)));
 
-        // 下一首
-        TextView next = iconBtn("⏭", 24, MusicTokens.ON_SURFACE_VARIANT);
+        // 下一首（Material skip_next）
+        ImageView next = iconBtnDrawable(R.drawable.ic_audio_skip_next, 24, MusicTokens.ON_SURFACE_VARIANT);
         next.setOnClickListener(v -> playRelative(true));
-        addView(next, new LayoutParams(dp(40), dp(40)));
+        content.addView(next, new LinearLayout.LayoutParams(dp(40), dp(40)));
 
-        player.setListener(new MusicPlayer.Listener() {
-            @Override public void onPosition(long positionMs, long durationMs) {}
+        // 进度条层（沿胶囊边框描边，覆盖内容之上，不拦截触摸）
+        progressView = new MiniPlayerProgressView(context);
+        addView(progressView, new LayoutParams(LayoutParams.MATCH_PARENT, dp(50)));
+
+        // 原版 ToolbarCapsule：胶囊背景 surfaceContainerHigh + 边框 outlineVariant 32%
+        GradientDrawable bg = rounded(MusicTokens.SURFACE_HIGH, 25);
+        bg.setStroke(1, MusicTokens.OUTLINE_VARIANT & 0x52FFFFFF);
+        setBackground(bg);
+
+        // 水平滑动切歌手势（原版 floating_player_bar：阻力0.55/max44/commit26.4）
+        setOnTouchListener((v, ev) -> {
+            switch (ev.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    lastTouchX = ev.getRawX();
+                    return false;
+                case android.view.MotionEvent.ACTION_MOVE:
+                    float dx = ev.getRawX() - lastTouchX;
+                    lastTouchX = ev.getRawX();
+                    float target = shift + dx * 0.55f;
+                    float limit = hasQueue() ? 44f : 14f;
+                    shift = Math.max(-limit, Math.min(limit, target));
+                    content.setTranslationX(shift);
+                    return false;
+                case android.view.MotionEvent.ACTION_UP:
+                    boolean commit = Math.abs(shift) >= 26.4f;
+                    if (commit && hasQueue()) {
+                        runSwitch(shift < 0 ? -1 : 1, content);
+                    } else {
+                        settle(content);
+                    }
+                    return false;
+                case android.view.MotionEvent.ACTION_CANCEL:
+                    settle(content);
+                    return false;
+            }
+            return false;
+        });
+
+        player.addListener(new MusicPlayer.Listener() {
+            @Override public void onPosition(long positionMs, long durationMs) {
+                float p = durationMs > 0 ? (float) positionMs / durationMs : 0f;
+                post(() -> progressView.setProgress(p));
+            }
             @Override public void onState(boolean playing, boolean loading, boolean ended) {
-                post(() -> playBtn.setText(playing ? "⏸" : "▶"));
+                post(() -> {
+                    int res = ended ? R.drawable.ic_audio_replay : (playing ? R.drawable.ic_audio_pause : R.drawable.ic_audio_play);
+                    playBtn.setImageResource(res);
+                    if (playing) startSpin(); else stopSpin();
+                });
             }
             @Override public void onTrack(String title, String artist) {
                 post(() -> showTrack(title, artist));
@@ -104,6 +162,43 @@ public class MiniPlayerBar extends LinearLayout {
         // 已有曲目时同步显示
         MusicInfo cur = player.getCurrentMusic();
         if (cur != null && cur.name != null) showTrack(cur.name, cur.singer);
+    }
+
+    private boolean hasQueue() {
+        List<MusicInfo> q = player.getQueue();
+        return q != null && q.size() > 1;
+    }
+
+    /** 滑动退出 + 切歌 + 新歌从对侧滑入（原版 _runSwitch：130ms emphasizedAccelerate） */
+    private void runSwitch(int sign, final View content) {
+        float target = sign * 72f;
+        content.animate().translationX(target).setDuration(130).withEndAction(() -> {
+            playRelative(sign < 0);
+            content.setTranslationX(-target);
+            content.animate().translationX(0).setDuration(220).start();
+        }).start();
+    }
+
+    /** 弹簧回位（原版 SpringSimulation，Overshoot 近似） */
+    private void settle(final View content) {
+        content.animate().translationX(0).setDuration(200).setInterpolator(
+            new android.view.animation.OvershootInterpolator(0.6f)).start();
+        shift = 0;
+    }
+
+    private void startSpin() {
+        if (spinAnimator == null) {
+            spinAnimator = ObjectAnimator.ofFloat(cover, View.ROTATION, 0f, 360f);
+            spinAnimator.setDuration(24000);
+            spinAnimator.setInterpolator(new LinearInterpolator());
+            spinAnimator.setRepeatCount(ValueAnimator.INFINITE);
+        }
+        if (!spinAnimator.isStarted() && !spinAnimator.isRunning()) spinAnimator.start();
+        else if (spinAnimator.isPaused()) spinAnimator.resume();
+    }
+
+    private void stopSpin() {
+        if (spinAnimator != null && spinAnimator.isRunning()) spinAnimator.pause();
     }
 
     private void showTrack(String title, String artist) {
@@ -140,13 +235,13 @@ public class MiniPlayerBar extends LinearLayout {
         }));
     }
 
-    private TextView iconBtn(String glyph, float sp, int color) {
-        TextView tv = new TextView(context);
-        tv.setText(glyph);
-        tv.setTextSize(sp);
-        tv.setTextColor(color);
-        tv.setGravity(Gravity.CENTER);
-        return tv;
+    private ImageView iconBtnDrawable(int res, float sp, int color) {
+        ImageView iv = new ImageView(context);
+        iv.setImageResource(res);
+        iv.setColorFilter(color);
+        iv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        iv.setPadding(dp(6), dp(6), dp(6), dp(6));
+        return iv;
     }
 
     private TextView text(String str, float sp, int color, int weight) {
@@ -161,6 +256,13 @@ public class MiniPlayerBar extends LinearLayout {
     }
 
     private int dp(int v) { return ResUtil.dp2px(v); }
+
+    private GradientDrawable rounded(int color, int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(ResUtil.dp2px(radius));
+        return d;
+    }
 
     private GradientDrawable circle(int color) {
         GradientDrawable d = new GradientDrawable();
