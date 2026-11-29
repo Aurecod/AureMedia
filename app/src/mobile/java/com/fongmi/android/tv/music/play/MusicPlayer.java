@@ -62,7 +62,7 @@ public final class MusicPlayer {
             new androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(com.github.catvod.net.OkHttp.player());
         player = new ExoPlayer.Builder(App.get())
             .setAudioAttributes(aa.build(), true)
-            .setMediaSourceFactory(new androidx.media3.datasource.DefaultMediaSourceFactory(httpFactory))
+            .setMediaSourceFactory(new androidx.media3.exoplayer.source.DefaultMediaSourceFactory(httpFactory))
             .build();
         player.addListener(new Player.Listener() {
             @Override
