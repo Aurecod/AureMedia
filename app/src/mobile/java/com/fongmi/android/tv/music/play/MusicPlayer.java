@@ -41,7 +41,7 @@ public final class MusicPlayer {
     }
 
     private final ExoPlayer player;
-    private android.media.session.MediaSession mediaSession;
+    private androidx.media.session.MediaSessionCompat mediaSession;
     private String btTitle = "", btArtist = "", btLine = "", btFullLyric = "";
     private boolean btLineEnabled, btFullEnabled;
     private final java.util.concurrent.CopyOnWriteArrayList<Listener> listeners =
@@ -78,9 +78,9 @@ public final class MusicPlayer {
                 for (Listener l : listeners) l.onError(msg);
             }
         });
-        // 蓝牙歌词 MediaSession（framework，推 android.media.metadata.LYRICS）
+        // 蓝牙歌词 MediaSessionCompat（androidx.media，推 android.media.metadata.LYRICS）
         try {
-            mediaSession = new android.media.session.MediaSession(App.get(), "AureMediaMusic");
+            mediaSession = new androidx.media.session.MediaSessionCompat(App.get(), "AureMediaMusic");
         } catch (Throwable ignored) { }
     }
 
@@ -95,14 +95,13 @@ public final class MusicPlayer {
         btLineEnabled = lineEnabled;
         btFullEnabled = fullEnabled;
         boolean showLine = btLineEnabled && !btLine.isEmpty();
-        android.media.session.MediaMetadata.Builder b =
-            new android.media.session.MediaMetadata.Builder();
+        androidx.media.MediaMetadataCompat.Builder b = new androidx.media.MediaMetadataCompat.Builder();
         if (showLine) {
-            b.putString("android.media.metadata.TITLE", btLine);
-            b.putString("android.media.metadata.ARTIST", btTitle + " - " + btArtist);
+            b.putString(androidx.media.MediaMetadataCompat.METADATA_KEY_TITLE, btLine);
+            b.putString(androidx.media.MediaMetadataCompat.METADATA_KEY_ARTIST, btTitle + " - " + btArtist);
         } else {
-            b.putString("android.media.metadata.TITLE", btTitle);
-            b.putString("android.media.metadata.ARTIST", btArtist);
+            b.putString(androidx.media.MediaMetadataCompat.METADATA_KEY_TITLE, btTitle);
+            b.putString(androidx.media.MediaMetadataCompat.METADATA_KEY_ARTIST, btArtist);
         }
         if (btFullEnabled && !btFullLyric.isEmpty()) {
             b.putString("android.media.metadata.LYRICS", btFullLyric);
