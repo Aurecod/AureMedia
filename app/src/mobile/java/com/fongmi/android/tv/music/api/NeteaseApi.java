@@ -158,12 +158,15 @@ public class NeteaseApi {
     private static JSONArray qualityListToMap(List<QualityOption> qualities) {
         JSONArray array = new JSONArray();
         for (QualityOption q : qualities) {
-            JSONObject obj = new JSONObject();
-            obj.put("type", q.type.getCode());
-            if (q.size != null) obj.put("size", q.size);
-            if (q.hash != null) obj.put("hash", q.hash);
-            if (q.mediaInfo != null) obj.put("mediaInfo", q.mediaInfo);
-            array.put(obj);
+            try {
+                JSONObject obj = new JSONObject();
+                obj.put("type", q.type.getCode());
+                if (q.size != null) obj.put("size", q.size);
+                if (q.hash != null) obj.put("hash", q.hash);
+                if (q.mediaInfo != null) obj.put("mediaInfo", q.mediaInfo);
+                array.put(obj);
+            } catch (Exception ignored) {
+            }
         }
         return array;
     }

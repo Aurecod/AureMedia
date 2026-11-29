@@ -40,7 +40,7 @@ public class MusicNet {
             }
         }
         builder.header("User-Agent", "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36");
-        CLIENT.newCall(builder.build()).enqueue(new Callback() {
+        CLIENT.newCall(builder.build()).enqueue(new okhttp3.Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
                 callback.onError(e.getMessage() == null ? "网络请求失败" : e.getMessage());

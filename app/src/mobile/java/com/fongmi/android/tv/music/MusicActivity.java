@@ -139,7 +139,7 @@ public class MusicActivity extends BaseActivity {
                 MusicPlayer.get().play(song.dataUri, null,
                     song.title == null || song.title.isEmpty() ? song.fileName : song.title,
                     song.artist == null || song.artist.isEmpty() ? "未知歌手" : song.artist);
-                startActivity(new Intent(this, MusicPlayActivity.class));
+                startActivity(new Intent(MusicActivity.this, MusicPlayActivity.class));
             });
             contentContainer.addView(songsPage.build(), new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));

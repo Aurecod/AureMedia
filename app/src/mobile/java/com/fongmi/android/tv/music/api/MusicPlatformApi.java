@@ -28,7 +28,9 @@ public class MusicPlatformApi {
 
     // ---- kw AES key（对齐 leaderboard_sdk._kwKey）----
     private static final byte[] KW_KEY = {
-        112, 87, 39, 61, 199, 250, 41, 191, 57, 68, 45, 114, 221, 94, 140, 228
+        (byte)112, (byte)87, (byte)39, (byte)61, (byte)199, (byte)250, (byte)41,
+        (byte)191, (byte)57, (byte)68, (byte)45, (byte)114, (byte)221, (byte)94,
+        (byte)140, (byte)228
     };
     private static final String KW_APP_ID = "y67sprxhhpws";
 
