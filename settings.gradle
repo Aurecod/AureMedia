@@ -18,8 +18,6 @@ dependencyResolutionManagement {
         maven { url = uri("$rootDir/third_party/maven") }
         mavenCentral()
         google()
-        maven { url = "https://maven.aliyun.com/repository/public" }
-        maven { url = "https://maven.aliyun.com/repository/google" }
         flatDir { dirs "$rootDir/app/libs" }
         maven { url = "https://jitpack.io" }
     }
