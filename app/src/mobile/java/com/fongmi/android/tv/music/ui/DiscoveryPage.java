@@ -34,61 +34,97 @@ public class DiscoveryPage {
 
     private static final String[] PLATFORMS = {"wy", "tx", "kg", "kw"};
     private static final String[] PLATFORM_LABELS = {"网易云", "QQ", "酷狗", "酷我"};
-
     private final Context context;
     private final OnBoardTap onBoardTap;
+    private final Runnable onSearch;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private String currentSource = "wy";
     private LinearLayout chipRow;
     private TextView[] chipLabels;
     private LinearLayout playlistGrid;
     private TextView playlistHeader;
+    private ScrollView scroll;
+    private int featuredPage = 1;
+    private boolean featuredLoading = false;
+    private boolean featuredHasMore = true;
+    private TextView loadMoreView;
+    private TextView platformButtonLabel;
+    private View platformDot;
 
-    public DiscoveryPage(Context context, OnBoardTap onBoardTap) {
+    public DiscoveryPage(Context context, OnBoardTap onBoardTap, Runnable onSearch) {
         this.context = context;
         this.onBoardTap = onBoardTap;
+        this.onSearch = onSearch;
     }
 
     public View build() {
-        ScrollView scroll = new ScrollView(context);
+        scroll = new ScrollView(context);
         scroll.setBackgroundColor(MusicTokens.SURFACE);
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(14), statusBarHeight() + dp(10), dp(14), dp(160));
 
-        // 标题「发现」
+        // ★ ShellSectionHeader：标题「发现」22px w600
         TextView title = new TextView(context);
         title.setText("发现");
         title.setTextSize(22f);
         title.setTextColor(MusicTokens.ON_SURFACE);
-        title.setTypeface(android.graphics.Typeface.create("sans-serif-bold",
+        title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
             android.graphics.Typeface.NORMAL));
-        root.addView(title);
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        titleLp.setMargins(dp(18), statusBarHeight() + dp(10), dp(18), dp(8));
+        root.addView(title, titleLp);
 
-        // 平台切换胶囊
-        HorizontalScrollView chipScroll = new HorizontalScrollView(context);
-        chipScroll.setHorizontalScrollBarEnabled(false);
-        chipRow = new LinearLayout(context);
-        chipRow.setOrientation(LinearLayout.HORIZONTAL);
-        chipRow.setPadding(0, dp(10), 0, dp(4));
-        chipLabels = new TextView[PLATFORMS.length];
-        for (int i = 0; i < PLATFORMS.length; i++) {
-            final int index = i;
-            final TextView chip = new TextView(context);
-            chip.setText(PLATFORM_LABELS[i]);
-            chip.setTextSize(13f);
-            chip.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
-            chip.setPadding(dp(16), dp(8), dp(16), dp(8));
-            chip.setBackground(rounded(0x00000000, 20));
-            chip.setOnClickListener(v -> switchSource(PLATFORMS[index], index));
-            chipLabels[i] = chip;
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, 0, dp(8), 0);
-            chipRow.addView(chip, lp);
-        }
-        chipScroll.addView(chipRow);
-        root.addView(chipScroll);
+        // ★ 平台菜单（SearchPlatformMenu：圆点 + shortName + expand_more，点击弹下拉）
+        //   + 搜索框（NativeSearchField：52 高圆角 18）
+        LinearLayout toolbar = new LinearLayout(context);
+        toolbar.setOrientation(LinearLayout.HORIZONTAL);
+        toolbar.setGravity(Gravity.CENTER_VERTICAL);
+        toolbar.setPadding(dp(18), 0, dp(18), dp(10));
+
+        LinearLayout platformBtn = new LinearLayout(context);
+        platformBtn.setOrientation(LinearLayout.HORIZONTAL);
+        platformBtn.setGravity(Gravity.CENTER_VERTICAL);
+        platformBtn.setPadding(dp(12), 0, dp(8), 0);
+        platformBtn.setMinimumHeight(dp(52));
+        platformDot = new View(context);
+        platformDot.setBackground(circle(platformColor(currentSource)));
+        platformBtn.addView(platformDot, new LinearLayout.LayoutParams(dp(8), dp(8)));
+        View gap1 = new View(context);
+        platformBtn.addView(gap1, new LinearLayout.LayoutParams(dp(8), 1));
+        platformButtonLabel = text(platformShortName(currentSource), 13, MusicTokens.ON_SURFACE, 600);
+        platformButtonLabel.setWidth(dp(28));
+        platformButtonLabel.setGravity(Gravity.CENTER);
+        platformBtn.addView(platformButtonLabel);
+        View gap2 = new View(context);
+        platformBtn.addView(gap2, new LinearLayout.LayoutParams(dp(4), 1));
+        TextView expand = text("▾", 16, MusicTokens.ON_SURFACE_VARIANT, 400);
+        platformBtn.addView(expand);
+        platformBtn.setOnClickListener(v -> showPlatformMenu());
+        toolbar.addView(platformBtn);
+
+        // 搜索框（点击进入搜索页）
+        LinearLayout searchBar = new LinearLayout(context);
+        searchBar.setOrientation(LinearLayout.HORIZONTAL);
+        searchBar.setGravity(Gravity.CENTER_VERTICAL);
+        searchBar.setBackground(rounded(MusicTokens.SURFACE_HIGH, 18));
+        searchBar.setPadding(dp(12), 0, dp(6), 0);
+        searchBar.setMinimumHeight(dp(52));
+        TextView searchIcon = text("🔍", 15, MusicTokens.ON_SURFACE_VARIANT, 400);
+        searchBar.addView(searchIcon);
+        View gap3 = new View(context);
+        searchBar.addView(gap3, new LinearLayout.LayoutParams(dp(8), 1));
+        TextView searchHint = text("搜索歌曲、艺人、歌单、专辑", 13, 0xB0AEAEB2, 500);
+        searchBar.addView(searchHint, new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        searchBar.setOnClickListener(v -> { if (onSearch != null) onSearch.run(); });
+        LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(
+            0, dp(52), 1f);
+        searchLp.setMargins(dp(8), 0, 0, 0);
+        toolbar.addView(searchBar, searchLp);
+
+        root.addView(toolbar);
 
         // ★ LeaderboardSpotlight（对标原版）：标题「官方排行榜」+「查看全部」+ 横向滚动前 4 榜
         LinearLayout spotHeader = new LinearLayout(context);
@@ -154,6 +190,14 @@ public class DiscoveryPage {
         root.addView(playlistGrid);
 
         scroll.addView(root);
+        // 精选歌单滚动加载更多：距底 ≤200dp 触发下一页
+        scroll.setOnScrollChangeListener((v, sx, sy, ox, oy) -> {
+            if (!featuredHasMore || featuredLoading) return;
+            View child = v.getChildAt(0);
+            if (child != null && sy + v.getHeight() >= child.getHeight() - dp(200)) {
+                loadFeaturedPage(featuredPage + 1, true);
+            }
+        });
         loadFeatured();
         return scroll;
     }
@@ -183,26 +227,84 @@ public class DiscoveryPage {
 
     private void switchSource(String source, int index) {
         currentSource = source;
-        for (int i = 0; i < chipLabels.length; i++) {
-            chipLabels[i].setTextColor(i == index ? MusicTokens.PRIMARY : MusicTokens.ON_SURFACE_VARIANT);
-        }
+        if (platformButtonLabel != null) platformButtonLabel.setText(platformShortName(source));
+        if (platformDot != null) platformDot.setBackground(circle(platformColor(source)));
         loadFeatured();
     }
 
+    private void showPlatformMenu() {
+        String[] items = {"网易云", "QQ", "酷狗", "酷我"};
+        final String[] codes = {"wy", "tx", "kg", "kw"};
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(context);
+        b.setTitle("平台");
+        int sel = 0;
+        for (int i = 0; i < codes.length; i++) if (codes[i].equals(currentSource)) sel = i;
+        b.setSingleChoiceItems(items, sel, (d, which) -> {
+            switchSource(codes[which], which);
+            d.dismiss();
+        });
+        b.show();
+    }
+
+    private int platformColor(String code) {
+        switch (code == null ? "" : code) {
+            case "tx": return 0xFF31C27C;  // QQ 绿
+            case "kg": return 0xFF00A1FF;  // 酷狗蓝
+            case "kw": return 0xFF1C9CE6;  // 酷我蓝
+            default:   return 0xFFC20C0C;  // 网易红
+        }
+    }
+
+    private String platformShortName(String code) {
+        switch (code == null ? "" : code) {
+            case "tx": return "QQ";
+            case "kg": return "酷狗";
+            case "kw": return "酷我";
+            default: return "网易";
+        }
+    }
+
     private void loadFeatured() {
+        featuredPage = 1;
+        featuredHasMore = true;
+        featuredLoading = false;
         playlistGrid.removeAllViews();
         playlistHeader.setText("精选歌单 · 加载中");
-        FeaturedPlaylistApi.load(musicSource(currentSource), 1, 20,
+        loadFeaturedPage(1, false);
+    }
+
+    private void loadFeaturedPage(int page, boolean append) {
+        if (featuredLoading) return;
+        featuredLoading = true;
+        if (append) {
+            setLoadMoreText("加载中…");
+        }
+        FeaturedPlaylistApi.load(musicSource(currentSource), page, 30,
             FeaturedPlaylistApi.defaultCategory(musicSource(currentSource)),
             new FeaturedPlaylistApi.Callback() {
                 @Override
                 public void onResult(List<PlaylistSummary> playlists) {
-                    handler.post(() -> renderFeatured(playlists));
+                    handler.post(() -> {
+                        featuredLoading = false;
+                        featuredPage = page;
+                        if (playlists == null || playlists.size() < 30) featuredHasMore = false;
+                        if (append) {
+                            if (playlists != null && !playlists.isEmpty()) renderRows(playlists, false);
+                            updateLoadMore();
+                        } else {
+                            renderFeatured(playlists);
+                        }
+                    });
                 }
                 @Override
                 public void onError(String message) {
                     handler.post(() -> {
-                        playlistHeader.setText("精选歌单 · " + message);
+                        featuredLoading = false;
+                        if (append) {
+                            setLoadMoreText("加载失败 · 点击重试");
+                        } else {
+                            playlistHeader.setText("精选歌单 · " + message);
+                        }
                     });
                 }
             });
@@ -221,6 +323,13 @@ public class DiscoveryPage {
             playlistGrid.addView(empty);
             return;
         }
+        renderRows(playlists, true);
+        updateLoadMore();
+    }
+
+    /** 追加精选歌单行到网格。clear=true 时先清空（首屏）。 */
+    private void renderRows(List<PlaylistSummary> playlists, boolean clear) {
+        if (clear) playlistGrid.removeAllViews();
         int columns = columnsFor(context);
         for (int row = 0; row < (playlists.size() + columns - 1) / columns; row++) {
             LinearLayout rowWrap = new LinearLayout(context);
@@ -231,16 +340,16 @@ public class DiscoveryPage {
                 PlaylistSummary p = playlists.get(idx);
                 PlaylistSummaryCard card = new PlaylistSummaryCard(context, p);
                 card.setOnTap(pl -> {
-                    // 点精选歌单 → 打开歌单详情（复用 LeaderboardDetailActivity，boardId=歌单id）
+                    // 点精选歌单 → 打开歌单详情（kind=playlist）
                     android.content.Intent i = new android.content.Intent(
                         context, com.fongmi.android.tv.music.LeaderboardDetailActivity.class);
                     i.putExtra("boardId", pl.id);
                     i.putExtra("boardName", pl.name == null ? "" : pl.name);
                     i.putExtra("source", pl.source == null ? "wy" : pl.source.getCode());
+                    i.putExtra("kind", "playlist");
                     i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
                     context.startActivity(i);
                 });
-                // 卡片固定高 = 列宽（封面1:1）+ 文本区 ~52dp，保证封面 weight 1 不塌陷
                 int colW = (ResUtil.getScreenWidth(context) - dp(28) - dp(6) * (columns - 1)) / columns;
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
                     colW + dp(54), 1f);
@@ -249,6 +358,30 @@ public class DiscoveryPage {
             }
             playlistGrid.addView(rowWrap);
         }
+    }
+
+    /** 底部加载更多指示器。 */
+    private void updateLoadMore() {
+        if (!featuredHasMore) {
+            setLoadMoreText("— 已经到底啦 —");
+        } else {
+            setLoadMoreText("上拉加载更多");
+        }
+    }
+
+    private void setLoadMoreText(String text) {
+        if (loadMoreView == null) {
+            loadMoreView = new TextView(context);
+            loadMoreView.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
+            loadMoreView.setTextSize(12f);
+            loadMoreView.setGravity(Gravity.CENTER);
+            loadMoreView.setPadding(0, dp(16), 0, dp(16));
+            playlistGrid.addView(loadMoreView);
+        }
+        loadMoreView.setText(text);
+        loadMoreView.setOnClickListener(v -> {
+            if ("加载失败 · 点击重试".equals(text)) loadFeaturedPage(featuredPage + 1, true);
+        });
     }
 
     private MusicSource musicSource(String code) {
@@ -267,6 +400,24 @@ public class DiscoveryPage {
 
     private int dp(int v) {
         return ResUtil.dp2px(v);
+    }
+
+    private TextView text(String str, float sp, int color, int weight) {
+        TextView tv = new TextView(context);
+        tv.setText(str);
+        tv.setTextSize(sp);
+        tv.setTextColor(color);
+        tv.setTypeface(android.graphics.Typeface.create(
+            "sans-serif" + (weight >= 700 ? "-bold" : weight >= 500 ? "-medium" : ""),
+            android.graphics.Typeface.NORMAL));
+        return tv;
+    }
+
+    private android.graphics.drawable.GradientDrawable circle(int color) {
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setColor(color);
+        d.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        return d;
     }
 
     private static int columnsFor(Context context) {

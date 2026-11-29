@@ -2,16 +2,18 @@ package com.fongmi.android.tv.music;
 
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.databinding.ActivityMusicPlayBinding;
@@ -23,31 +25,42 @@ import com.fongmi.android.tv.music.play.MusicPlayer;
 import com.fongmi.android.tv.music.source.MusicSourceManager;
 import com.fongmi.android.tv.music.store.MusicSourceRecord;
 import com.fongmi.android.tv.music.store.MusicSourceStore;
-import com.fongmi.android.tv.music.ui.LeaderboardCatalog;
 import com.fongmi.android.tv.music.ui.MusicTokens;
 import com.fongmi.android.tv.ui.base.BaseActivity;
+import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
-
-import org.json.JSONArray;
-import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 /**
- * 榜单详情页 —— 对标 CyShineMusic 在线播放列表详情（歌曲列表 + 点歌播放）。
- * 数据：MusicPlatformApi.load（wy/tx/kg/kw）→ MusicInfo 列表；点歌 → 启用音源 resolve → 播放。
+ * ★ 在线歌单/榜单详情页 —— 对标 CyShineMusic OnlinePlaylistDetailPage。
+ * kind 区分：playlist 精选歌单 / leaderboard 排行榜。
+ * 结构：封面头图(clamp(屏高×0.4,320,460)) + 标题27px + 元信息 + 播放全部/收藏 +
+ * 搜索框(本地过滤) + 歌曲列表(行高~76, 封面48) + 空态。点歌 → 音源 resolve → 播放。
  */
 public class LeaderboardDetailActivity extends BaseActivity {
 
     private ActivityMusicPlayBinding mBinding;
     private MusicSourceManager manager;
     private MusicSourceStore store;
-    private RecyclerView list;
-    private TextView statusText;
+    private String source = "wy";
+    private String kind = "leaderboard";
+    private String boardName = "";
+    private String creator = "";
+    private String coverUrl = "";
     private final List<MusicInfo> tracks = new ArrayList<>();
+    private final List<MusicInfo> filtered = new ArrayList<>();
+
+    private ImageView headerImage;
+    private TextView titleView;
+    private TextView metaView;
+    private TextView statusText;
+    private LinearLayout trackList;
+    private TextView emptyView;
+    private EditText search;
 
     @Override
     protected ViewBinding getBinding() {
@@ -62,61 +75,167 @@ public class LeaderboardDetailActivity extends BaseActivity {
         manager = new MusicSourceManager();
         store = new MusicSourceStore(this);
         String boardId = getIntent().getStringExtra("boardId");
-        String boardName = getIntent().getStringExtra("boardName");
-        String source = getIntent().getStringExtra("source");
+        boardName = getIntent().getStringExtra("boardName") == null
+            ? "" : getIntent().getStringExtra("boardName");
+        source = getIntent().getStringExtra("source");
         if (source == null) source = "wy";
+        kind = getIntent().getStringExtra("kind");
+        if (kind == null) kind = "leaderboard";
 
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(MusicTokens.SURFACE);
         LinearLayout column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
-        column.setBackgroundColor(MusicTokens.SURFACE);
+        scroll.addView(column);
 
-        // 顶部 chrome：返回 + 标题
+        // ── 封面头图（ImmersivePlaylistHeader）──
+        FrameLayout header = new FrameLayout(this);
+        int headerH = (int) Math.max(320, Math.min(460, ResUtil.getScreenHeight(this) * 0.4f));
+        headerImage = new ImageView(this);
+        headerImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        header.setBackgroundColor(0xFF18181A);
+        header.addView(headerImage, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // 顶部黑渐隐 + 底部 surface 渐隐
+        View topShade = new View(this);
+        topShade.setBackground(new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0x4D000000, 0x00000000}));
+        header.addView(topShade, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, headerH / 2));
+        View bottomShade = new View(this);
+        bottomShade.setBackground(new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0x00000000, 0x2E101012, MusicTokens.SURFACE}));
+        header.addView(bottomShade, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, headerH));
+        // 顶栏：返回 + 悬浮标题
         LinearLayout chrome = new LinearLayout(this);
         chrome.setOrientation(LinearLayout.HORIZONTAL);
         chrome.setGravity(Gravity.CENTER_VERTICAL);
         chrome.setPadding(dp(4), dp(12), dp(16), dp(4));
-        TextView back = text("‹", 30, MusicTokens.ON_SURFACE);
+        TextView back = text("‹", 30, Color.WHITE);
         back.setPadding(dp(12), 0, dp(12), 0);
         back.setOnClickListener(v -> finish());
         chrome.addView(back);
-        TextView title = text(boardName == null ? "排行榜" : boardName, 17, MusicTokens.ON_SURFACE);
-        title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
-            android.graphics.Typeface.NORMAL));
-        chrome.addView(title, new LinearLayout.LayoutParams(0,
-            ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        column.addView(chrome);
+        column.addView(header, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, headerH));
+        header.addView(chrome, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        statusText = text("正在加载「" + (boardName == null ? "排行榜" : boardName) + "」…", 13, MusicTokens.ON_SURFACE_VARIANT);
-        statusText.setPadding(dp(20), dp(12), dp(20), dp(8));
+        // ── PlaylistDetailInfo（标题 27px + 元信息 + 描述槽）──
+        LinearLayout info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+        info.setPadding(dp(20), dp(20), dp(20), dp(8));
+        titleView = text(boardName.isEmpty() ? categoryLabel() + "详情" : boardName, 27, MusicTokens.ON_SURFACE);
+        titleView.setTypeface(android.graphics.Typeface.create("sans-serif-bold",
+            android.graphics.Typeface.NORMAL));
+        titleView.setMaxLines(2);
+        titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        info.addView(titleView);
+        metaView = text("正在读取" + categoryLabel() + "信息", 12.5f, MusicTokens.ON_SURFACE_VARIANT);
+        metaView.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+            android.graphics.Typeface.NORMAL));
+        metaView.setPadding(0, dp(8), 0, 0);
+        metaView.setMaxLines(2);
+        info.addView(metaView);
+        column.addView(info);
+
+        // ── PlaylistDetailActions（播放全部 + 收藏）──
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setPadding(dp(16), dp(4), dp(16), dp(8));
+        TextView playAll = button("▶  播放全部", MusicTokens.PRIMARY, MusicTokens.ON_PRIMARY);
+        playAll.setOnClickListener(v -> playAll());
+        actions.addView(playAll, new LinearLayout.LayoutParams(0,
+            dp(48), 3f));
+        TextView fav = button("♡  收藏" + categoryLabel(), MusicTokens.SECONDARY_CONTAINER,
+            MusicTokens.ON_SECONDARY_CONTAINER);
+        LinearLayout.LayoutParams favLp = new LinearLayout.LayoutParams(0, dp(48), 2f);
+        favLp.setMargins(dp(10), 0, 0, 0);
+        fav.setOnClickListener(v -> Notify.show("收藏功能即将上线"));
+        actions.addView(fav, favLp);
+        column.addView(actions);
+
+        // ── 搜索框（本地过滤）──
+        search = new EditText(this);
+        search.setHint("搜索" + categoryLabel() + "中的歌曲");
+        search.setHintTextColor(0xFF8A8A8E);
+        search.setTextColor(0xFFF5F5F7);
+        search.setTextSize(14f);
+        search.setBackground(rounded(MusicTokens.SURFACE_CONTAINER, 22));
+        search.setPadding(dp(14), dp(8), dp(14), dp(8));
+        LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        searchLp.setMargins(dp(16), dp(4), dp(16), dp(8));
+        column.addView(search, searchLp);
+
+        // ── 状态行 + 歌曲列表 + 空态 ──
+        statusText = text("正在加载…", 13, MusicTokens.ON_SURFACE_VARIANT);
+        statusText.setPadding(dp(20), dp(4), dp(20), dp(4));
         column.addView(statusText);
 
-        list = new RecyclerView(this);
-        list.setLayoutManager(new LinearLayoutManager(this));
-        list.setPadding(0, 0, 0, dp(24));
-        list.setAdapter(new TrackAdapter());
-        column.addView(list, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        trackList = new LinearLayout(this);
+        trackList.setOrientation(LinearLayout.VERTICAL);
+        column.addView(trackList);
+
+        emptyView = text("这个" + categoryLabel() + "暂时没有可用歌曲", 14, MusicTokens.ON_SURFACE_VARIANT);
+        emptyView.setGravity(Gravity.CENTER);
+        emptyView.setPadding(dp(32), dp(32), dp(32), dp(32));
+        emptyView.setVisibility(View.GONE);
+        column.addView(emptyView);
+
+        column.addView(new View(this), new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(24)));
 
         mBinding.root.removeAllViews();
-        mBinding.root.addView(column, new FrameLayout.LayoutParams(
+        mBinding.root.addView(scroll, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        loadTracks(boardId, source);
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {
+                applyFilter(s.toString());
+            }
+            @Override public void afterTextChanged(android.text.Editable s) {}
+        });
+
+        loadTracks(boardId);
     }
 
-    private void loadTracks(String boardId, String source) {
+    private void loadTracks(String boardId) {
         MusicPlatformApi.load(source, boardId, new MusicPlatformApi.Callback() {
             @Override
             public void onResult(List<MusicInfo> result, String name, String coverUrl, String creator) {
                 tracks.clear();
                 tracks.addAll(result);
                 runOnUiThread(() -> {
-                    if (tracks.isEmpty()) {
-                        statusText.setText("暂无歌曲");
-                    } else {
-                        statusText.setText("共 " + tracks.size() + " 首");
+                    if (name != null && !name.isEmpty() && !boardName.isEmpty() == false) {
+                        if (name != null && !name.isEmpty()) {
+                            titleView.setText(name);
+                        }
                     }
-                    list.getAdapter().notifyDataSetChanged();
+                    if (coverUrl != null && !coverUrl.isEmpty()) {
+                        LeaderboardDetailActivity.this.coverUrl = coverUrl;
+                        loadHeaderImage(coverUrl);
+                    } else if (!result.isEmpty() && result.get(0).meta != null) {
+                        String pic = result.get(0).meta.picUrl;
+                        if (pic != null && !pic.isEmpty()) {
+                            loadHeaderImage(pic);
+                        }
+                    }
+                    if (creator != null && !creator.isEmpty()) {
+                        LeaderboardDetailActivity.this.creator = creator;
+                    }
+                    metaView.setText(buildMeta(result.size()));
+                    if (result.isEmpty()) {
+                        statusText.setText("共 0 首");
+                        emptyView.setVisibility(View.VISIBLE);
+                    } else {
+                        statusText.setText("共 " + result.size() + " 首");
+                        emptyView.setVisibility(View.GONE);
+                    }
+                    applyFilter(search.getText().toString());
                 });
             }
 
@@ -127,26 +246,156 @@ public class LeaderboardDetailActivity extends BaseActivity {
         });
     }
 
+    private String buildMeta(int count) {
+        return platformLabel() + " · " + categoryLabel() + " · "
+            + (creator.isEmpty() ? "" : creator + " · ") + count + " 首";
+    }
+
+    private void loadHeaderImage(String url) {
+        try {
+            ImgUtil.load(this, url, new com.bumptech.glide.request.target.CustomTarget<android.graphics.drawable.Drawable>() {
+                @Override
+                public void onResourceReady(android.graphics.drawable.Drawable resource,
+                    com.bumptech.glide.request.transition.Transition<? super android.graphics.drawable.Drawable> t) {
+                    headerImage.setImageDrawable(resource);
+                }
+                @Override
+                public void onLoadFailed(android.graphics.drawable.Drawable d) {
+                    headerImage.setImageDrawable(null);
+                }
+                @Override
+                public void onLoadCleared(android.graphics.drawable.Drawable d) {
+                    headerImage.setImageDrawable(null);
+                }
+            });
+        } catch (Throwable e) {
+            headerImage.setImageDrawable(null);
+        }
+    }
+
+    private void applyFilter(String q) {
+        filtered.clear();
+        String query = q == null ? "" : q.trim().toLowerCase();
+        for (MusicInfo m : tracks) {
+            if (query.isEmpty() || contains(m, query)) filtered.add(m);
+        }
+        renderTracks();
+    }
+
+    private boolean contains(MusicInfo m, String q) {
+        if (m.name != null && m.name.toLowerCase().contains(q)) return true;
+        if (m.singer != null && m.singer.toLowerCase().contains(q)) return true;
+        if (m.albumName() != null && m.albumName().toLowerCase().contains(q)) return true;
+        return false;
+    }
+
+    private void renderTracks() {
+        trackList.removeAllViews();
+        for (int i = 0; i < filtered.size(); i++) {
+            trackList.addView(buildTrackRow(filtered.get(i), i));
+            if (i < filtered.size() - 1) {
+                View divider = new View(this);
+                divider.setBackgroundColor(0x14FFFFFF);
+                trackList.addView(divider, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 1));
+            }
+        }
+    }
+
+    private View buildTrackRow(MusicInfo music, int index) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(20), dp(12), dp(20), dp(12));
+        row.setMinimumHeight(dp(76));
+
+        TextView idx = text(String.valueOf(index + 1), 13, MusicTokens.ON_SURFACE_VARIANT);
+        idx.setWidth(dp(28));
+        row.addView(idx);
+
+        // 封面 48
+        FrameLayout cover = new FrameLayout(this);
+        ImageView img = new ImageView(this);
+        img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        img.setBackground(rounded(0xFF2C2C2E, 8));
+        if (music.meta != null && music.meta.picUrl != null && !music.meta.picUrl.isEmpty()) {
+            try {
+                ImgUtil.load(this, music.meta.picUrl, dp(48), dp(48),
+                    new com.bumptech.glide.request.target.CustomTarget<android.graphics.drawable.Drawable>(dp(48), dp(48)) {
+                        @Override
+                        public void onResourceReady(android.graphics.drawable.Drawable resource,
+                            com.bumptech.glide.request.transition.Transition<? super android.graphics.drawable.Drawable> t) {
+                            img.setImageDrawable(resource);
+                        }
+                        @Override
+                        public void onLoadFailed(android.graphics.drawable.Drawable d) {
+                            img.setImageDrawable(null);
+                        }
+                        @Override
+                        public void onLoadCleared(android.graphics.drawable.Drawable d) {
+                            img.setImageDrawable(null);
+                        }
+                    });
+            } catch (Throwable e) {
+                img.setImageDrawable(null);
+            }
+        }
+        cover.addView(img, new FrameLayout.LayoutParams(dp(48), dp(48)));
+        LinearLayout.LayoutParams coverLp = new LinearLayout.LayoutParams(dp(48), dp(48));
+        coverLp.setMargins(0, 0, dp(12), 0);
+        row.addView(cover, coverLp);
+
+        LinearLayout info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+        TextView name = text(music.name, 15, MusicTokens.ON_SURFACE);
+        name.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+            android.graphics.Typeface.NORMAL));
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        info.addView(name);
+        TextView singer = text(music.singer, 12, MusicTokens.ON_SURFACE_VARIANT);
+        singer.setSingleLine(true);
+        singer.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        singer.setPadding(0, dp(3), 0, 0);
+        info.addView(singer);
+        row.addView(info, new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView duration = text(music.interval == null ? "" : music.interval, 12, MusicTokens.ON_SURFACE_VARIANT);
+        row.addView(duration);
+
+        row.setOnClickListener(v -> playTrack(music));
+        return row;
+    }
+
+    private void playAll() {
+        if (filtered.isEmpty()) {
+            Notify.show("当前没有可播放的歌曲");
+            return;
+        }
+        playTrack(filtered.get(0));
+    }
+
     private void playTrack(MusicInfo music) {
         List<String> enabledIds = store.enabledIds();
-        MusicSourceRecord source = null;
+        MusicSourceRecord src = null;
         for (String id : enabledIds) {
             for (MusicSourceRecord record : store.load()) {
                 if (record.id.equals(id) && record.supports(MusicSource.WY)) {
-                    source = record;
+                    src = record;
                     break;
                 }
             }
-            if (source != null) break;
+            if (src != null) break;
         }
-        if (source == null) {
+        if (src == null) {
             Notify.show("请先在设置页导入并启用支持网易云的音源");
             return;
         }
         statusText.setText("正在解析「" + music.name + "」…");
         Quality quality = music.meta == null || music.meta.bestQuality() == null
             ? Quality.K128 : music.meta.bestQuality();
-        manager.resolveWithSource(source.runtimeKey(), source.script, music, quality,
+        manager.resolveWithSource(src.runtimeKey(), src.script, music, quality,
             new MusicSourceManager.Callback<Map<String, Object>>() {
                 @Override
                 public void onResult(Map<String, Object> value) {
@@ -191,6 +440,25 @@ public class LeaderboardDetailActivity extends BaseActivity {
         super.onDestroy();
     }
 
+    private String categoryLabel() {
+        switch (kind == null ? "" : kind) {
+            case "playlist": return "歌单";
+            case "artist": return "艺人";
+            case "album": return "专辑";
+            default: return "排行榜";
+        }
+    }
+
+    private String platformLabel() {
+        switch (source == null ? "" : source) {
+            case "tx": return "QQ";
+            case "kg": return "酷狗";
+            case "kw": return "酷我";
+            case "wy": return "网易云";
+            default: return "平台";
+        }
+    }
+
     private TextView text(String str, float sp, int color) {
         TextView tv = new TextView(this);
         tv.setText(str);
@@ -199,59 +467,24 @@ public class LeaderboardDetailActivity extends BaseActivity {
         return tv;
     }
 
+    private TextView button(String label, int bgColor, int fgColor) {
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setTextSize(14f);
+        tv.setTextColor(fgColor);
+        tv.setGravity(Gravity.CENTER);
+        tv.setBackground(rounded(bgColor, 24));
+        return tv;
+    }
+
     private int dp(int v) {
         return ResUtil.dp2px(v);
     }
 
-    private class TrackAdapter extends RecyclerView.Adapter<TrackAdapter.VH> {
-        @Override
-        public VH onCreateViewHolder(ViewGroup parent, int viewType) {
-            LinearLayout row = new LinearLayout(parent.getContext());
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(20), dp(12), dp(20), dp(12));
-            return new VH(row);
-        }
-
-        @Override
-        public void onBindViewHolder(VH holder, int position) {
-            MusicInfo music = tracks.get(position);
-            LinearLayout row = holder.row;
-            row.removeAllViews();
-
-            TextView index = text(String.valueOf(position + 1), 13, MusicTokens.ON_SURFACE_VARIANT);
-            index.setWidth(dp(32));
-            row.addView(index);
-
-            LinearLayout info = new LinearLayout(row.getContext());
-            info.setOrientation(LinearLayout.VERTICAL);
-            TextView name = text(music.name, 15, MusicTokens.ON_SURFACE);
-            name.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
-                android.graphics.Typeface.NORMAL));
-            info.addView(name);
-            TextView singer = text(music.singer, 12, MusicTokens.ON_SURFACE_VARIANT);
-            singer.setPadding(0, dp(2), 0, 0);
-            info.addView(singer);
-            row.addView(info, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-            TextView duration = text(music.interval == null ? "" : music.interval, 12, MusicTokens.ON_SURFACE_VARIANT);
-            row.addView(duration);
-
-            row.setOnClickListener(v -> playTrack(music));
-        }
-
-        @Override
-        public int getItemCount() {
-            return tracks.size();
-        }
-
-        class VH extends RecyclerView.ViewHolder {
-            final LinearLayout row;
-            VH(LinearLayout row) {
-                super(row);
-                this.row = row;
-            }
-        }
+    private GradientDrawable rounded(int color, int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(radius));
+        return d;
     }
 }

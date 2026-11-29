@@ -27,6 +27,7 @@ import com.fongmi.android.tv.music.store.MusicSourceRecord;
 import com.fongmi.android.tv.music.store.MusicSourceStore;
 import com.fongmi.android.tv.music.play.MusicPlayer;
 import com.fongmi.android.tv.music.ui.DiscoveryPage;
+import com.fongmi.android.tv.music.ui.MiniPlayerBar;
 import com.fongmi.android.tv.music.ui.FloatingNavBar;
 import com.fongmi.android.tv.music.ui.LeaderboardCatalog;
 import com.fongmi.android.tv.music.ui.MusicTokens;
@@ -101,6 +102,15 @@ public class MusicActivity extends BaseActivity {
         navLp.bottomMargin = MusicTokens.dp(this, 10);
         root.addView(navBar, navLp);
 
+        // ★ 悬浮 mini player：恒定位置，底部导航上方
+        MiniPlayerBar miniPlayer = new MiniPlayerBar(this, () ->
+            startActivity(new Intent(this, MusicPlayActivity.class)));
+        FrameLayout.LayoutParams miniLp = new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, MusicTokens.dp(this, 64),
+            Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        miniLp.bottomMargin = MusicTokens.dp(this, MusicTokens.NAV_BAR_HEIGHT + 18);
+        root.addView(miniPlayer, miniLp);
+
         switchTab(0);
     }
 
@@ -113,23 +123,12 @@ public class MusicActivity extends BaseActivity {
         navBar.setSelected(index);
         contentContainer.removeAllViews();
         if (index == 0) {
-            // 发现 tab：搜索 + 排行榜
+            // 发现 tab：DiscoveryPage 自带标题 + 平台菜单 + 搜索框 + 排行榜 + 精选歌单
             LinearLayout wrap = new LinearLayout(this);
             wrap.setOrientation(LinearLayout.VERTICAL);
             wrap.setBackgroundColor(MusicTokens.SURFACE);
 
-            // 搜索入口（切换搜索页）
-            LinearLayout searchBar = new LinearLayout(this);
-            searchBar.setOrientation(LinearLayout.HORIZONTAL);
-            searchBar.setGravity(Gravity.CENTER_VERTICAL);
-            searchBar.setPadding(dp(16), dp(12), dp(16), dp(4));
-            TextView searchHint = text("搜索歌曲", 15, 0xFF8A8A8E);
-            searchBar.addView(searchHint, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            wrap.addView(searchBar);
-            searchBar.setOnClickListener(v -> showSearch());
-
-            DiscoveryPage page = new DiscoveryPage(this, this::openBoard);
+            DiscoveryPage page = new DiscoveryPage(this, this::openBoard, this::showSearch);
             wrap.addView(page.build(), new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
             contentContainer.addView(wrap, new FrameLayout.LayoutParams(
