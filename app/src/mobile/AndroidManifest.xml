@@ -77,20 +77,11 @@
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".music.MusicActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
 
-        <activity
-            android:name=".music.MusicPlayActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
 
-        <activity
-            android:name=".music.MusicPlaylistDetailActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
+
+
+
 
         <activity-alias
             android:name=".ui.activity.HomeActivityCurrent"

@@ -35,7 +35,6 @@ import com.fongmi.android.tv.following.FollowingSettings;
 import com.fongmi.android.tv.following.FollowingScheduler;
 import com.fongmi.android.tv.impl.Callback;
 import com.fongmi.android.tv.lab.LabActivity;
-import com.fongmi.android.tv.music.MusicActivity;
 import com.fongmi.android.tv.lab.LabConfig;
 import com.fongmi.android.tv.player.Source;
 import com.fongmi.android.tv.receiver.ShortcutReceiver;
@@ -306,7 +305,6 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
     private void initSideNav() {
         mBinding.sideNavOverlay.setOnClickListener(v -> hideSideNav());
         mBinding.sideVod.setOnClickListener(v -> onSideSection(0));
-        mBinding.sideMusic.setOnClickListener(v -> onSideSection(1));
         mBinding.sideRead.setOnClickListener(v -> onSideSection(2));
         // ★ 应用图标：镂空无底色，慢速向右（顺时针）旋转
         android.view.animation.RotateAnimation rotate = new android.view.animation.RotateAnimation(
@@ -324,8 +322,8 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
             // 视频（点播）= 当前 App 主页
             if (currentPosition != 0) change(0);
         } else if (section == 1) {
-            // 音乐模块
-            startActivity(new Intent(this, MusicActivity.class));
+            // 音乐版块：已回退到待开发状态
+            Notify.show("「音乐」版块待开发");
         } else {
             // 阅读 待开发
             Notify.show("「阅读」版块待开发");
