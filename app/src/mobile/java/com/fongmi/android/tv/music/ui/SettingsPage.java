@@ -524,7 +524,7 @@ public class SettingsPage {
         dlBtns.setOrientation(LinearLayout.HORIZONTAL);
         dlBtns.setPadding(dp(16), dp(4), dp(16), dp(8));
         dlBtns.addView(tonalButton("↺ 恢复默认", () -> {
-            prefs.edit().putString("download_dir", "/storage/emulated/0/Music/CyShineMusic").apply();
+            prefs.edit().putString("download_dir", "/storage/emulated/0/Music/AureMedia").apply();
             onChanged.run(); host.toast("已恢复默认下载位置");
         }), new LinearLayout.LayoutParams(0, -2, 1f));
         dlBtns.addView(tonalButton("💾 浏览U盘", () -> host.openFileBrowser("浏览U盘", true)),
@@ -556,13 +556,9 @@ public class SettingsPage {
         scanCard.addView(actionRow("＋", "添加扫描文件夹", null, "＋", () -> host.pickMusicScanDir()));
         // 仅扫描下载位置
         scanCard.addView(actionRow("🔄", "仅扫描下载位置", null, null, () -> {
+            // ★ 仅扫描下载位置：直接用下载目录（已解析为本地真实路径）
             String dd = prefs.getString("download_dir", "/storage/emulated/0/Music/AureMedia");
-            if (dd.startsWith("content://")) {
-                int cut = dd.indexOf(":", 10);
-                dd = cut > 0 ? dd.substring(0, cut) : "/storage/emulated/0/Music";
-            }
-            int slash = dd.lastIndexOf('/');
-            if (slash > 0) dd = dd.substring(0, slash);
+            if (dd.startsWith("content://")) dd = "/storage/emulated/0/Music/AureMedia";
             prefs.edit().putString("local_music_dirs", dd).apply();
             host.toast("已设为仅扫描下载位置");
             onChanged.run();
@@ -1006,8 +1002,17 @@ public class SettingsPage {
     }
     private int fileNamingIndex() { return prefs.getString("file_naming", "artist_title").equals("artist_title") ? 0 : 1; }
     private String downloadDirLabel() {
+        // ★ 显示当前下载目录（末尾两段）；SAF content:// 未解析时提示重新选择
         String s = prefs.getString("download_dir", "/storage/emulated/0/Music/AureMedia");
-        return s.contains("AureMedia") ? "Music/AureMedia" : "Music";
+        if (s.startsWith("content://")) return "请选择本地文件夹";
+        String[] parts = s.split("/");
+        StringBuilder out = new StringBuilder();
+        for (int i = Math.max(1, parts.length - 2); i < parts.length; i++) {
+            if (parts[i].isEmpty()) continue;
+            if (out.length() > 0) out.append("/");
+            out.append(parts[i]);
+        }
+        return out.length() > 0 ? out.toString() : s;
     }
 
     private String themeModeName() {

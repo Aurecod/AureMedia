@@ -4,13 +4,13 @@ import android.content.Context;
 import android.os.Environment;
 
 import com.fongmi.android.tv.App;
-import com.fongmi.android.tv.music.api.MusicPlayback;
 import com.fongmi.android.tv.music.model.MusicInfo;
 import com.fongmi.android.tv.music.model.MusicSource;
 import com.fongmi.android.tv.music.model.Quality;
+import com.fongmi.android.tv.music.play.MusicPlayback;
+import com.fongmi.android.tv.music.source.MusicSourceManager;
 import com.fongmi.android.tv.music.store.DownloadStore;
 import com.fongmi.android.tv.music.store.MusicSettings;
-import com.fongmi.android.tv.music.store.MusicSourceManager;
 import com.fongmi.android.tv.music.store.MusicSourceRecord;
 import com.fongmi.android.tv.music.store.MusicSourceStore;
 import com.fongmi.android.tv.utils.Notify;
@@ -35,19 +35,39 @@ import okhttp3.Response;
  */
 public final class MusicDownloader {
 
-    /** 下载目标目录：download_dir 为真实路径则用它，否则回退 App 专属音乐目录。 */
+    /** 下载目标目录：download_dir 为真实路径则用它；content:// 解析后使用；否则回退 App 专属音乐目录。 */
     public static File targetDir() {
         String dir = App.get().getSharedPreferences("music_prefs", Context.MODE_PRIVATE)
             .getString("download_dir", "");
-        if (dir != null && !dir.isEmpty() && !dir.startsWith("content://")
-                && new File(dir).isDirectory()) {
-            return new File(dir);
+        if (dir != null && dir.startsWith("content://")) {
+            String resolved = resolveContentDir(dir);
+            if (resolved != null) dir = resolved;
+        }
+        if (dir != null && !dir.isEmpty() && !dir.startsWith("content://")) {
+            File real = new File(dir);
+            if (real.isDirectory() || real.mkdirs()) return real;
         }
         File base = App.get().getExternalFilesDir(Environment.DIRECTORY_MUSIC);
         if (base == null) base = App.get().getFilesDir();
         File out = new File(base, "AureMedia");
         if (!out.isDirectory() && !out.mkdirs()) out = base;
         return out;
+    }
+
+    /** SAF tree 路径（primary:Music/AureMedia）→ 本地绝对路径。 */
+    private static String resolveContentDir(String uri) {
+        String path = uri.substring("content://".length());
+        int q = path.indexOf('/');
+        if (q >= 0) path = path.substring(q + 1);
+        if (path.isEmpty()) return null;
+        String doc = path.replaceFirst("^/", "");
+        int colon = doc.indexOf(':');
+        if (colon <= 0) return "/" + doc;
+        String volume = doc.substring(0, colon);
+        String sub = doc.substring(colon + 1);
+        String base = "primary".equals(volume) ? "/storage/emulated/0" : "/storage/" + volume;
+        if (sub.startsWith("/")) return base + sub;
+        return base + (sub.isEmpty() ? "" : "/" + sub);
     }
 
     /** 文件命名（file_naming）：artist_title（默认）/ title_artist。 */

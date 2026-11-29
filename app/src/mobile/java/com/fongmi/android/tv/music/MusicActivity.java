@@ -738,7 +738,9 @@ public class MusicActivity extends BaseActivity {
 
     private void onDownloadDirPicked(android.net.Uri uri) {
         if (uri == null) return; // 取消
-        String p = "content://" + uri.getEncodedPath();
+        // ★ SAF 选中的是 tree URI，必须解析成本地绝对路径，下载才能直接落盘
+        String real = resolveLocalRoot(uri);
+        String p = (real != null && !real.isEmpty()) ? real : "content://" + uri.getEncodedPath();
         getSharedPreferences("music_prefs", MODE_PRIVATE).edit()
             .putString("download_dir", p).apply();
         com.fongmi.android.tv.utils.Notify.show("下载目录已切换");
