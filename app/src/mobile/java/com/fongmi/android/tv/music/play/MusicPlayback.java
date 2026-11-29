@@ -10,13 +10,15 @@ import com.fongmi.android.tv.music.store.MusicSourceRecord;
 import com.fongmi.android.tv.music.store.MusicSourceStore;
 import com.fongmi.android.tv.utils.Notify;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
  * ★ 共享播放启动器 —— 解析（lx 音源 resolve）+ 播放（headers 注入）。
- * 供 MusicActivity / MusicPlayActivity（队列切歌）复用，对齐 CyShineMusic playFromMusic。
+ * 对齐 CyShineMusic playFromMusic / useFirstAvailable：
+ * 质量降级（kQualityRank 好→差）× 多启用音源遍历，逐个尝试直到成功。
  */
 public final class MusicPlayback {
 
@@ -27,7 +29,7 @@ public final class MusicPlayback {
     private MusicPlayback() {}
 
     /**
-     * 解析并播放一首歌（启用音源中找支持该平台的，逐音源降级）。
+     * 解析并播放一首歌（启用音源中找支持该平台的，逐质量降级 + 逐音源降级）。
      */
     private static Quality qualityFor(Context ctx, MusicInfo music) {
         String q = com.fongmi.android.tv.music.store.MusicSettings.get(ctx).playQuality();
@@ -46,71 +48,118 @@ public final class MusicPlayback {
 
     public static void play(Context ctx, MusicInfo music, OnStarted onStarted) {
         MusicSourceStore store = new MusicSourceStore(ctx);
-        MusicSourceManager manager = new MusicSourceManager();
-        List<String> enabledIds = store.enabledIds();
-        MusicSourceRecord source = null;
-        for (String id : enabledIds) {
+        List<MusicSourceRecord> sources = new ArrayList<>();
+        for (String id : store.enabledIds()) {
             for (MusicSourceRecord record : store.load()) {
                 if (record.id.equals(id) && record.supports(music.source)) {
-                    source = record;
+                    sources.add(record);
                     break;
                 }
             }
-            if (source != null) break;
         }
-        if (source == null) {
+        if (sources.isEmpty()) {
             Notify.show("请先在设置页导入并启用支持" + music.source.getLabel() + "的音源");
             return;
         }
-        Quality quality = qualityFor(ctx, music);
-        // ★ 解析埋点（原版 AppLogger.write('music-source', …)）
+        Quality preferred = qualityFor(ctx, music);
+        List<Quality> candidates = qualityCandidates(sources, music.source, preferred);
+        final List<Object[]> attempts = new ArrayList<>();
+        for (Quality q : candidates) {
+            for (MusicSourceRecord s : sources) attempts.add(new Object[]{s, q});
+        }
+        final MusicSourceManager manager = new MusicSourceManager();
+        final int[] idx = {0};
+        final List<String> errors = new ArrayList<>();
+        tryResolve(ctx, manager, attempts, idx, errors, music, onStarted);
+    }
+
+    /** 质量候选：kQualityRank 好→差，从 preferred 起只保留源支持项；全空则兜底 preferred。 */
+    private static List<Quality> qualityCandidates(List<MusicSourceRecord> sources,
+                                                   MusicSource source, Quality preferred) {
+        List<Quality> candidates = new ArrayList<>();
+        int start = preferred == null ? Quality.RANK.size() - 1 : Math.max(0, preferred.rank());
+        for (int i = start; i < Quality.RANK.size(); i++) {
+            Quality q = Quality.RANK.get(i);
+            for (MusicSourceRecord s : sources) {
+                if (s.qualitiesFor(source).contains(q)) {
+                    candidates.add(q);
+                    break;
+                }
+            }
+        }
+        if (candidates.isEmpty()) candidates.add(preferred == null ? Quality.K128 : preferred);
+        return candidates;
+    }
+
+    /** 回退尝试：attempts = 质量降级 × 多源，顺序尝试，第一个成功即播放。 */
+    private static void tryResolve(Context ctx, MusicSourceManager manager, List<Object[]> attempts,
+                                   int[] idx, List<String> errors, MusicInfo music, OnStarted onStarted) {
+        if (idx[0] >= attempts.size()) {
+            String msg = errors.isEmpty() ? "音源解析失败" : errors.get(errors.size() - 1);
+            com.fongmi.android.tv.music.MusicDiag.resolveError(
+                music.source == null ? "wy" : music.source.getCode(), music.id,
+                "all sources failed: " + msg);
+            Notify.show(msg);
+            return;
+        }
+        Object[] attempt = attempts.get(idx[0]);
+        MusicSourceRecord source = (MusicSourceRecord) attempt[0];
+        Quality quality = (Quality) attempt[1];
         com.fongmi.android.tv.music.MusicDiag.resolveStart(
-            music.source == null ? "wy" : music.source.getCode(), music.id, quality == null ? "?" : String.valueOf(quality.name()));
+            music.source == null ? "wy" : music.source.getCode(), music.id,
+            quality == null ? "?" : String.valueOf(quality.name()));
         manager.resolveWithSource(source.runtimeKey(), source.script, music, quality,
             new MusicSourceManager.Callback<Map<String, Object>>() {
                 @Override
                 public void onResult(Map<String, Object> value) {
                     String url = value.get("url") == null ? "" : String.valueOf(value.get("url"));
                     if (url.isEmpty()) {
-                        com.fongmi.android.tv.music.MusicDiag.resolveError(
-                            music.source == null ? "wy" : music.source.getCode(), music.id, "empty url");
-                        Notify.show("音源没有返回播放地址");
+                        errors.add("音源没有返回播放地址");
+                        idx[0]++;
+                        tryResolve(ctx, manager, attempts, idx, errors, music, onStarted);
                         return;
                     }
-                    com.fongmi.android.tv.music.MusicDiag.resolveOk(music.source == null ? "wy" : music.source.getCode(), music.id, url);
-                    // 队列维护：若该歌不在当前队列则置为单曲队列，否则定位
-                    List<MusicInfo> q = MusicPlayer.get().getQueue();
-                    int idx = -1;
-                    for (int i = 0; i < q.size(); i++) {
-                        MusicInfo m = q.get(i);
-                        if (m.id == music.id && m.source == music.source) { idx = i; break; }
-                    }
-                    if (idx >= 0) {
-                        MusicPlayer.get().setQueueIndex(idx);
-                    } else {
-                        boolean replaceQueue = com.fongmi.android.tv.music.store.MusicSettings.get(ctx).replaceQueueOnPlay();
-                        java.util.List<MusicInfo> qq = MusicPlayer.get().getQueue();
-                        if (replaceQueue || qq.isEmpty()) {
-                            java.util.List<MusicInfo> single = new java.util.ArrayList<>();
-                            single.add(music);
-                            MusicPlayer.get().setQueue(single, 0);
-                        } else {
-                            // 追加到队尾（replace_queue=false：播放歌曲不替换列表）
-                            MusicPlayer.get().addToQueue(music);
-                            MusicPlayer.get().setQueueIndex(qq.size());
-                        }
-                    }
-                    MusicPlayer.get().play(url, headersFor(music.source), music.name, music.singer, music);
-                    if (onStarted != null) onStarted.onStarted();
+                    com.fongmi.android.tv.music.MusicDiag.resolveOk(
+                        music.source == null ? "wy" : music.source.getCode(), music.id, url);
+                    playResolved(ctx, music, url, onStarted);
                 }
 
                 @Override
                 public void onError(String code, String message) {
-                    com.fongmi.android.tv.music.MusicDiag.resolveError(
-                        music.source == null ? "wy" : music.source.getCode(), music.id, message);
-                    Notify.show(message);
+                    errors.add(message == null ? code : message);
+                    idx[0]++;
+                    tryResolve(ctx, manager, attempts, idx, errors, music, onStarted);
                 }
             });
+    }
+
+    private static void playResolved(Context ctx, MusicInfo music, String url, OnStarted onStarted) {
+        List<MusicInfo> q = MusicPlayer.get().getQueue();
+        int idx = -1;
+        for (int i = 0; i < q.size(); i++) {
+            MusicInfo m = q.get(i);
+            if (m.id == music.id && m.source == music.source) {
+                idx = i;
+                break;
+            }
+        }
+        if (idx >= 0) {
+            MusicPlayer.get().setQueueIndex(idx);
+        } else {
+            boolean replaceQueue = com.fongmi.android.tv.music.store.MusicSettings.get(ctx).replaceQueueOnPlay();
+            java.util.List<MusicInfo> qq = MusicPlayer.get().getQueue();
+            if (replaceQueue || qq.isEmpty()) {
+                java.util.List<MusicInfo> single = new ArrayList<>();
+                single.add(music);
+                MusicPlayer.get().setQueue(single, 0);
+            } else {
+                // 追加到队尾（replace_queue=false：播放歌曲不替换列表）
+                MusicPlayer.get().addToQueue(music);
+                MusicPlayer.get().setQueueIndex(qq.size());
+            }
+        }
+        MusicPlayer.get().play(url, headersFor(music.source), music.name, music.singer, music);
+        if (onStarted != null) onStarted.onStarted();
     }
 
     /** 平台 Referer/UA（对齐 CyShineMusic musicUrlResolver 平台头）。 */

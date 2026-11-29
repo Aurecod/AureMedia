@@ -150,6 +150,7 @@ public final class MusicSourceManager {
                     if (done[0]) return;
                     done[0] = true;
                     bridge.dispose();
+                    loadedSourceKey = null;
                     callback.onError("TIMEOUT", "音源初始化超时");
                     finish();
                 });
@@ -203,6 +204,7 @@ public final class MusicSourceManager {
             if (done[0]) return;
             done[0] = true;
             bridge.dispose();
+            loadedSourceKey = null;
             callback.onError("TIMEOUT", "音源解析超时");
             finish();
         });
@@ -486,5 +488,7 @@ public final class MusicSourceManager {
     private void finish() {
         running = false;
         drain();
+    }
+}
     }
 }
