@@ -69,7 +69,12 @@ public class MusicPlayActivity extends BaseActivity {
                 loadLyric();
             }
             @Override
-            public void onError(String message) { playerView.setPlaying(false); }
+            public void onError(String message) {
+                playerView.setPlaying(false);
+                // ★ 展示播放失败原因（对齐原版 SnackBar 错误提示）
+                com.fongmi.android.tv.utils.Notify.show(
+                    message == null || message.isEmpty() ? "播放失败" : message);
+            }
             @Override
             public void onQueueChanged() { }
             @Override

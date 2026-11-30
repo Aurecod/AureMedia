@@ -47,6 +47,20 @@ public final class MusicPlayback {
     }
 
     public static void play(Context ctx, MusicInfo music, OnStarted onStarted) {
+        // 手动播放：重置失败预算（对齐原版 playFromMusic 清失败预算）
+        MusicPlayer.get().resetFailureBudget();
+        playInternal(ctx, music, onStarted);
+    }
+
+    /** 自动重试：重新解析当前曲目（不重置预算，供 MusicPlayer 错误恢复回调）。 */
+    public static void retry(Context ctx) {
+        MusicInfo cur = MusicPlayer.get().getCurrentMusic();
+        if (cur != null) playInternal(ctx, cur, null);
+    }
+
+    private static void playInternal(Context ctx, MusicInfo music, OnStarted onStarted) {
+        // 注入错误恢复回调：播放失败 → 重新解析（换源/降质/URL 刷新）
+        MusicPlayer.get().setRetryCallback(() -> retry(com.fongmi.android.tv.App.get()));
         MusicSourceStore store = new MusicSourceStore(ctx);
         List<MusicSourceRecord> sources = new ArrayList<>();
         for (String id : store.enabledIds()) {

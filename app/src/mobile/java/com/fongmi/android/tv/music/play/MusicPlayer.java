@@ -1,5 +1,9 @@
 package com.fongmi.android.tv.music.play;
 
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.net.Uri;
 
 import androidx.media3.common.MediaItem;
@@ -56,6 +60,19 @@ public final class MusicPlayer {
     private long sleepStartMs;
     private long sleepDurationMs;
 
+    // ★ 错误恢复（对齐 CyShineMusic _handlePlaybackError / _scheduleNetworkResume / _armStallRecovery）
+    private Runnable retryCallback;                 // 重新解析当前曲目（MusicPlayback 注入）
+    private final android.os.Handler retryHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable networkRetryRunnable;
+    private int consecutiveFailures;                 // 连续失败计数（跳曲/停止预算）
+    private boolean networkWait;                     // 是否在等网络恢复
+    private long stallStartMs;                       // 缓冲开始（卡顿恢复）
+    private boolean stallSoftRecovered;              // 本曲是否已软恢复过
+    private String lastErrorMsg;
+    private ConnectivityManager connectivityManager;
+    private ConnectivityManager.NetworkCallback networkCallback;
+    private boolean networkRegistered;
+
     private MusicPlayer() {
         boolean allowMix = com.fongmi.android.tv.music.store.MusicSettings.get(App.get()).allowMix();
         androidx.media3.common.AudioAttributes.Builder aa = new androidx.media3.common.AudioAttributes.Builder()
@@ -83,14 +100,35 @@ public final class MusicPlayer {
                 boolean loading = state == Player.STATE_BUFFERING;
                 boolean ended = state == Player.STATE_ENDED;
                 for (Listener l : listeners) l.onState(player.isPlaying(), loading, ended);
-                // ★ 智能过渡（groove_shift_enabled）：播完立即推进队列，不留空档
+                // ★ 卡顿恢复（对齐 _armStallRecovery）：播放中进入 buffering 起 12s 计时，
+                // 超时先软恢复（pause+play），再失败则走重试链。
+                if (loading && player.isPlaying()) {
+                    if (stallStartMs == 0) stallStartMs = System.currentTimeMillis();
+                    if (System.currentTimeMillis() - stallStartMs >= 12000) {
+                        stallStartMs = System.currentTimeMillis();
+                        if (!stallSoftRecovered) {
+                            stallSoftRecovered = true;
+                            com.fongmi.android.tv.music.MusicDiag.playbackError("stall recovery (soft)");
+                            try { player.pause(); } catch (Throwable ignored) { }
+                            try { player.play(); } catch (Throwable ignored) { }
+                        } else {
+                            // 二次卡顿 → 交给重试链（网络错误停留本曲等待，其余重新解析）
+                            stallSoftRecovered = false;
+                            handlePlaybackFailure("播放卡顿，尝试切换音源", true);
+                        }
+                    }
+                } else if (!loading) {
+                    stallStartMs = 0;
+                    stallSoftRecovered = false;
+                }
                 if (ended) advance();
             }
 
             @Override
             public void onPlayerError(PlaybackException error) {
-                String msg = error.getMessage() == null ? "播放失败" : error.getMessage();
-                for (Listener l : listeners) l.onError(msg);
+                handlePlaybackFailure(
+                    error.getMessage() == null ? "播放失败" : error.getMessage(),
+                    isNetworkError(error));
             }
         });
         // 蓝牙歌词 MediaSessionCompat（androidx.media，推 android.media.metadata.LYRICS）
@@ -296,9 +334,12 @@ public final class MusicPlayer {
         return player.getCurrentMediaItem() != null;
     }
 
-    /** 宿主驱动进度轮询（每 500ms）。 */
+    /** 宿主驱动进度轮询（每 500ms）。播放真正前进时重置失败预算。 */
     public void pollPosition() {
         long position = getPosition();
+        if (position > lastPosition && player.isPlaying()) {
+            resetFailureBudget();
+        }
         if (position != lastPosition) {
             lastPosition = position;
             for (Listener l : listeners) l.onPosition(position, getDuration());
@@ -307,5 +348,135 @@ public final class MusicPlayer {
 
     public void release() {
         player.release();
+    }
+
+    // ---- 错误恢复（对齐 CyShineMusic） ----
+
+    /** 供 MusicPlayback 注入：重新解析当前曲目（换源/降质/URL 刷新）。 */
+    public void setRetryCallback(Runnable callback) {
+        this.retryCallback = callback;
+    }
+
+    private void handlePlaybackFailure(String msg, boolean network) {
+        consecutiveFailures++;
+        lastErrorMsg = msg;
+        String full = msg + " [network=" + network + ", failures=" + consecutiveFailures + "]";
+        com.fongmi.android.tv.music.MusicDiag.playbackError(full);
+        for (Listener l : listeners) l.onError(msg);
+        if (network) {
+            // 网络错误：停留本曲，15s 重试 + 网络恢复续播（对齐 _scheduleNetworkResume）
+            String netMsg = "网络不可用，请检查网络后重试";
+            lastErrorMsg = netMsg;
+            for (Listener l : listeners) l.onError(netMsg);
+            networkWait = true;
+            scheduleNetworkRetry();
+            startNetworkMonitoring();
+            return;
+        }
+        // 非网络错误：连续失败 ≤3 次内重新解析（换源/降质），否则停止并提示
+        if (consecutiveFailures <= 3 && retryCallback != null) {
+            retryCallback.run();
+        } else {
+            stopNetworkMonitoring();
+            com.fongmi.android.tv.utils.Notify.show(msg + "（已重试 " + consecutiveFailures + " 次）");
+        }
+    }
+
+    private void retryPlayback() {
+        networkWait = false;
+        if (retryCallback != null) {
+            retryCallback.run();
+        } else {
+            try { player.prepare(); player.play(); } catch (Throwable ignored) { }
+        }
+    }
+
+    private void scheduleNetworkRetry() {
+        retryHandler.removeCallbacks(networkRetryRunnable);
+        networkRetryRunnable = () -> {
+            if (isNetworkAvailable()) {
+                retryPlayback();
+            } else {
+                scheduleNetworkRetry();
+            }
+        };
+        retryHandler.postDelayed(networkRetryRunnable, 15000);
+    }
+
+    private void startNetworkMonitoring() {
+        if (networkRegistered) return;
+        try {
+            if (connectivityManager == null) {
+                connectivityManager = (ConnectivityManager) App.get().getSystemService(
+                    android.content.Context.CONNECTIVITY_SERVICE);
+            }
+            if (connectivityManager == null) return;
+            networkCallback = new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(Network network) {
+                    // 网络恢复 → 续播
+                    retryHandler.post(() -> {
+                        if (networkWait) retryPlayback();
+                        stopNetworkMonitoring();
+                    });
+                }
+            };
+            NetworkRequest request = new NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                .build();
+            connectivityManager.registerNetworkCallback(request, networkCallback);
+            networkRegistered = true;
+        } catch (Throwable ignored) { }
+    }
+
+    private void stopNetworkMonitoring() {
+        try {
+            if (networkRegistered && connectivityManager != null && networkCallback != null) {
+                connectivityManager.unregisterNetworkCallback(networkCallback);
+            }
+        } catch (Throwable ignored) { }
+        networkRegistered = false;
+        networkCallback = null;
+    }
+
+    private boolean isNetworkAvailable() {
+        try {
+            if (connectivityManager == null) {
+                connectivityManager = (ConnectivityManager) App.get().getSystemService(
+                    android.content.Context.CONNECTIVITY_SERVICE);
+            }
+            if (connectivityManager == null) return false;
+            Network network = connectivityManager.getActiveNetwork();
+            if (network == null) return false;
+            NetworkCapabilities caps = connectivityManager.getNetworkCapabilities(network);
+            return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** ExoPlayer 错误是否网络类（对齐 _networkFailurePattern / BASS noNetwork/timeout）。 */
+    private boolean isNetworkError(PlaybackException error) {
+        int code = error.errorCode;
+        if (code == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
+            || code == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+            || code == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
+            || code == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND
+            || code == PlaybackException.ERROR_CODE_IO_UNSPECIFIED) {
+            return true;
+        }
+        String m = error.getMessage() == null ? "" : error.getMessage().toLowerCase();
+        return m.contains("failed to connect") || m.contains("network is unreachable")
+            || m.contains("timeout") || m.contains("timed out") || m.contains("unreachable")
+            || m.contains("refused") || m.contains("no route to host") || m.contains("unknownhost");
+    }
+
+    /** 重置连续失败预算（播放真正前进时调用，对齐 _recordPlaybackProgress）。 */
+    public void resetFailureBudget() {
+        consecutiveFailures = 0;
+        networkWait = false;
+        stopNetworkMonitoring();
     }
 }
