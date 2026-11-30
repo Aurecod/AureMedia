@@ -18,7 +18,6 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import io.flutter.plugin.common.PluginRegistry.Registrar
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 
 /**
@@ -69,12 +68,6 @@ class ExoBassPlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Even
         private const val STATE_COMPLETED = "completed"
         private const val STATE_ERROR = "error"
         private const val POSITION_UPDATE_MS = 200L
-
-        @JvmStatic
-        fun registerWith(registrar: Registrar) {
-            val plugin = ExoBassPlayerPlugin()
-            plugin.onAttachedToEngine(registrar.context(), registrar.messenger())
-        }
     }
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -152,7 +145,7 @@ class ExoBassPlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Even
 
             override fun onPlayerError(error: PlaybackException) {
                 processingState = STATE_ERROR
-                val map = snapshot()
+                val map = snapshot().toMutableMap()
                 map["event"] = "error"
                 map["errorCode"] = error.errorCode
                 map["errorMessage"] = error.message ?: "ExoPlayer error"
