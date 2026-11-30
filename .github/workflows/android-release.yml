@@ -198,8 +198,24 @@ jobs:
         run: |
           flutter pub get
           # flutter.sdk 来自 subosito/flutter-action 的 FLUTTER_ROOT；flutter build aar 自动生成 .android/（模块项目）
-          # --output 是项目级目录：flutter tool 在其下追加 host/outputs/repo；AureMedia 的 settings.gradle 用 $rootDir/Aure_Music/build/host/outputs/repo
-          flutter build aar --no-tree-shake-icons --output build
+          # module 项目：repo 实际在 <output>/host/outputs/repo；AureMedia settings.gradle 用 $rootDir/Aure_Music/build/host/outputs/repo
+          flutter build aar --no-tree-shake-icons --output build -v || {
+            echo "::error title=flutter build aar failed::flutter build aar exited non-zero"; exit 1; }
+
+      - name: Verify Flutter AAR repo
+        working-directory: Aure_Music
+        run: |
+          set -uo pipefail
+          echo "=== build/ dirs (depth 5) ==="
+          find build -maxdepth 5 -type d 2>/dev/null | sort | head -60 || true
+          echo "=== .aar/.pom produced (excluding .dart_tool) ==="
+          find . \( -name '*.aar' -o -name '*.pom' \) 2>/dev/null | grep -v '\.dart_tool/' | head -60 || true
+          echo "=== expected repo: build/host/outputs/repo ==="
+          if [ -d build/host/outputs/repo ]; then
+            find build/host/outputs/repo -maxdepth 6 -type f | head -60
+          else
+            echo "MISSING: build/host/outputs/repo"
+          fi
 
       # Chaquopy pins buildPython to 3.10 (chaquo/build.gradle) and fails on a
       # different interpreter, so 3.10 must be the python3 on PATH for Gradle.
@@ -287,8 +303,24 @@ jobs:
         run: |
           flutter pub get
           # flutter.sdk 来自 subosito/flutter-action 的 FLUTTER_ROOT；flutter build aar 自动生成 .android/（模块项目）
-          # --output 是项目级目录：flutter tool 在其下追加 host/outputs/repo；AureMedia 的 settings.gradle 用 $rootDir/Aure_Music/build/host/outputs/repo
-          flutter build aar --no-tree-shake-icons --output build
+          # module 项目：repo 实际在 <output>/host/outputs/repo；AureMedia settings.gradle 用 $rootDir/Aure_Music/build/host/outputs/repo
+          flutter build aar --no-tree-shake-icons --output build -v || {
+            echo "::error title=flutter build aar failed::flutter build aar exited non-zero"; exit 1; }
+
+      - name: Verify Flutter AAR repo
+        working-directory: Aure_Music
+        run: |
+          set -uo pipefail
+          echo "=== build/ dirs (depth 5) ==="
+          find build -maxdepth 5 -type d 2>/dev/null | sort | head -60 || true
+          echo "=== .aar/.pom produced (excluding .dart_tool) ==="
+          find . \( -name '*.aar' -o -name '*.pom' \) 2>/dev/null | grep -v '\.dart_tool/' | head -60 || true
+          echo "=== expected repo: build/host/outputs/repo ==="
+          if [ -d build/host/outputs/repo ]; then
+            find build/host/outputs/repo -maxdepth 6 -type f | head -60
+          else
+            echo "MISSING: build/host/outputs/repo"
+          fi
 
       # Chaquopy pins buildPython to 3.10 (chaquo/build.gradle) and fails on a
       # different interpreter, so 3.10 must be the python3 on PATH for Gradle.
