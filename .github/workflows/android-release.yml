@@ -198,8 +198,8 @@ jobs:
         run: |
           flutter pub get
           # flutter.sdk 来自 subosito/flutter-action 的 FLUTTER_ROOT；flutter build aar 自动生成 .android/（模块项目）
-          # --output 是 repo 根，实际 AAR 在 <output>/outputs/repo；AureMedia 的 settings.gradle 用 $rootDir/Aure_Music/build/host/outputs/repo
-          flutter build aar --no-tree-shake-icons --output build/host
+          # --output 是项目级目录：flutter tool 在其下追加 host/outputs/repo；AureMedia 的 settings.gradle 用 $rootDir/Aure_Music/build/host/outputs/repo
+          flutter build aar --no-tree-shake-icons --output build
 
       # Chaquopy pins buildPython to 3.10 (chaquo/build.gradle) and fails on a
       # different interpreter, so 3.10 must be the python3 on PATH for Gradle.
@@ -287,8 +287,8 @@ jobs:
         run: |
           flutter pub get
           # flutter.sdk 来自 subosito/flutter-action 的 FLUTTER_ROOT；flutter build aar 自动生成 .android/（模块项目）
-          # --output 是 repo 根，实际 AAR 在 <output>/outputs/repo；AureMedia 的 settings.gradle 用 $rootDir/Aure_Music/build/host/outputs/repo
-          flutter build aar --no-tree-shake-icons --output build/host
+          # --output 是项目级目录：flutter tool 在其下追加 host/outputs/repo；AureMedia 的 settings.gradle 用 $rootDir/Aure_Music/build/host/outputs/repo
+          flutter build aar --no-tree-shake-icons --output build
 
       # Chaquopy pins buildPython to 3.10 (chaquo/build.gradle) and fails on a
       # different interpreter, so 3.10 must be the python3 on PATH for Gradle.
