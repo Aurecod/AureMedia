@@ -125,6 +125,7 @@ public class MusicPlatformApi {
         if (item == null) return null;
         JSONObject file = item.optJSONObject("file");
         String songMid = item.optString("mid", "");
+        String songIdNum = item.optString("id", "");
         String mediaMid = file == null ? "" : file.optString("media_mid", "");
         if (file == null || songMid.isEmpty() || mediaMid.isEmpty()) return null;
         JSONObject album = item.optJSONObject("album");
@@ -141,14 +142,16 @@ public class MusicPlatformApi {
 
         MusicMeta meta = new MusicMeta();
         meta.songId = songMid;
-        meta.metaId = songMid;
+        meta.metaId = songIdNum.isEmpty() ? songMid : songIdNum;
+        meta.strMediaMid = mediaMid;
         meta.albumName = albumName;
         meta.albumId = albumMid;
         meta.picUrl = albumMid.isEmpty() ? null
             : "https://y.gtimg.cn/music/photo_new/T002R500x500M000" + albumMid + ".jpg";
         meta.qualitys = qualitys;
         Map<String, Object> raw = new HashMap<>();
-        raw.put("songId", songMid);
+        raw.put("songId", songIdNum.isEmpty() ? songMid : songIdNum);
+        raw.put("songmid", songMid);
         raw.put("albumName", albumName);
         raw.put("strMediaMid", mediaMid);
         raw.put("albumMid", albumMid);
@@ -238,13 +241,16 @@ public class MusicPlatformApi {
         String hash = firstNonEmpty(audioInfo, "hash");
         if (hash.isEmpty()) hash = firstNonEmpty(item, "hash", "FileHash");
         if (hash.isEmpty()) return null;
+        // ★ kg：songId=Audioid（原版）、hash=FileHash。Audioid 为 id，hash 供脚本 resolve。
+        String audioId = firstNonEmpty(audioInfo, "audioid", "Audioid", "song_id", "songId");
+        if (audioId.isEmpty()) audioId = hash;
         JSONObject albumInfo = item.optJSONObject("album_info");
         JSONObject authors = item.optJSONObject("authors");
         JSONArray singers = item.optJSONArray("singer");
         JSONArray authorName = item.optJSONArray("author_name");
 
         MusicInfo info = new MusicInfo();
-        info.id = hash;
+        info.id = audioId;
         info.name = item.optString("songname", item.optString("songName", ""));
         info.singer = kgSinger(singers, authorName, authors);
         info.source = com.fongmi.android.tv.music.model.MusicSource.KG;
@@ -254,8 +260,9 @@ public class MusicPlatformApi {
         String albumName = albumInfo == null ? "" : albumInfo.optString("album_name", "");
         String picUrl = item.optString("img", "");
         MusicMeta meta = new MusicMeta();
-        meta.songId = hash;
-        meta.metaId = hash;
+        meta.songId = audioId;
+        meta.metaId = null;
+        meta.hash = hash;
         meta.albumName = albumName;
         meta.picUrl = picUrl.isEmpty() ? null : picUrl;
         meta.albumId = albumId;
@@ -365,7 +372,7 @@ public class MusicPlatformApi {
 
         MusicMeta meta = new MusicMeta();
         meta.songId = rid;
-        meta.metaId = rid;
+        meta.metaId = null;
         meta.albumName = item.optString("album", "");
         meta.picUrl = item.optString("pic", "");
         List<QualityOption> qualitys = new ArrayList<>();
@@ -441,7 +448,7 @@ public class MusicPlatformApi {
 
         MusicMeta meta = new MusicMeta();
         meta.songId = songId;
-        meta.metaId = songId;
+        meta.metaId = null;
         meta.copyrightId = copyrightId;
         meta.albumName = item.optString("album", "");
         meta.albumId = item.opt("albumId");
@@ -633,7 +640,7 @@ public class MusicPlatformApi {
         JSONObject album = item.optJSONObject("album");
         MusicMeta meta = new MusicMeta();
         meta.songId = id;
-        meta.metaId = id;
+        meta.metaId = null;
         meta.albumName = album == null ? "" : album.optString("name", "");
         meta.albumId = album == null ? "" : album.optString("id", "");
         meta.picUrl = album == null ? "" : qsImageUrl(album.opt("url_cover"));
