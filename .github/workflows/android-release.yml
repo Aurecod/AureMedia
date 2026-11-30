@@ -210,17 +210,16 @@ jobs:
       - name: Verify Flutter AAR repo
         working-directory: Aure_Music
         run: |
-          set -uo pipefail
-          echo "=== build/ dirs (depth 5) ==="
-          find build -maxdepth 5 -type d 2>/dev/null | sort | head -60 || true
-          echo "=== .aar/.pom produced (excluding .dart_tool) ==="
-          find . \( -name '*.aar' -o -name '*.pom' \) 2>/dev/null | grep -v '\.dart_tool/' | head -60 || true
-          echo "=== expected repo: build/host/outputs/repo ==="
-          if [ -d build/host/outputs/repo ]; then
-            find build/host/outputs/repo -maxdepth 6 -type f | head -60
-          else
-            echo "MISSING: build/host/outputs/repo"
+          set -euo pipefail
+          REPO="build/host/outputs/repo"
+          if [ ! -d "$REPO" ]; then
+            echo "::error title=AAR repo missing::$REPO not found"
+            exit 1
           fi
+          echo "=== flutter_release / flutter_debug artifacts ==="
+          find "$REPO/com/auremedia/music" -name '*.aar' -o -name '*.pom' 2>/dev/null | sort
+          echo "=== artifact count by group ==="
+          find "$REPO" -name '*.pom' 2>/dev/null | sed "s|^$REPO/||; s|/[^/]*/[^/]*/[^/]*$||" | sort | uniq -c | sort -rn
 
       # Chaquopy pins buildPython to 3.10 (chaquo/build.gradle) and fails on a
       # different interpreter, so 3.10 must be the python3 on PATH for Gradle.
@@ -320,17 +319,16 @@ jobs:
       - name: Verify Flutter AAR repo
         working-directory: Aure_Music
         run: |
-          set -uo pipefail
-          echo "=== build/ dirs (depth 5) ==="
-          find build -maxdepth 5 -type d 2>/dev/null | sort | head -60 || true
-          echo "=== .aar/.pom produced (excluding .dart_tool) ==="
-          find . \( -name '*.aar' -o -name '*.pom' \) 2>/dev/null | grep -v '\.dart_tool/' | head -60 || true
-          echo "=== expected repo: build/host/outputs/repo ==="
-          if [ -d build/host/outputs/repo ]; then
-            find build/host/outputs/repo -maxdepth 6 -type f | head -60
-          else
-            echo "MISSING: build/host/outputs/repo"
+          set -euo pipefail
+          REPO="build/host/outputs/repo"
+          if [ ! -d "$REPO" ]; then
+            echo "::error title=AAR repo missing::$REPO not found"
+            exit 1
           fi
+          echo "=== flutter_release / flutter_debug artifacts ==="
+          find "$REPO/com/auremedia/music" -name '*.aar' -o -name '*.pom' 2>/dev/null | sort
+          echo "=== artifact count by group ==="
+          find "$REPO" -name '*.pom' 2>/dev/null | sed "s|^$REPO/||; s|/[^/]*/[^/]*/[^/]*$||" | sort | uniq -c | sort -rn
 
       # Chaquopy pins buildPython to 3.10 (chaquo/build.gradle) and fails on a
       # different interpreter, so 3.10 must be the python3 on PATH for Gradle.
