@@ -1,0 +1,33 @@
+plugins {
+    id 'com.android.library'
+    id 'kotlin-android'
+}
+
+group = 'com.auremedia.bass_player'
+version = '0.1.0'
+
+android {
+    namespace = 'com.auremedia.bass_player'
+    compileSdk = 35
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = JavaVersion.VERSION_17.toString()
+    }
+
+    defaultConfig {
+        minSdk = 24
+    }
+}
+
+dependencies {
+    // ★ BASS → ExoPlayer：改用 fongmi fork 的 media3（与 AureMedia 一致，避免依赖冲突）
+    implementation 'androidx.media3:media3-exoplayer:1.11.0-alpha01-fongmi'
+    implementation 'androidx.media3:media3-datasource:1.11.0-alpha01-fongmi'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20180813'
+}

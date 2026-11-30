@@ -20,6 +20,8 @@ dependencyResolutionManagement {
         google()
         flatDir { dirs "$rootDir/app/libs" }
         maven { url = "https://jitpack.io" }
+        // ★ flutter_music 模块 AAR（flutter build aar 产物），音乐版块嵌入栖弦
+        maven { url = uri("$rootDir/Aure_Music/build/host/outputs/repo") }
     }
 }
 

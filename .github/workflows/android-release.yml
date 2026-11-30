@@ -186,6 +186,19 @@ jobs:
           java-version: "21"
           cache: gradle
 
+      # ★ Flutter 模块：test job 也编译 app，需先构建 flutter_music AAR
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.9"
+          cache: true
+
+      - name: Build Flutter music module (AAR)
+        working-directory: Aure_Music
+        run: |
+          flutter pub get
+          flutter build aar --no-tree-shake-icons --output-dir build/host/outputs/repo
+
       # Chaquopy pins buildPython to 3.10 (chaquo/build.gradle) and fails on a
       # different interpreter, so 3.10 must be the python3 on PATH for Gradle.
       - name: Set up Python 3.10
@@ -259,6 +272,19 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: gradle
+
+      # ★ Flutter 模块（music 版块嵌入栖弦）：构建 flutter_music AAR 供 AureMedia 依赖
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.9"
+          cache: true
+
+      - name: Build Flutter music module (AAR)
+        working-directory: Aure_Music
+        run: |
+          flutter pub get
+          flutter build aar --no-tree-shake-icons --output-dir build/host/outputs/repo
 
       # Chaquopy pins buildPython to 3.10 (chaquo/build.gradle) and fails on a
       # different interpreter, so 3.10 must be the python3 on PATH for Gradle.

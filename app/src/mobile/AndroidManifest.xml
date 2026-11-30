@@ -84,67 +84,11 @@
 
 
         <activity
-            android:name=".music.MusicActivity"
+            android:name=".ui.activity.MusicFlutterActivity"
             android:exported="false"
             android:theme="@style/Theme.App"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
-
-        <activity
-            android:name=".music.MusicPlayActivity"
-            android:exported="false"
-            android:launchMode="singleTop"
-            android:theme="@style/Theme.App"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
-
-        <activity
-            android:name=".music.LeaderboardDetailActivity"
-            android:exported="false"
-            android:theme="@style/Theme.App"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
-
-        <activity
-            android:name=".music.PlaylistDetailActivity"
-            android:exported="false"
-            android:theme="@style/Theme.App"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
-
-        <activity
-            android:name=".music.WebDavSyncActivity"
-            android:exported="false"
-            android:theme="@style/Theme.App"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
-        <activity
-            android:name=".music.MusicSourceManageActivity"
-            android:exported="false"
-            android:theme="@style/Theme.App"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
-        <activity
-            android:name=".music.EqualizerActivity"
-            android:exported="false"
-            android:theme="@style/Theme.App"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
-        <activity
-            android:name=".music.DebugLogActivity"
-            android:exported="false"
-            android:theme="@style/Theme.App"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
-        <activity
-            android:name=".music.PlaylistManagementActivity"
-            android:exported="false"
-            android:theme="@style/Theme.App"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
-
-        <activity
-            android:name=".music.DownloadActivity"
-            android:exported="false"
-            android:theme="@style/Theme.App"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
-
-        <activity
-            android:name=".music.LeaderboardsActivity"
-            android:exported="false"
-            android:theme="@style/Theme.App"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
+            android:launchMode="singleTop" />
 
         <activity-alias
             android:name=".ui.activity.HomeActivityCurrent"

@@ -59,7 +59,7 @@ import com.fongmi.android.tv.utils.PreviousProcessCrashRecovery;
 import com.fongmi.android.tv.utils.FileChooser;
 import com.fongmi.android.tv.utils.MobileWindow;
 import com.fongmi.android.tv.utils.Notify;
-import com.fongmi.android.tv.music.SideNavController;
+import com.fongmi.android.tv.ui.SideNavController;
 import com.fongmi.android.tv.utils.PermissionUtil;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.UrlUtil;
@@ -304,8 +304,8 @@ public class MediaActivity extends BaseActivity implements NavigationBarView.OnI
                 if (currentPosition != 0) change(0);
                 break;
             case "music":
-                // 音乐版块（CyShineMusic 对标移植）
-                startActivity(new Intent(this, com.fongmi.android.tv.music.MusicActivity.class));
+                // 音乐版块（Flutter 嵌入栖弦，flutter_music 模块）
+                startActivity(new Intent(this, MusicFlutterActivity.class));
                 break;
             case "read":
                 // 阅读 待开发
