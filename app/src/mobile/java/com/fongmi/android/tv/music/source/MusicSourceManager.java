@@ -423,6 +423,19 @@ public final class MusicSourceManager {
         json.put("types", buildTypes(meta));
         json.put("_types", buildTypeMap(meta));
         json.put("typeUrl", new HashMap<String, Object>());
+        // ★ 展开 raw 顶层字段：标准 lx 脚本常读 musicInfo 顶层自定义键
+        //（如 songmid/albummid/album_name/_qualitys/meta 等），原版解析的音乐 raw 含这些。
+        // 不覆盖已手动 put 的规范字段，只补 raw 里脚本可能读的额外键。
+        if (music.raw != null) {
+            for (Map.Entry<String, Object> e : music.raw.entrySet()) {
+                if (!json.containsKey(e.getKey())) json.put(e.getKey(), e.getValue());
+            }
+        }
+        if (meta != null && meta.raw != null) {
+            for (Map.Entry<String, Object> e : meta.raw.entrySet()) {
+                if (!json.containsKey(e.getKey())) json.put(e.getKey(), e.getValue());
+            }
+        }
         return json;
     }
 
