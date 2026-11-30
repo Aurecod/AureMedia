@@ -177,3 +177,6 @@
 -keep class io.flutter.plugin.** { *; }
 -keep class io.flutter.plugins.** { *; }
 -keep class io.flutter.plugins.GeneratedPluginRegistrant { *; }
+# Flutter deferred components 引用了 play-core splitinstall（Play Store 动态功能），
+# 我们不用 deferred components，R8 的 Missing class 检查会因 play.core 不在 classpath 报错。
+-dontwarn com.google.android.play.core.**
