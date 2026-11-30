@@ -62,6 +62,10 @@ dependency_overrides:
   # The player and music_home_widget must use the same patched MediaSession.
   audio_service:
     path: packages/audio_service
+  # ★ flutter_plugin_android_lifecycle 2.0.35（compileSdk 36）与 file_picker 8.1.2（compileSdk 34）不兼容
+  #   （AAR metadata 检查 file_picker 34 < lifecycle 36）。降级 lifecycle 到 2.0.15（compileSdk 33），
+  #   匹配 file_picker 34。Flutter 3.47.9 引擎不依赖 lifecycle，降级仅影响 file_picker。
+  flutter_plugin_android_lifecycle: 2.0.15
 
 flutter:
   uses-material-design: true
@@ -91,9 +95,3 @@ flutter_launcher_icons:
   adaptive_icon_foreground_inset: 0
   adaptive_icon_monochrome: "logo_monochrome.png"
   remove_alpha_ios: false
-
-# ★ flutter_plugin_android_lifecycle 2.0.35（compileSdk 36）与 file_picker 8.1.2（compileSdk 34）不兼容
-#   （AAR metadata 检查 file_picker 34 < lifecycle 36）。降级 lifecycle 到 2.0.15（compileSdk 33），
-#   匹配 file_picker 34。Flutter 3.47.9 引擎不依赖 lifecycle，降级仅影响 file_picker。
-dependency_overrides:
-  flutter_plugin_android_lifecycle: 2.0.15
