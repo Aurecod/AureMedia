@@ -17,6 +17,14 @@ subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 
+    // ★ cronet_http 等 Flutter 插件子项目无 kotlin-android 声明，但 build.gradle 用 kotlin()
+    //   detectApplyingKotlin 的 apply 可能失败（KGP alias），此处显式 apply 确保 kotlin() 可用
+    try {
+        pluginManager.apply("org.jetbrains.kotlin.android")
+    } catch (_: Exception) {
+        // 某些插件无 Kotlin 需求，忽略
+    }
+
     // Auto-inject namespace for plugins that don't have one
     afterEvaluate {
         if (project.hasProperty("android")) {
