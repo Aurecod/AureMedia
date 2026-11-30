@@ -75,16 +75,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()
-    }
-
     defaultConfig {
         // ★ Flutter 模块：无 applicationId（宿主 AureMedia 提供）
         minSdk = flutter.minSdkVersion
-        targetSdk = 35
-        versionCode = flutter.versionCode
-        versionName = flutter.versionName
         manifestPlaceholders["appLabel"] = appLabel
         // Match Flutter's requested targets, including native plugin libraries.
         // Do not combine NDK filters with --split-per-abi.
