@@ -33,7 +33,6 @@ dependencies:
   html_unescape: ^2.0.0
   fast_gbk: ^1.0.0
   archive: ^4.0.2
-  native_dio_adapter: 1.5.1
   flutter_slidable: ^4.0.3
   dynamic_color: 1.8.1
   material_color_utilities: 0.13.0

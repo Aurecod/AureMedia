@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
-import 'package:native_dio_adapter/native_dio_adapter.dart';
 
 const String kMobileUserAgent =
     'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 '
@@ -66,19 +65,9 @@ HttpClientAdapter _createSystemAdapter() {
 }
 
 HttpClientAdapter _createNativeAdapter() {
-  if (Platform.isIOS || Platform.isMacOS) {
-    return NativeAdapter(
-      createCupertinoConfiguration: () =>
-          URLSessionConfiguration.ephemeralSessionConfiguration(),
-    );
-  }
-  if (Platform.isAndroid) return NativeAdapter();
-  // native_dio_adapter is only useful on mobile/apple platforms here. Keep
-  // desktop on dart:io even if the experimental option is selected.
-  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-    return IOHttpClientAdapter();
-  }
-  return NativeAdapter();
+  // native_dio_adapter 已移除（Cronet 触发 flutter build aar 的 cronet_http kotlin() 编译问题），
+  // 所有平台回退 dart:io HttpClientAdapter（功能等价，仅少 Cronet 加速）
+  return IOHttpClientAdapter();
 }
 
 String currentNetworkAdapterLabel() {
