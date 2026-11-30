@@ -66,6 +66,10 @@ dependency_overrides:
 
 flutter:
   uses-material-design: true
+  # ★ Flutter 模块（add-to-app）：声明 module，flutter build aar 才能产出可嵌入 AAR
+  module:
+    androidX: true
+    androidPackage: com.auremedia.music
   assets:
     - logo.png
     - logo_fg.png

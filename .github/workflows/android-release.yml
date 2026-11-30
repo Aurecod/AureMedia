@@ -197,7 +197,7 @@ jobs:
         working-directory: Aure_Music
         run: |
           flutter pub get
-          flutter build aar --no-tree-shake-icons --output-dir build/host/outputs/repo
+          flutter build aar --no-tree-shake-icons --output build/host/outputs/repo
 
       # Chaquopy pins buildPython to 3.10 (chaquo/build.gradle) and fails on a
       # different interpreter, so 3.10 must be the python3 on PATH for Gradle.
@@ -284,7 +284,7 @@ jobs:
         working-directory: Aure_Music
         run: |
           flutter pub get
-          flutter build aar --no-tree-shake-icons --output-dir build/host/outputs/repo
+          flutter build aar --no-tree-shake-icons --output build/host/outputs/repo
 
       # Chaquopy pins buildPython to 3.10 (chaquo/build.gradle) and fails on a
       # different interpreter, so 3.10 must be the python3 on PATH for Gradle.
