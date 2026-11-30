@@ -197,8 +197,7 @@ jobs:
         working-directory: Aure_Music
         run: |
           flutter pub get
-          # flutter.sdk 来自 subosito/flutter-action 的 FLUTTER_ROOT；写 local.properties 供 Gradle 读
-          echo "flutter.sdk=$FLUTTER_ROOT" > android/local.properties
+          # flutter.sdk 来自 subosito/flutter-action 的 FLUTTER_ROOT；flutter build aar 自动生成 .android/（模块项目）
           flutter build aar --no-tree-shake-icons --output build/host/outputs/repo
 
       # Chaquopy pins buildPython to 3.10 (chaquo/build.gradle) and fails on a
@@ -286,8 +285,7 @@ jobs:
         working-directory: Aure_Music
         run: |
           flutter pub get
-          # flutter.sdk 来自 subosito/flutter-action 的 FLUTTER_ROOT；写 local.properties 供 Gradle 读
-          echo "flutter.sdk=$FLUTTER_ROOT" > android/local.properties
+          # flutter.sdk 来自 subosito/flutter-action 的 FLUTTER_ROOT；flutter build aar 自动生成 .android/（模块项目）
           flutter build aar --no-tree-shake-icons --output build/host/outputs/repo
 
       # Chaquopy pins buildPython to 3.10 (chaquo/build.gradle) and fails on a
