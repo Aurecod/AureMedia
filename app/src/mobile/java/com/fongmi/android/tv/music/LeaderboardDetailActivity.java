@@ -363,44 +363,15 @@ public class LeaderboardDetailActivity extends BaseActivity {
     }
 
     private void playTrack(MusicInfo music) {
-        List<String> enabledIds = store.enabledIds();
-        MusicSourceRecord src = null;
-        for (String id : enabledIds) {
-            for (MusicSourceRecord record : store.load()) {
-                if (record.id.equals(id) && record.supports(music.source == null ? MusicSource.WY : music.source)) {
-                    src = record;
-                    break;
-                }
-            }
-            if (src != null) break;
-        }
-        if (src == null) {
-            Notify.show("请先在设置页导入并启用支持网易云的音源");
-            return;
-        }
+        // ★ 统一走 MusicPlayback 回退链（质量降级 × 多源，对齐原版 useFirstAvailable），
+        // 避免排行榜详情页单源单质量失败即报「获取不到歌曲ID」。
         statusText.setText("正在解析「" + music.name + "」…");
-        Quality quality = qualityFor(music);
-        manager.resolveWithSource(src.runtimeKey(), src.script, music, quality,
-            new MusicSourceManager.Callback<Map<String, Object>>() {
-                @Override
-                public void onResult(Map<String, Object> value) {
-                    runOnUiThread(() -> {
-                        String url = value.get("url") == null ? "" : String.valueOf(value.get("url"));
-                        if (url.isEmpty()) {
-                            statusText.setText("音源没有返回播放地址");
-                            return;
-                        }
-                        statusText.setText("");
-                        MusicPlayer.get().play(url, headersFor(music.source), music.name, music.singer, music);
-                        startActivity(new Intent(LeaderboardDetailActivity.this, MusicPlayActivity.class));
-                    });
-                }
-
-                @Override
-                public void onError(String code, String message) {
-                    runOnUiThread(() -> statusText.setText(message));
-                }
+        com.fongmi.android.tv.music.play.MusicPlayback.play(this, music, () -> {
+            runOnUiThread(() -> {
+                statusText.setText("");
+                startActivity(new Intent(LeaderboardDetailActivity.this, MusicPlayActivity.class));
             });
+        });
     }
 
     private Map<String, String> headersFor(MusicSource source) {

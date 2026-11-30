@@ -543,42 +543,9 @@ public class MusicActivity extends BaseActivity {
     }
 
     private void playMusic(MusicInfo music) {
-        List<String> enabledIds = store.enabledIds();
-        MusicSourceRecord source = null;
-        for (String id : enabledIds) {
-            for (MusicSourceRecord record : store.load()) {
-                if (record.id.equals(id) && record.supports(music.source)) {
-                    source = record;
-                    break;
-                }
-            }
-            if (source != null) break;
-        }
-        if (source == null) {
-            Notify.show("请先在设置页导入并启用支持" + music.source.getLabel() + "的音源");
-            return;
-        }
-        Quality quality = qualityFor(music);
-        manager.resolveWithSource(source.runtimeKey(), source.script, music, quality,
-            new MusicSourceManager.Callback<Map<String, Object>>() {
-                @Override
-                public void onResult(Map<String, Object> value) {
-                    runOnUiThread(() -> {
-                        String url = value.get("url") == null ? "" : String.valueOf(value.get("url"));
-                        if (url.isEmpty()) {
-                            Notify.show("音源没有返回播放地址");
-                            return;
-                        }
-                        MusicPlayer.get().play(url, headersFor(music.source), music.name, music.singer, music);
-                        startActivity(new Intent(MusicActivity.this, MusicPlayActivity.class));
-                    });
-                }
-
-                @Override
-                public void onError(String code, String message) {
-                    runOnUiThread(() -> Notify.show(message));
-                }
-            });
+        // ★ 统一走 MusicPlayback 回退链（质量降级 × 多源，对齐原版 useFirstAvailable）
+        com.fongmi.android.tv.music.play.MusicPlayback.play(this, music, () ->
+            startActivity(new Intent(MusicActivity.this, MusicPlayActivity.class)));
     }
 
     private Map<String, String> headersFor(MusicSource source) {
