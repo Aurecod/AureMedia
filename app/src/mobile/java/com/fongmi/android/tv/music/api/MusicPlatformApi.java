@@ -130,6 +130,7 @@ public class MusicPlatformApi {
         if (file == null || songMid.isEmpty() || mediaMid.isEmpty()) return null;
         JSONObject album = item.optJSONObject("album");
         String albumMid = album == null ? "" : album.optString("mid", "");
+        String albumIdNum = album == null ? "" : album.optString("id", "");
         String albumName = album == null ? "" : album.optString("name", "");
 
         List<QualityOption> qualitys = parseTxQualityOptions(file, item.optJSONArray("vs"));
@@ -145,7 +146,8 @@ public class MusicPlatformApi {
         meta.metaId = songIdNum.isEmpty() ? songMid : songIdNum;
         meta.strMediaMid = mediaMid;
         meta.albumName = albumName;
-        meta.albumId = albumMid;
+        meta.albumId = albumIdNum.isEmpty() ? albumMid : albumIdNum;
+        meta.albumMid = albumMid;
         meta.picUrl = albumMid.isEmpty() ? null
             : "https://y.gtimg.cn/music/photo_new/T002R500x500M000" + albumMid + ".jpg";
         meta.qualitys = qualitys;
@@ -153,6 +155,7 @@ public class MusicPlatformApi {
         raw.put("songId", songIdNum.isEmpty() ? songMid : songIdNum);
         raw.put("songmid", songMid);
         raw.put("albumName", albumName);
+        raw.put("albumId", albumIdNum.isEmpty() ? albumMid : albumIdNum);
         raw.put("strMediaMid", mediaMid);
         raw.put("albumMid", albumMid);
         meta.raw = raw;

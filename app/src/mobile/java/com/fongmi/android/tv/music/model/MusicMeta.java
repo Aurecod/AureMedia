@@ -46,7 +46,7 @@ public class MusicMeta {
         meta.albumId = json == null ? null : json.get("albumId");
         meta.hash = json == null ? null : str(json.get("hash"));
         meta.strMediaMid = json == null ? null : str(json.get("strMediaMid"));
-        meta.metaId = json == null ? null : json.get("id");
+        meta.metaId = json == null ? null : json.get("metaId");
         meta.albumMid = json == null ? null : str(json.get("albumMid"));
         meta.copyrightId = json == null ? null : str(json.get("copyrightId"));
         meta.lrcUrl = json == null ? null : str(json.get("lrcUrl"));
