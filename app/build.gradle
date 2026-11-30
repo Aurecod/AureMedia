@@ -176,9 +176,11 @@ dependencies {
     implementation libs.bundles.media3
     implementation libs.exoplayer.hdr.utils
     implementation libs.nextlib.media3ext
-    // ★ flutter_music 模块（音乐版块嵌入栖弦，ExoPlayer 后端）：AAR 由 CI `flutter build aar` 生成
-    //   坐标 = group:com.auremedia.music / artifact:auremedia_music / version:1.1.3（pubspec）
-    implementation "com.auremedia.music:auremedia_music:1.1.3"
+    // ★ Flutter 音乐模块（栖弦，ExoPlayer 后端）：AAR 由 CI `flutter build aar` 生成
+    //   flutter tool 生成的 :flutter 库坐标：group=com.auremedia.music（androidPackage）
+    //   artifact=<pubspec name>_<variant> = auremedia_music_release / auremedia_music_debug
+    //   version=buildNumber（默认 1.0）
+    implementation "com.auremedia.music:auremedia_music_release:1.0"
     implementation libs.palette
     implementation libs.recyclerview
     implementation libs.room.runtime
