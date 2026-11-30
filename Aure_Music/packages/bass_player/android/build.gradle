@@ -6,6 +6,13 @@ plugins {
 group = 'com.auremedia.bass_player'
 version = '0.1.0'
 
+// ★ fongmi fork media3（与 AureMedia 一致）：在 AureMedia/third_party/maven
+//   flutter build aar 生成的 .android/ 无此仓库，需在插件级声明
+repositories {
+    maven { url = uri("../../../../third_party/maven") }
+    maven { url = uri("https://jitpack.io") }
+}
+
 android {
     namespace = 'com.auremedia.bass_player'
     compileSdk = 35
