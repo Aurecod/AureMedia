@@ -126,12 +126,9 @@ public class MusicPlayActivity extends BaseActivity {
     private void loadLyric() {
         MusicInfo music = player.getCurrentMusic();
         if (music == null || music.source == null) return;
-        if (!"wy".equals(music.source.getCode())) {
-            playerView.setLyric(new com.fongmi.android.tv.music.model.LyricInfo());
-            return;
-        }
-        com.fongmi.android.tv.music.api.NeteaseLyricApi.getLyric(music,
-            new com.fongmi.android.tv.music.api.NeteaseLyricApi.Callback() {
+        // ★ 6 平台歌词统一入口（对齐原版 MusicSdkAggregator.getLyric）
+        com.fongmi.android.tv.music.api.MusicLyricApi.getLyric(music,
+            new com.fongmi.android.tv.music.api.MusicLyricApi.Callback() {
                 @Override public void onResult(com.fongmi.android.tv.music.model.LyricInfo lyric) {
                     playerView.setLyric(lyric);
                     currentLyric = lyric;

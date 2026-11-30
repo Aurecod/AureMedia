@@ -112,6 +112,43 @@ public class MusicNet {
         }
     }
 
+    /** 异步 GET 返回纯文本（歌词等非 JSON 内容）。 */
+    public static void getText(String url, Map<String, String> headers, TextCallback callback) {
+        Request.Builder builder = new Request.Builder().url(url);
+        builder.header("User-Agent", "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36");
+        if (headers != null) {
+            for (Map.Entry<String, String> e : headers.entrySet()) {
+                builder.header(e.getKey(), e.getValue());
+            }
+        }
+        CLIENT.newCall(builder.build()).enqueue(new okhttp3.Callback() {
+            @Override
+            public void onFailure(Call call, IOException e) {
+                com.fongmi.android.tv.music.MusicDiag.networkError(
+                    call == null ? "?" : call.request().url().toString(),
+                    e.getMessage() == null ? "网络请求失败" : e.getMessage());
+                callback.onError(e.getMessage() == null ? "网络请求失败" : e.getMessage());
+            }
+
+            @Override
+            public void onResponse(Call call, Response response) throws IOException {
+                try (Response r = response) {
+                    String body = r.body() == null ? "" : r.body().string();
+                    if (!r.isSuccessful()) {
+                        callback.onError("HTTP " + r.code());
+                        return;
+                    }
+                    callback.onResult(body);
+                }
+            }
+        });
+    }
+
+    public interface TextCallback {
+        void onResult(String text);
+        void onError(String message);
+    }
+
     /** POST JSON（tx musicu.fcg 用）。 */
     public static void post(String url, Map<String, Object> body,
                             Map<String, String> headers, Callback callback) {
