@@ -27,7 +27,8 @@ include(":flutter")
 //   故在项目配置前（beforeProject）对非 :flutter/:app 的插件子项目显式 apply KGP。
 //   :flutter 与 :app 各自 build.gradle.kts 已声明，跳过以免提前配置引发 afterEvaluate 冲突。
 gradle.beforeProject(org.gradle.api.Action<Project> {
-    if (name != "flutter" && name != "app") {
+    // 排除 root project（android_generated，无 AGP）与 :flutter/:app（各自已声明 KGP）
+    if (parent != null && name != "flutter" && name != "app") {
         try {
             pluginManager.apply("org.jetbrains.kotlin.android")
         } catch (_: Exception) {
