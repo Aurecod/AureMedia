@@ -83,7 +83,6 @@ public class MusicSourceManageActivity extends BaseActivity {
         LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, MusicTokens.dp(this, 48));
         importBar.setLayoutParams(barLp);
-        importBar.setPadding(0, statusBarHeight(), 0, 0);
         column.addView(importBar);
 
         Button localBtn = button("本地导入", v -> pickScript.launch(
@@ -436,7 +435,19 @@ public class MusicSourceManageActivity extends BaseActivity {
     private Button button(String str, View.OnClickListener onClick) {
         Button b = new Button(this);
         b.setText(str);
+        b.setTextColor(MusicTokens.ON_PRIMARY);
+        b.setTextSize(14);
+        b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        b.setBackground(roundBackground(MusicTokens.PRIMARY, 12));
+        b.setAllCaps(false);
         b.setOnClickListener(onClick);
         return b;
+    }
+
+    private android.graphics.drawable.Drawable roundBackground(int color, int radius) {
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(MusicTokens.dp(this, radius));
+        return d;
     }
 }

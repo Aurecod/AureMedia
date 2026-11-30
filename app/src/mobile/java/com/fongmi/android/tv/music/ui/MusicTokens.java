@@ -18,7 +18,7 @@ public final class MusicTokens {
 
     // ---- 配色（深色，fromSeed(Colors.blue) + neutralSurfaces）----
     public static int PRIMARY = 0xFFA8C7FF;
-    public static final int ON_PRIMARY = 0xFF00315B;
+    public static int ON_PRIMARY = 0xFF00315B;
     public static final int PRIMARY_CONTAINER = 0xFF00497D;
     public static final int ON_PRIMARY_CONTAINER = 0xFFD1E4FF;
 
@@ -62,11 +62,25 @@ public final class MusicTokens {
             SECONDARY_CONTAINER = 0xFF3B4A63;
         }
         // ★ 动态配色（dynamic_color）+ 主题色种子（theme_seed_argb）：主色跟随设置
+        // 用户点主题色板会写 theme_seed_argb 并置 dynamic_color=false —— 主色必须立即反映，
+        // 否则"点了没反应"。无论是否 dynamic，只要有显式 seed 就用它做主色。
         try {
             com.fongmi.android.tv.music.store.MusicSettings ms =
                 com.fongmi.android.tv.music.store.MusicSettings.get(com.fongmi.android.tv.App.get());
-            if (ms.dynamicColor()) PRIMARY = ms.themeSeed();
+            int seed = ms.themeSeed();
+            if (ms.dynamicColor() || seed != 0xFF007AFF) {
+                PRIMARY = seed;
+                // ON_PRIMARY 取高对比：亮色 seed 用深字，暗色 seed 用浅字
+                ON_PRIMARY = isLightColor(seed) ? 0xFF00315B : 0xFFFFFFFF;
+            }
         } catch (Throwable ignored) { }
+    }
+
+    /** 估算颜色亮度（用于 ON_PRIMARY 对比）。 */
+    private static boolean isLightColor(int color) {
+        int r = (color >> 16) & 0xFF, g = (color >> 8) & 0xFF, b = color & 0xFF;
+        double lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        return lum > 160;
     }
 
     private static boolean isSystemLight() {

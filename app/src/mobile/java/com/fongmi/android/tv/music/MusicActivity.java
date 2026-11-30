@@ -248,6 +248,9 @@ public class MusicActivity extends BaseActivity {
 
     private void refreshSettings() {
         // 设置变化后刷新（若设置页可见会由 onChanged 重建）
+        // ★ 主题模式切换即时生效：重建前刷新 token（否则界面不换色）
+        MusicTokens.applyThemeMode(
+            com.fongmi.android.tv.music.store.MusicSettings.get(this).themeMode());
         if (currentTab == 2) {
             contentContainer.removeAllViews();
             activeSettingsPage = new SettingsPage(this, getSharedPreferences("music_prefs", MODE_PRIVATE),
