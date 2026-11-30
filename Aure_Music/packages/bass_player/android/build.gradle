@@ -32,9 +32,11 @@ android {
 }
 
 dependencies {
-    // ★ BASS → ExoPlayer：改用 fongmi fork 的 media3（与 AureMedia 一致，避免依赖冲突）
-    implementation 'androidx.media3:media3-exoplayer:1.11.0-alpha01-fongmi'
-    implementation 'androidx.media3:media3-datasource:1.11.0-alpha01-fongmi'
+    // ★ BASS → ExoPlayer：改用 fongmi fork 的 media3（与 AureMedia 一致）。
+    //   flutter build aar 的 :flutter 的 repositories 无 third_party/maven（flutter tool 生成的 .android 只 google/mavenCentral），
+    //   故用 compileOnly（不传递到 :flutter 的 runtimeClasspath）——运行时由 AureMedia 的 app 提供 fongmi media3。
+    compileOnly 'androidx.media3:media3-exoplayer:1.11.0-alpha01-fongmi'
+    compileOnly 'androidx.media3:media3-datasource:1.11.0-alpha01-fongmi'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20180813'
 }
