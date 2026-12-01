@@ -81,9 +81,9 @@ function stripKotlinPlugin(file) {
 }
 
 function stripKotlinPlugins(root, depth, out) {
-  if (depth > 3) return
+  if (depth > 3) return out
   let entries = []
-  try { entries = fs.readdirSync(root, { withFileTypes: true }) } catch { return }
+  try { entries = fs.readdirSync(root, { withFileTypes: true }) } catch { return out }
   for (const entry of entries) {
     if (entry.name.startsWith('.')) continue
     const full = path.join(root, entry.name)
@@ -97,6 +97,7 @@ function stripKotlinPlugins(root, depth, out) {
     }
     stripKotlinPlugins(full, depth + 1, out)
   }
+  return out
 }
 
 const stripped = stripKotlinPlugins(path.join(__dirname, '..', 'node_modules'), 0, [])
