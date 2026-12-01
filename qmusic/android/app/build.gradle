@@ -42,4 +42,8 @@ dependencies {
     implementation 'io.github.proify.lyricon:provider:0.1.70'
     implementation 'com.amazonaws:aws-android-sdk-s3:2.81.1'
     implementation 'wang.harlon.quickjs:wrapper-android:2.4.0'
+    // Q-music native 代码引用 RNN（MainActivity/MainApplication）+ track-player（MusicService）。
+    // RN 0.88 autolinking 不自动给 library 项目加依赖（只给 app），需手动声明 project 依赖。
+    implementation project(':react-native-navigation')
+    implementation project(':react-native-track-player')
 }
