@@ -121,6 +121,11 @@ const fixBuildGradle = (source) => {
     next = next.replace(/maven\s*\{[\s\S]*?node_modules\/react-native\/android[\s\S]*?\}\s*/g, '')
     changes.push('removed local maven')
   }
+  // Gradle 9 移除了 RepositoryHandler.jcenter()（该仓库已关闭，内容并入 mavenCentral）
+  if (next.indexOf('jcenter()') !== -1) {
+    next = next.replace(/jcenter\s*\(\s*\)/g, 'mavenCentral()')
+    changes.push('jcenter() -> mavenCentral()')
+  }
   const sdkRe = /^[ \t]*compileSdkVersion[ \t]+/gm
   if (sdkRe.test(next)) {
     next = next.replace(sdkRe, 'compileSdk ')
