@@ -1,0 +1,20 @@
+# dependencies
+node_modules/
+
+# build
+android/build/
+android/app/build/
+android/.gradle/
+build/
+
+# IDE
+*.iml
+.idea/
+
+# metro
+.metro-health-check*
+
+# 本地配置
+local.properties
+android/app/signing/
+android/keystore.properties

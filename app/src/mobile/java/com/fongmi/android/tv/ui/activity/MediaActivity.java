@@ -304,8 +304,8 @@ public class MediaActivity extends BaseActivity implements NavigationBarView.OnI
                 if (currentPosition != 0) change(0);
                 break;
             case "music":
-                // 音乐版块：跳转独立 Q-music app（lx-music 音源 + track-player，ExoPlayer 后端）
-                launchQMusic();
+                // 音乐版块：内嵌 Q-music（RN，lx-music 音源 + track-player）
+                launchMusic();
                 break;
             case "read":
                 // 阅读 待开发
@@ -315,23 +315,14 @@ public class MediaActivity extends BaseActivity implements NavigationBarView.OnI
     }
 
     /**
-     * 跳转独立 Q-music app（音乐版块）。
-     *
-     * Q-music 是独立 React Native app（lx-music 音源 + react-native-track-player，
-     * ExoPlayer 后端），applicationId = io.github.nshpiter.qmusic.mobile。
-     * 未安装时提示用户从侧边栏入口下载。
+     * 打开内嵌 Q-music 音乐版块（RN，lx-music 音源 + track-player，ExoPlayer 后端）。
+     * MusicHostActivity 加载 Q-music RN（cn.toside.music.mobile.MainActivity）。
      */
-    private void launchQMusic() {
+    private void launchMusic() {
         try {
-            Intent launch = getPackageManager().getLaunchIntentForPackage("io.github.nshpiter.qmusic.mobile");
-            if (launch != null) {
-                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(launch);
-            } else {
-                Notify.show("未检测到 Q-music，请先安装（音乐版块需独立 Q-music app）");
-            }
+            startActivity(new Intent(this, com.xm.addon.MusicHostActivity.class));
         } catch (Exception e) {
-            Notify.show("打开 Q-music 失败：" + e.getMessage());
+            Notify.show("打开音乐版块失败：" + e.getMessage());
         }
     }
 

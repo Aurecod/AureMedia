@@ -50,7 +50,7 @@ import com.google.gson.Gson;
 
 import java.io.File;
 
-public class App extends Application implements Application.ActivityLifecycleCallbacks {
+public class App extends cn.toside.music.mobile.MainApplication implements Application.ActivityLifecycleCallbacks {
 
     private static volatile App instance;
 

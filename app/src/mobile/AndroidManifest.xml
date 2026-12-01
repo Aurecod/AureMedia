@@ -77,6 +77,15 @@
             </intent-filter>
         </activity>
 
+        <!-- 音乐版块宿主：内嵌 Q-music（RN） -->
+        <activity
+            android:name="com.xm.addon.MusicHostActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden"
+            android:exported="false"
+            android:screenOrientation="fullUser"
+            android:theme="@style/Theme.AppCompat.NoActionBar"
+            android:windowSoftInputMode="adjustResize" />
+
 
 
 

@@ -2,6 +2,23 @@ plugins {
     alias libs.plugins.android.application apply false
     alias libs.plugins.android.library apply false
     alias libs.plugins.chaquo.python apply false
+    alias libs.plugins.kotlin.android apply false
+}
+
+// ── React Native 0.88（Q-music 音乐版块）ext 版本 ─────────────────────────
+// Q-music 的 qmusic/android/app/build.gradle 引用 rootProject.ext.*。
+ext {
+    buildToolsVersion = "37.0.0"
+    minSdkVersion = 24
+    compileSdkVersion = 37
+    // 与 AureMedia app 的 targetSdk 一致（manifest 合并用 app 的 28）
+    targetSdkVersion = 28
+    // RN 0.88 模板值（app 的 ndkVersion 也统一到 28.2，避免 CI 下载两套 NDK）
+    ndkVersion = "28.2.13676358"
+    kotlinVersion = "2.3.21"
+    RNNKotlinVersion = "2.3.21"
+    // 关闭 react-native-fast-image 的 Glide 集成（Q-music 用 excludeAppGlideModule）
+    excludeAppGlideModule = true
 }
 
 tasks.register('clean', Delete) {

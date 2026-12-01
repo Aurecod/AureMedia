@@ -315,6 +315,21 @@ jobs:
           } > local.properties
           echo "Release signing configured"
 
+      - name: Set up Node 20 (React Native Q-music)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Q-music npm dependencies (React Native 0.88)
+        run: |
+          cd qmusic
+          npm install --no-audit --no-fund
+          echo "Q-music node_modules: $(ls node_modules | wc -l) packages"
+          node -e "console.log('RN:', require('./node_modules/react-native/package.json').version)"
+          node -e "console.log('RNN:', require('./node_modules/react-native-navigation/package.json').version)"
+          test -d node_modules/@react-native/gradle-plugin || { echo "::error title=RN gradle-plugin missing::settings.gradle includeBuild 依赖它"; exit 1; }
+          echo "RN gradle-plugin OK"
+
       - name: Assemble release APK
         timeout-minutes: 55
         env:

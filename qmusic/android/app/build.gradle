@@ -1,0 +1,40 @@
+// Q-music 作为 React Native 0.88 库模块嵌入 AureMedia（com.android.library）。
+// 对照参考 APK：Q-music 的 native 代码（MainActivity/MainApplication/Services）由本模块编译，
+// JS bundle 由宿主 app 模块（AureMedia app）用 com.facebook.react 插件生成。
+apply plugin: "com.android.library"
+apply plugin: "org.jetbrains.kotlin.android"
+apply plugin: "com.facebook.react"
+
+android {
+    namespace "cn.toside.music.mobile"
+
+    compileSdk rootProject.ext.compileSdkVersion
+    ndkVersion rootProject.ext.ndkVersion
+
+    defaultConfig {
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+}
+
+dependencies {
+    // Q-music 原生依赖
+    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
+    implementation 'io.github.proify.lyricon:provider:0.1.70'
+    implementation 'com.amazonaws:aws-android-sdk-s3:2.81.1'
+
+    // React Native 核心（版本由 RN 0.88 gradle-plugin 提供）
+    implementation("com.facebook.react:react-android")
+    implementation("com.facebook.react:flipper-integration")
+    implementation 'wang.harlon.quickjs:wrapper-android:2.4.0'
+
+    if (hermesEnabled.toBoolean()) {
+        implementation("com.facebook.react:hermes-android")
+    } else {
+        implementation "org.webkit:android-jsc:+"
+    }
+}

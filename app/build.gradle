@@ -1,5 +1,13 @@
 plugins {
     alias libs.plugins.android.application
+    // React Native 0.88（Q-music 音乐版块）：app 负责 bundle Q-music 的 JS。
+    id "com.facebook.react"
+}
+
+// ── React Native 0.88（Q-music 音乐版块）──────────────────────────────────
+// app 模块用 RN 0.88 的 ReactPlugin bundle Q-music 的 JS（root 指向 qmusic 目录）。
+react {
+    root = file("../qmusic")
 }
 
 def localProps = new Properties()
@@ -165,6 +173,8 @@ dependencies {
     implementation project(':chaquo')
     implementation project(':nodejs')
     implementation project(':quickjs')
+    // Q-music 音乐版块（React Native 0.88 库模块）：JS 由 app 模块 bundle。
+    implementation project(':qmusic')
     // quickjs 模块用 implementation 引入 wrapper，不会向 app 传递；
     // QuickJsPluginRuntime 需要直接用 QuickJSContext/JSFunction，故此处显式声明。
     // 未改成 api：那会扩大 quickjs 模块的公开面，影响所有未来的消费者。
