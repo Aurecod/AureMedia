@@ -6,7 +6,16 @@ plugins {
 }
 
 // ── React Native 0.88（Q-music 音乐版块）ext 版本 ─────────────────────────
-// Q-music 的 qmusic/android/app/build.gradle 引用 rootProject.ext.*。
+// 项目级 repositories：settings.gradle 的 dependencyResolutionManagement 里
+// $rootDir/settings.rootDir 解析不可靠（本地仓库未出现在搜索列表），PREFER_PROJECT
+// 模式下项目级 repositories 优先且可靠。用 rootProject.projectDir 显式绝对路径。
+allprojects {
+    repositories {
+        maven { url = uri(rootProject.projectDir.toPath().resolve("third_party/maven").toString()) }
+        flatDir { dirs rootProject.projectDir.toPath().resolve("app/libs").toString() }
+    }
+}
+
 ext {
     buildToolsVersion = "37.0.0"
     minSdkVersion = 24
