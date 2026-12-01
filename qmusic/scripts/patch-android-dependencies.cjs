@@ -108,6 +108,36 @@ const stripped = stripKotlinPlugins(path.join(__dirname, '..', 'node_modules'), 
 //   2) 本地 maven ../node_modules/react-native/android（RN 0.88 的 android 不在 npm 包里）
 //   3) android 块 compileSdkVersion（AGP 9 只认 compileSdk）
 // 注意：compileSdkVersion 用行首锚定替换，避免误改 rootProject.ext.compileSdkVersion。
+// 括号平衡移除含 reactNativeAndroidRoot / node_modules/react-native/android 的 repositories { } 块
+// （RN 0.7x 库的 reactNativeAndroidRoot 逻辑，Gradle 9 repositories DSL 不接受 def/if/new File）。
+function removeReactNativeRepositories(source) {
+  const out = []
+  let i = 0
+  const n = source.length
+  while (i < n) {
+    const rIdx = source.indexOf('repositories', i)
+    if (rIdx === -1) { out.push(source.slice(i)); break }
+    const braceIdx = source.indexOf('{', rIdx)
+    if (braceIdx === -1) { out.push(source.slice(i)); break }
+    let depth = 1
+    let j = braceIdx + 1
+    while (j < n && depth > 0) {
+      if (source[j] === '{') depth++
+      else if (source[j] === '}') depth--
+      j++
+    }
+    const block = source.slice(rIdx, j)
+    if (/reactNativeAndroidRoot|node_modules\/react-native\/android/.test(block)) {
+      out.push(source.slice(i, rIdx))
+      i = j
+    } else {
+      out.push(source.slice(i, j))
+      i = j
+    }
+  }
+  return out.join('')
+}
+
 const moduleRoot2 = path.join(__dirname, '..', 'node_modules')
 const genericOut = []
 const fixBuildGradle = (source) => {
@@ -120,9 +150,13 @@ const fixBuildGradle = (source) => {
     next = next.replace(rnDepRe, 'com.facebook.react:react-android')
     changes.push('react-native -> react-android')
   }
-  if (next.indexOf('node_modules/react-native/android') !== -1) {
-    next = next.replace(/maven\s*\{[\s\S]*?node_modules\/react-native\/android[\s\S]*?\}\s*/g, '')
-    changes.push('removed local maven')
+  // RN 0.88 的 react-android 是 mavenCentral 依赖（com.facebook.react:react-android:0.88.1），
+  // 不是 RN 0.7x 的本地 maven（../node_modules/react-native/android）。RN 0.7x 库的
+  // repositories { } 块用 reactNativeAndroidRoot 逻辑（含 def/if/new File），Gradle 9 的
+  // repositories DSL 不接受这些语句（编译报 Unexpected input）。整个块括号平衡移除。
+  if (next.indexOf('node_modules/react-native/android') !== -1 || next.indexOf('reactNativeAndroidRoot') !== -1) {
+    next = removeReactNativeRepositories(next)
+    changes.push('removed local maven (reactNativeAndroidRoot repositories block)')
   }
   // Gradle 9 移除了 RepositoryHandler.jcenter()（该仓库已关闭，内容并入 mavenCentral）
   if (next.indexOf('jcenter()') !== -1) {
