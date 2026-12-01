@@ -374,3 +374,28 @@ for (const rel of reactBlockRemoved) {
   console.log(`[patch-android] 移除 RN 0.88 react { } codegen 块：${rel}`)
 }
 console.log(`[patch-android] react { } 块移除：${reactBlockRemoved.length} 个 build.gradle`)
+
+// AGP 9 默认 buildFeatures.buildConfig = false。含 buildConfigField 的库（如 vector-icons）
+// 需启用，否则报 "defaultConfig contains custom BuildConfig fields, but the feature is disabled"。
+const buildConfigEnabled = []
+const visitBuildConfig = (dir, depth) => {
+  if (depth > 4) return
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) { visitBuildConfig(full, depth + 1); continue }
+    if (entry.name !== 'build.gradle' && entry.name !== 'build.gradle.kts') continue
+    if (!fs.existsSync(full)) continue
+    let source
+    try { source = fs.readFileSync(full, 'utf8') } catch { continue }
+    if (!/buildConfigField/.test(source) || /buildFeatures/.test(source)) continue
+    const next = source.replace(/android\s*\{/, 'android {\n  buildFeatures {\n    buildConfig = true\n  }')
+    if (next === source) continue
+    fs.writeFileSync(full, next)
+    buildConfigEnabled.push(path.relative(path.join(__dirname, '..'), full))
+  }
+}
+visitBuildConfig(path.join(__dirname, '..', 'node_modules'), 0)
+for (const rel of buildConfigEnabled) {
+  console.log(`[patch-android] 启用 buildFeatures.buildConfig：${rel}`)
+}
+console.log(`[patch-android] buildConfig 启用：${buildConfigEnabled.length} 个 build.gradle`)
