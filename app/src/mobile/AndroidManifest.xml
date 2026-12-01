@@ -83,12 +83,7 @@
 
 
 
-        <activity
-            android:name=".ui.activity.MusicFlutterActivity"
-            android:exported="false"
-            android:theme="@style/Theme.App"
-            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
-            android:launchMode="singleTop" />
+
 
         <activity-alias
             android:name=".ui.activity.HomeActivityCurrent"

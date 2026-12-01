@@ -176,13 +176,8 @@ dependencies {
     implementation libs.bundles.media3
     implementation libs.exoplayer.hdr.utils
     implementation libs.nextlib.media3ext
-    // ★ Flutter 音乐模块（栖弦，ExoPlayer 后端）：AAR 由 CI `flutter build aar` 生成
-    //   flutter tool (aar_init_script.gradle) 的 :flutter 坐标：
-    //     group    = pubspec flutter.module.androidPackage = com.auremedia.music
-    //     artifact = <Gradle 项目名>_<变体> = flutter_release / flutter_debug（是项目名 flutter，不是 pubspec 名）
-    //     version  = -PbuildNumber（flutter build aar 默认 1.0）
-    //   插件（audio_service 等）作为传递依赖由 :flutter 的 POM 声明，无需在此重复。
-    implementation "com.auremedia.music:flutter_release:1.0"
+    // 音乐版块改为跳转独立 Q-music app（方案 B），不再内嵌 Flutter 模块。
+    // flutter_release（Aure_Music AAR）已不再依赖；Aure_Music 保留在仓库供后续按需恢复。
     implementation libs.palette
     implementation libs.recyclerview
     implementation libs.room.runtime

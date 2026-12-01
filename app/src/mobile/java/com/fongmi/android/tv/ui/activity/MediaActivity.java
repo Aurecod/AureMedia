@@ -304,13 +304,34 @@ public class MediaActivity extends BaseActivity implements NavigationBarView.OnI
                 if (currentPosition != 0) change(0);
                 break;
             case "music":
-                // 音乐版块（Flutter 嵌入栖弦，flutter_music 模块）
-                startActivity(new Intent(this, MusicFlutterActivity.class));
+                // 音乐版块：跳转独立 Q-music app（lx-music 音源 + track-player，ExoPlayer 后端）
+                launchQMusic();
                 break;
             case "read":
                 // 阅读 待开发
                 Notify.show("「阅读」版块待开发");
                 break;
+        }
+    }
+
+    /**
+     * 跳转独立 Q-music app（音乐版块）。
+     *
+     * Q-music 是独立 React Native app（lx-music 音源 + react-native-track-player，
+     * ExoPlayer 后端），applicationId = io.github.nshpiter.qmusic.mobile。
+     * 未安装时提示用户从侧边栏入口下载。
+     */
+    private void launchQMusic() {
+        try {
+            Intent launch = getPackageManager().getLaunchIntentForPackage("io.github.nshpiter.qmusic.mobile");
+            if (launch != null) {
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(launch);
+            } else {
+                Notify.show("未检测到 Q-music，请先安装（音乐版块需独立 Q-music app）");
+            }
+        } catch (Exception e) {
+            Notify.show("打开 Q-music 失败：" + e.getMessage());
         }
     }
 
