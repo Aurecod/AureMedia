@@ -4,8 +4,11 @@
 //
 // 注意：AGP 9.0+ 内置 Kotlin 支持，不再需要 org.jetbrains.kotlin.android 插件
 // （apply 会直接报错），因此此处不 apply。
-apply plugin: "com.android.library"
-apply plugin: "com.facebook.react"
+// com.facebook.react 插件由 settings.gradle 的 includeBuild 提供，必须用 plugins 块声明。
+plugins {
+    id "com.android.library"
+    id "com.facebook.react"
+}
 
 android {
     namespace "cn.toside.music.mobile"
@@ -25,18 +28,8 @@ android {
 }
 
 dependencies {
-    // Q-music 原生依赖
-    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
-    implementation 'io.github.proify.lyricon:provider:0.1.70'
-    implementation 'com.amazonaws:aws-android-sdk-s3:2.81.1'
-
-    // React Native 核心（版本由 RN 0.88 gradle-plugin 提供）
-    implementation("com.facebook.react:react-android")
-    implementation("com.facebook.react:flipper-integration")
-    implementation 'wang.harlon.quickjs:wrapper-android:2.4.0'
-
-    // Hermes：RN 0.88 gradle-plugin 仍通过 hermesEnabled 属性配置（PropertyUtils.HERMES_ENABLED）。
-    if (project.hasProperty('hermesEnabled') ? hermesEnabled.toBoolean() : true) {
+    implementation "com.facebook.react:react-android"
+    if (rootProject.hasProperty('hermesEnabled') ? hermesEnabled.toBoolean() : true) {
         implementation("com.facebook.react:hermes-android")
     } else {
         implementation "org.webkit:android-jsc:+"
