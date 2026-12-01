@@ -4,6 +4,11 @@ const path = require('node:path')
 
 function patch(relative, before, after) {
   const file = path.join(__dirname, '..', 'node_modules', relative)
+  if (!fs.existsSync(file)) {
+    // 依赖包结构变化（如官方 vs fork 路径不同）：跳过，不中断安装。
+    console.warn(`[patch-android] 跳过（文件不存在）：${relative}`)
+    return
+  }
   const source = fs.readFileSync(file, 'utf8')
   const normalized = source.replace(/\r\n/g, '\n')
   if (normalized.includes(after)) return
