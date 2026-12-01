@@ -317,3 +317,60 @@ for (const rel of kotlinOptionsRemoved) {
   console.log(`[patch-android] 移除 AGP 9 kotlinOptions 块：${rel}`)
 }
 console.log(`[patch-android] kotlinOptions 移除：${kotlinOptionsRemoved.length} 个 build.gradle`)
+
+// RN 0.88 的 com.facebook.react 插件只能 apply 一次（app），库不再有 react { } extension。
+// 库的 codegen 配置（jsRootDir/libraryName/codegenJavaPackageName）由 autolinking 从
+// package.json 的 codegenConfig 读取（RN 0.88）；且 newArchEnabled=false 用旧架构 paper，
+// 不需要 codegen。移除库 build.gradle 里的 react { } 块。
+function removeReactBlocks(source) {
+  const out = []
+  let i = 0
+  const n = source.length
+  while (i < n) {
+    // 匹配独立的 react 标识符（非 react-native / reactNative 等）
+    const m = source.slice(i).match(/(^|[^A-Za-z0-9_])react\s*\{/)
+    if (!m) { out.push(source.slice(i)); break }
+    const start = i + m.index + m[1].length
+    const braceIdx = source.indexOf('{', start)
+    if (braceIdx === -1) { out.push(source.slice(i)); break }
+    let depth = 1
+    let j = braceIdx + 1
+    while (j < n && depth > 0) {
+      if (source[j] === '{') depth++
+      else if (source[j] === '}') depth--
+      j++
+    }
+    const block = source.slice(start, j)
+    // 只移除 codegen 配置类 react 块（含 jsRootDir / libraryName / codegenJavaPackageName）
+    if (/jsRootDir|libraryName|codegenJavaPackageName/.test(block)) {
+      out.push(source.slice(i, start))
+      i = j
+    } else {
+      out.push(source.slice(i, j))
+      i = j
+    }
+  }
+  return out.join('')
+}
+const reactBlockRemoved = []
+const visitReactBlocks = (dir, depth) => {
+  if (depth > 4) return
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) { visitReactBlocks(full, depth + 1); continue }
+    if (entry.name !== 'build.gradle' && entry.name !== 'build.gradle.kts') continue
+    if (!fs.existsSync(full)) continue
+    let source
+    try { source = fs.readFileSync(full, 'utf8') } catch { continue }
+    if (!/react\s*\{/.test(source)) continue
+    const next = removeReactBlocks(source)
+    if (next === source) continue
+    fs.writeFileSync(full, next)
+    reactBlockRemoved.push(path.relative(path.join(__dirname, '..'), full))
+  }
+}
+visitReactBlocks(path.join(__dirname, '..', 'node_modules'), 0)
+for (const rel of reactBlockRemoved) {
+  console.log(`[patch-android] 移除 RN 0.88 react { } codegen 块：${rel}`)
+}
+console.log(`[patch-android] react { } 块移除：${reactBlockRemoved.length} 个 build.gradle`)
