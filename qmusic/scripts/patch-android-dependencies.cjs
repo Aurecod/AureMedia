@@ -59,3 +59,47 @@ patch(metadataManager,
 patch(metadataManager,
   '        updatePlayback(isPlaying);',
   '        updatePlayback(Utils.isPlaying(playback.getState()));')
+
+// AGP 9.0+ 内置 Kotlin 支持，apply kotlin-android 插件会直接报错。
+// 扫描所有 RN 原生库的 android/build.gradle，移除该插件声明。
+const KOTLIN_PLUGIN_PATTERNS = [
+  /^\s*apply\s+plugin\s*:\s*['"]kotlin-android['"]\s*\r?\n/m,
+  /^\s*apply\s+plugin\s*:\s*['"]org\.jetbrains\.kotlin\.android['"]\s*\r?\n/m,
+  /^\s*apply\s+plugin\s*:\s*['"]org\.jetbrains\.kotlin['"]\s*\r?\n/m,
+]
+
+function stripKotlinPlugin(file) {
+  let source = fs.readFileSync(file, 'utf8')
+  for (const re of KOTLIN_PLUGIN_PATTERNS) {
+    if (re.test(source)) {
+      const result = source.replace(re, '')
+      fs.writeFileSync(file, result)
+      return true
+    }
+  }
+  return false
+}
+
+function stripKotlinPlugins(root, depth, out) {
+  if (depth > 3) return
+  let entries = []
+  try { entries = fs.readdirSync(root, { withFileTypes: true }) } catch { return }
+  for (const entry of entries) {
+    if (entry.name.startsWith('.')) continue
+    const full = path.join(root, entry.name)
+    if (!entry.isDirectory()) continue
+    if (entry.name === 'node_modules' && depth >= 3) continue
+    const candidate = path.join(full, 'android', 'build.gradle')
+    if (fs.existsSync(candidate)) {
+      if (stripKotlinPlugin(candidate)) {
+        out.push(path.relative(path.join(__dirname, '..'), candidate))
+      }
+    }
+    stripKotlinPlugins(full, depth + 1, out)
+  }
+}
+
+const stripped = stripKotlinPlugins(path.join(__dirname, '..', 'node_modules'), 0, [])
+if (stripped.length > 0) {
+  console.log(`[patch-android] AGP 9 内置 Kotlin，已移除 kotlin 插件声明：${stripped.join(', ')}`)
+}

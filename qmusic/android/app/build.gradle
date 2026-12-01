@@ -1,19 +1,22 @@
 // Q-music 作为 React Native 0.88 库模块嵌入 AureMedia（com.android.library）。
 // 对照参考 APK：Q-music 的 native 代码（MainActivity/MainApplication/Services）由本模块编译，
 // JS bundle 由宿主 app 模块（AureMedia app）用 com.facebook.react 插件生成。
+//
+// 注意：AGP 9.0+ 内置 Kotlin 支持，不再需要 org.jetbrains.kotlin.android 插件
+// （apply 会直接报错），因此此处不 apply。
 apply plugin: "com.android.library"
-apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
 android {
     namespace "cn.toside.music.mobile"
 
-    compileSdk rootProject.ext.compileSdkVersion
+    // 显式版本，与根 build.gradle 的 ext 保持同步（AGP 9 要求显式 compileSdk）
+    compileSdk 37
     ndkVersion rootProject.ext.ndkVersion
 
     defaultConfig {
-        minSdkVersion rootProject.ext.minSdkVersion
-        targetSdkVersion rootProject.ext.targetSdkVersion
+        minSdk 24
+        targetSdk 28
     }
 
     buildFeatures {
@@ -32,7 +35,8 @@ dependencies {
     implementation("com.facebook.react:flipper-integration")
     implementation 'wang.harlon.quickjs:wrapper-android:2.4.0'
 
-    if (hermesEnabled.toBoolean()) {
+    // Hermes：RN 0.88 gradle-plugin 仍通过 hermesEnabled 属性配置（PropertyUtils.HERMES_ENABLED）。
+    if (project.hasProperty('hermesEnabled') ? hermesEnabled.toBoolean() : true) {
         implementation("com.facebook.react:hermes-android")
     } else {
         implementation "org.webkit:android-jsc:+"
