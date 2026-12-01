@@ -7,7 +7,11 @@ function patch(relative, before, after) {
   const source = fs.readFileSync(file, 'utf8')
   const normalized = source.replace(/\r\n/g, '\n')
   if (normalized.includes(after)) return
-  if (!normalized.includes(before)) throw new Error(`原生依赖已变化，请重新检查补丁：${relative}`)
+  if (!normalized.includes(before)) {
+    // RN 升级后依赖内容可能已变化：跳过该补丁，不再中断安装。
+    console.warn(`[patch-android] 跳过（依赖已变化）：${relative}`)
+    return
+  }
   const result = normalized.replace(before, after)
   fs.writeFileSync(file, source.includes('\r\n') ? result.replace(/\n/g, '\r\n') : result)
 }

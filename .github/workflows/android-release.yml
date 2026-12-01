@@ -210,6 +210,19 @@ jobs:
           test -n "$platform_jar"
           mv "$(dirname "$platform_jar")" "$ANDROID_HOME/platforms/android-37"
 
+      - name: Set up Node 20 (React Native Q-music)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Q-music npm dependencies (React Native 0.88)
+        run: |
+          cd qmusic
+          npm install --no-audit --no-fund
+          echo "Q-music node_modules: $(ls node_modules | wc -l) packages"
+          test -d node_modules/@react-native/gradle-plugin || { echo "::error title=RN gradle-plugin missing::settings.gradle includeBuild 依赖它"; exit 1; }
+          echo "RN gradle-plugin OK"
+
       - name: Run release-critical tests
         timeout-minutes: 25
         run: |
