@@ -113,8 +113,11 @@ const genericOut = []
 const fixBuildGradle = (source) => {
   const changes = []
   let next = source
-  if (next.indexOf('com.facebook.react:react-native') !== -1) {
-    next = next.replace(/com\.facebook\.react:react-native:?\+?/g, 'com.facebook.react:react-android')
+  // lookahead 限定后跟 : + 空白 引号 右括号，避免误伤 com.facebook.react:react-native-gradle-plugin
+  // （RN 0.88 的 gradle-plugin 不经 maven 发布，那个 classpath 由下面的 RNN 专用适配整行移除）
+  const rnDepRe = /com\.facebook\.react:react-native(?=[:+\s'"\)\]\}]|$)/g
+  if (rnDepRe.test(next)) {
+    next = next.replace(rnDepRe, 'com.facebook.react:react-android')
     changes.push('react-native -> react-android')
   }
   if (next.indexOf('node_modules/react-native/android') !== -1) {
@@ -156,6 +159,70 @@ visit2(moduleRoot2, 0)
 if (genericOut.length > 0) {
   console.log(`[patch-android] RN 0.88 / AGP 9 通用适配：${genericOut.length} 个 build.gradle`)
   for (const line of genericOut) console.log(`  ${line}`)
+}
+
+// ── react-native-navigation 专用适配 RN 0.88 ─────────────────────────────────
+// RNN 8.x 用 buildscript classpath 方式引入 RN 插件：
+//   classpath("com.facebook.react:react-android-gradle-plugin")   // 无版本
+//   classpath 'com.android.tools.build:gradle'                     // 无版本
+// 这两个坐标在 RN 0.88 下不可用：
+//   - react-android-gradle-plugin 不在 mavenCentral（RN 0.88 只经 npm 包
+//     @react-native/gradle-plugin 以 includeBuild 方式提供）
+//   - 无版本号在 Gradle 9 下直接解析失败
+// 改为 plugins 块（从 settings.gradle 的 includeBuild 解析），并移除这两条 classpath。
+const rnnBuild = path.join(__dirname, '..', 'node_modules', 'react-native-navigation', 'android', 'build.gradle')
+if (fs.existsSync(rnnBuild)) {
+  let src = fs.readFileSync(rnnBuild, 'utf8')
+  const rnnChanges = []
+  // 1) 移除两条不可用的 classpath（RN 插件 + AGP 无版本）
+  src = src.replace(/[\t ]*classpath\s*\(\s*"com\.facebook\.react:react-(?:native|android)-gradle-plugin"\s*\)\s*\n/g, '')
+  src = src.replace(/[\t ]*classpath\s*['"]com\.android\.tools\.build:gradle['"]\s*\n/g, '')
+  // 2) apply plugin: 改 plugins 块（includeBuild 只提供 plugins 块解析路径）
+  if (src.indexOf('apply plugin: \'com.android.library\'') !== -1 || src.indexOf('apply plugin: "com.android.library"') !== -1) {
+    src = src.replace(/[\t ]*apply\s+plugin\s*:\s*['"]com\.android\.library['"]\s*\n/g, '')
+    src = src.replace(/[\t ]*apply\s+plugin\s*:\s*['"]com\.facebook\.react['"]\s*\n/g, '')
+    const pluginsBlock = 'plugins {\n    id "com.android.library"\n    id "com.facebook.react"\n}\n\n'
+    // Gradle 要求 buildscript 块先于 plugins 块，所以插到 buildscript 之后。
+    // 用 allprojects { 作为锚点（它在 buildscript 之后），否则插到 apply plugin 之前。
+    const apIdx = src.indexOf('allprojects {')
+    const anchorIdx = apIdx === -1 ? -1 : apIdx
+    src = anchorIdx === -1 ? src : src.slice(0, anchorIdx) + pluginsBlock + src.slice(anchorIdx)
+    rnnChanges.push('plugins 块声明 com.android.library + com.facebook.react')
+  }
+  fs.writeFileSync(rnnBuild, src)
+  if (rnnChanges.length > 0) {
+    console.log(`[patch-android] RNN RN 0.88 适配：${rnnChanges.join('; ')}`)
+  }
+}
+
+// ── 其余 RN 库 buildscript 的 AGP classpath 版本统一到根 AGP ───────────────
+// 子项目 buildscript 里的 com.android.tools.build:gradle 若带旧版本（7.x/8.x），
+// 与根 AGP 冲突。统一替换为空（依赖根 buildscript 的 AGP classpath）。
+const agpClasspathRe = /[ \t]*classpath\s*[\("']+com\.android\.tools\.build:gradle:[^"')\s]*[\)'\"]+\s*\n/g
+const agpRoot = path.join(__dirname, '..', 'node_modules')
+const agpOut = []
+const visitAgp = (dir, depth) => {
+  if (depth > 4) return
+  let entries = []
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch { return }
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) { visitAgp(full, depth + 1); continue }
+    if (entry.name !== 'build.gradle' && entry.name !== 'build.gradle.kts') continue
+    if (!fs.existsSync(full)) continue
+    let source
+    try { source = fs.readFileSync(full, 'utf8') } catch { continue }
+    const next = source.replace(agpClasspathRe, '')
+    if (next !== source) {
+      fs.writeFileSync(full, next)
+      agpOut.push(path.relative(agpRoot, full))
+    }
+  }
+}
+visitAgp(agpRoot, 0)
+if (agpOut.length > 0) {
+  console.log(`[patch-android] 移除子项目 buildscript 的 AGP classpath（统一用根的 AGP）：${agpOut.length} 个`)
+  for (const rel of agpOut) console.log(`  ${rel}`)
 }
 
 if (stripped.length > 0) {
