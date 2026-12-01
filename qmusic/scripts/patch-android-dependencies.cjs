@@ -257,3 +257,29 @@ for (const rel of reactRemoved) {
   console.log(`[patch-android] 移除 RN 0.88 重复 com.facebook.react apply：${rel}`)
 }
 console.log(`[patch-android] com.facebook.react apply 移除：${reactRemoved.length} 个 build.gradle`)
+
+// AGP 9 移除 android.kotlinOptions() DSL（Kotlin 内置支持，用默认 jvmTarget，
+// 与 compileOptions 的 source/targetCompatibility 对齐）。移除所有库的 kotlinOptions 块。
+const kotlinOptionsRemove = /\n[ \t]*kotlinOptions\s*\{[^}]*\}[ \t]*\n?/g
+const kotlinOptionsRemoved = []
+const visitKotlinOpts = (dir, depth) => {
+  if (depth > 4) return
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) { visitKotlinOpts(full, depth + 1); continue }
+    if (entry.name !== 'build.gradle' && entry.name !== 'build.gradle.kts') continue
+    if (!fs.existsSync(full)) continue
+    let source
+    try { source = fs.readFileSync(full, 'utf8') } catch { continue }
+    if (!/kotlinOptions/.test(source)) continue
+    const next = source.replace(kotlinOptionsRemove, '')
+    if (next === source) continue
+    fs.writeFileSync(full, next)
+    kotlinOptionsRemoved.push(path.relative(path.join(__dirname, '..'), full))
+  }
+}
+visitKotlinOpts(path.join(__dirname, '..', 'node_modules'), 0)
+for (const rel of kotlinOptionsRemoved) {
+  console.log(`[patch-android] 移除 AGP 9 kotlinOptions 块：${rel}`)
+}
+console.log(`[patch-android] kotlinOptions 移除：${kotlinOptionsRemoved.length} 个 build.gradle`)
