@@ -176,8 +176,7 @@ dependencies {
     implementation libs.bundles.media3
     implementation libs.exoplayer.hdr.utils
     implementation libs.nextlib.media3ext
-    // 音乐版块改为跳转独立 Q-music app（方案 B），不再内嵌 Flutter 模块。
-    // flutter_release（Aure_Music AAR）已不再依赖；Aure_Music 保留在仓库供后续按需恢复。
+    // 音乐版块由独立 Q-music app 接管（lx-music 音源 + track-player），不再内嵌 Flutter 模块。
     implementation libs.palette
     implementation libs.recyclerview
     implementation libs.room.runtime

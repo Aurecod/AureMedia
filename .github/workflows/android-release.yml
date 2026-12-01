@@ -186,41 +186,6 @@ jobs:
           java-version: "21"
           cache: gradle
 
-      # ★ Flutter 模块：test job 也编译 app，需先构建 flutter_music AAR
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: "3.47.9"
-          cache: true
-
-      - name: Build Flutter music module (AAR)
-        working-directory: Aure_Music
-        run: |
-          flutter pub get
-          # flutter.sdk 来自 subosito/flutter-action 的 FLUTTER_ROOT；flutter build aar 自动生成 .android/（模块项目）
-          # ★ --output 必须是【绝对路径】。aar_init_script.gradle 用 project.file("<output>/outputs/repo")
-          #   发布，相对路径会按各子项目目录解析，AAR 散落到 packages/*/android/build 与 .android/Flutter/build，
-          #   flutter tool 在 <output>/host/outputs/repo 找不到 → "failed to produce"。
-          #   module 项目 flutter tool 会再追加 host/，最终 repo = <abs>/build/host/outputs/repo。
-          AAR_OUT="$PWD/build"
-          mkdir -p "$AAR_OUT"
-          flutter build aar --no-tree-shake-icons --output "$AAR_OUT" || {
-            echo "::error title=flutter build aar failed::flutter build aar exited non-zero"; exit 1; }
-
-      - name: Verify Flutter AAR repo
-        working-directory: Aure_Music
-        run: |
-          set -euo pipefail
-          REPO="build/host/outputs/repo"
-          if [ ! -d "$REPO" ]; then
-            echo "::error title=AAR repo missing::$REPO not found"
-            exit 1
-          fi
-          echo "=== flutter_release / flutter_debug artifacts ==="
-          find "$REPO/com/auremedia/music" -name '*.aar' -o -name '*.pom' 2>/dev/null | sort
-          echo "=== artifact count by group ==="
-          find "$REPO" -name '*.pom' 2>/dev/null | sed "s|^$REPO/||; s|/[^/]*/[^/]*/[^/]*$||" | sort | uniq -c | sort -rn
-
       # Chaquopy pins buildPython to 3.10 (chaquo/build.gradle) and fails on a
       # different interpreter, so 3.10 must be the python3 on PATH for Gradle.
       - name: Set up Python 3.10
@@ -294,41 +259,6 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: gradle
-
-      # ★ Flutter 模块（music 版块嵌入栖弦）：构建 flutter_music AAR 供 AureMedia 依赖
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: "3.47.9"
-          cache: true
-
-      - name: Build Flutter music module (AAR)
-        working-directory: Aure_Music
-        run: |
-          flutter pub get
-          # flutter.sdk 来自 subosito/flutter-action 的 FLUTTER_ROOT；flutter build aar 自动生成 .android/（模块项目）
-          # ★ --output 必须是【绝对路径】。aar_init_script.gradle 用 project.file("<output>/outputs/repo")
-          #   发布，相对路径会按各子项目目录解析，AAR 散落到 packages/*/android/build 与 .android/Flutter/build，
-          #   flutter tool 在 <output>/host/outputs/repo 找不到 → "failed to produce"。
-          #   module 项目 flutter tool 会再追加 host/，最终 repo = <abs>/build/host/outputs/repo。
-          AAR_OUT="$PWD/build"
-          mkdir -p "$AAR_OUT"
-          flutter build aar --no-tree-shake-icons --output "$AAR_OUT" || {
-            echo "::error title=flutter build aar failed::flutter build aar exited non-zero"; exit 1; }
-
-      - name: Verify Flutter AAR repo
-        working-directory: Aure_Music
-        run: |
-          set -euo pipefail
-          REPO="build/host/outputs/repo"
-          if [ ! -d "$REPO" ]; then
-            echo "::error title=AAR repo missing::$REPO not found"
-            exit 1
-          fi
-          echo "=== flutter_release / flutter_debug artifacts ==="
-          find "$REPO/com/auremedia/music" -name '*.aar' -o -name '*.pom' 2>/dev/null | sort
-          echo "=== artifact count by group ==="
-          find "$REPO" -name '*.pom' 2>/dev/null | sed "s|^$REPO/||; s|/[^/]*/[^/]*/[^/]*$||" | sort | uniq -c | sort -rn
 
       # Chaquopy pins buildPython to 3.10 (chaquo/build.gradle) and fails on a
       # different interpreter, so 3.10 must be the python3 on PATH for Gradle.

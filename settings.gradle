@@ -16,15 +16,10 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         maven { url = uri("$rootDir/third_party/maven") }
-        // ★ Flutter engine embedding / 各 ABI 的 flutter_embedding_release（Aure_Music AAR 的传递依赖）
-        //   io.flutter:flutter_embedding_release / io.flutter:arm64_v8a_release 等只在这个仓库
-        maven { url = uri("https://storage.googleapis.com/download.flutter.io") }
         mavenCentral()
         google()
         flatDir { dirs "$rootDir/app/libs" }
         maven { url = "https://jitpack.io" }
-        // ★ flutter_music 模块 AAR（flutter build aar 产物），音乐版块嵌入栖弦
-        maven { url = uri("$rootDir/Aure_Music/build/host/outputs/repo") }
     }
 }
 
