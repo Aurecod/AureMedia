@@ -4,10 +4,12 @@
 //
 // 注意：AGP 9.0+ 内置 Kotlin 支持，不再需要 org.jetbrains.kotlin.android 插件
 // （apply 会直接报错），因此此处不 apply。
-// com.facebook.react 插件由 settings.gradle 的 includeBuild 提供，必须用 plugins 块声明。
+//
+// 不能 apply "com.facebook.react"：RN 0.88 的 privateReact 是全局（root）extension，
+// 整个构建只能 apply 一次（宿主 app 模块）。库模块由 autolinking 通过依赖替换获得 RN 支持，
+// 再 apply 会报 "Cannot add extension with name 'privateReact'"。
 plugins {
     id "com.android.library"
-    id "com.facebook.react"
 }
 
 android {

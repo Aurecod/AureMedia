@@ -181,7 +181,7 @@ if (fs.existsSync(rnnBuild)) {
   if (src.indexOf('apply plugin: \'com.android.library\'') !== -1 || src.indexOf('apply plugin: "com.android.library"') !== -1) {
     src = src.replace(/[\t ]*apply\s+plugin\s*:\s*['"]com\.android\.library['"]\s*\n/g, '')
     src = src.replace(/[\t ]*apply\s+plugin\s*:\s*['"]com\.facebook\.react['"]\s*\n/g, '')
-    const pluginsBlock = 'plugins {\n    id "com.android.library"\n    id "com.facebook.react"\n}\n\n'
+    const pluginsBlock = 'plugins {\n    id "com.android.library"\n}\n\n'
     // Gradle 要求 buildscript 块先于 plugins 块，所以插到 buildscript 之后。
     // 用 allprojects { 作为锚点（它在 buildscript 之后），否则插到 apply plugin 之前。
     const apIdx = src.indexOf('allprojects {')
@@ -228,3 +228,32 @@ if (agpOut.length > 0) {
 if (stripped.length > 0) {
   console.log(`[patch-android] AGP 9 内置 Kotlin，已移除 kotlin 插件声明：${stripped.join(', ')}`)
 }
+
+// RN 0.88：com.facebook.react 只能 apply 一次（宿主 app 模块）。它的 privateReact 是全局
+// （root）extension，库模块再 apply 会报 "Cannot add extension with name 'privateReact'"。
+// 库模块的 RN 支持由 autolinking 的依赖替换提供，不需要 apply 该插件。
+// 只移除 apply / plugins id，不改 implementation("com.facebook.react:react-android") 依赖。
+const reactApplyRemove = /(?:apply\s+plugin:\s*(?:"com\.facebook\.react"|'com\.facebook\.react')[^\n]*\n|^[ \t]*id\s+(?:"|')com\.facebook\.react("|')\s*\n)/gm
+const reactRoot = path.join(__dirname, '..', 'node_modules')
+const reactRemoved = []
+const visitReact = (dir, depth) => {
+  if (depth > 4) return
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) { visitReact(full, depth + 1); continue }
+    if (entry.name !== 'build.gradle' && entry.name !== 'build.gradle.kts') continue
+    if (!fs.existsSync(full)) continue
+    let source
+    try { source = fs.readFileSync(full, 'utf8') } catch { continue }
+    if (!/com\.facebook\.react/.test(source)) continue
+    const next = source.replace(reactApplyRemove, '')
+    if (next === source) continue
+    fs.writeFileSync(full, next)
+    reactRemoved.push(path.relative(reactRoot, full))
+  }
+}
+visitReact(reactRoot, 0)
+for (const rel of reactRemoved) {
+  console.log(`[patch-android] 移除 RN 0.88 重复 com.facebook.react apply：${rel}`)
+}
+console.log(`[patch-android] com.facebook.react apply 移除：${reactRemoved.length} 个 build.gradle`)
