@@ -36,4 +36,10 @@ dependencies {
     } else {
         implementation "org.webkit:android-jsc:+"
     }
+    // Q-music 源码依赖（GitHub android 分支 build.gradle 对齐；flipper-integration 是
+    // RN 0.73 时代的，RN 0.88 已移除 flipper，不声明）
+    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
+    implementation 'io.github.proify.lyricon:provider:0.1.70'
+    implementation 'com.amazonaws:aws-android-sdk-s3:2.81.1'
+    implementation 'wang.harlon.quickjs:wrapper-android:2.4.0'
 }
