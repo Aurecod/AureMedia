@@ -29,10 +29,10 @@ extensions.configure(com.facebook.react.ReactSettingsExtension) { ex ->
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
     repositories {
-        maven { url = uri("$rootDir/third_party/maven") }
+        maven { url = uri(settings.rootDir.toPath().resolve("third_party/maven").toString()) }
         mavenCentral()
         google()
-        flatDir { dirs "$rootDir/app/libs" }
+        flatDir { dirs settings.rootDir.toPath().resolve("app/libs").toString() }
         maven { url = "https://jitpack.io" }
     }
 }
