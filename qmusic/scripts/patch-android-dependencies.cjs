@@ -101,6 +101,58 @@ function stripKotlinPlugins(root, depth, out) {
 }
 
 const stripped = stripKotlinPlugins(path.join(__dirname, '..', 'node_modules'), 0, [])
+// ── RN 0.88 / AGP 9 通用 build.gradle 适配 ─────────────────────────────────
+// autolinking 会 include 每个 RN 库的 android 目录作为子项目，它们的 build.gradle
+// 仍是 RN 0.7x 时代配置：
+//   1) com.facebook.react:react-native 坐标（RN 0.88 已改 react-android）
+//   2) 本地 maven ../node_modules/react-native/android（RN 0.88 的 android 不在 npm 包里）
+//   3) android 块 compileSdkVersion（AGP 9 只认 compileSdk）
+// 注意：compileSdkVersion 用行首锚定替换，避免误改 rootProject.ext.compileSdkVersion。
+const moduleRoot2 = path.join(__dirname, '..', 'node_modules')
+const genericOut = []
+const fixBuildGradle = (source) => {
+  const changes = []
+  let next = source
+  if (next.indexOf('com.facebook.react:react-native') !== -1) {
+    next = next.replace(/com\.facebook\.react:react-native:?\+?/g, 'com.facebook.react:react-android')
+    changes.push('react-native -> react-android')
+  }
+  if (next.indexOf('node_modules/react-native/android') !== -1) {
+    next = next.replace(/maven\s*\{[\s\S]*?node_modules\/react-native\/android[\s\S]*?\}\s*/g, '')
+    changes.push('removed local maven')
+  }
+  const sdkRe = /^[ \t]*compileSdkVersion[ \t]+/gm
+  if (sdkRe.test(next)) {
+    next = next.replace(sdkRe, 'compileSdk ')
+    changes.push('compileSdkVersion -> compileSdk')
+  }
+  return { next, changes }
+}
+const visit2 = (dir, depth) => {
+  if (depth > 4) return
+  let entries = []
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch { return }
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) { visit2(full, depth + 1); continue }
+    if (entry.name !== 'build.gradle' && entry.name !== 'build.gradle.kts') continue
+    if (!fs.existsSync(full)) continue
+    let source
+    try { source = fs.readFileSync(full, 'utf8') } catch { continue }
+    const rel = path.relative(moduleRoot2, full)
+    const { next, changes } = fixBuildGradle(source)
+    if (next !== source) {
+      fs.writeFileSync(full, next)
+      genericOut.push(`${rel}: ${changes.join(', ')}`)
+    }
+  }
+}
+visit2(moduleRoot2, 0)
+if (genericOut.length > 0) {
+  console.log(`[patch-android] RN 0.88 / AGP 9 通用适配：${genericOut.length} 个 build.gradle`)
+  for (const line of genericOut) console.log(`  ${line}`)
+}
+
 if (stripped.length > 0) {
   console.log(`[patch-android] AGP 9 内置 Kotlin，已移除 kotlin 插件声明：${stripped.join(', ')}`)
 }
