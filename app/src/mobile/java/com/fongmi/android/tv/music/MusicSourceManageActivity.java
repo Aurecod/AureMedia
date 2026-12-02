@@ -251,7 +251,10 @@ public class MusicSourceManageActivity extends BaseActivity {
             .setMessage("确定删除「" + record.name + "」？")
             .setPositiveButton("删除", (d, w) -> {
                 records.removeIf(r -> r.id != null && r.id.equals(record.id));
-                saveRecords();
+                // ★ 同步清理 enabledIds：否则已删音源仍占"已启用 n/5"计数且 activeId 指向已删 id。
+                List<String> enabledIds = new ArrayList<>(store.enabledIds());
+                enabledIds.removeIf(id -> id != null && id.equals(record.id));
+                store.save(records, enabledIds);
                 refreshSources();
             })
             .setNegativeButton("取消", null)
@@ -305,9 +308,24 @@ public class MusicSourceManageActivity extends BaseActivity {
                 return;
             }
             if (!enabledIds.contains(id)) enabledIds.add(id);
+            // ★ 启用即初始化并接入：capabilities 空时自动 testInit（否则 supports() 返回 false，
+            //   启用后播放找不到音源）。findRecord 需刷新内存 records。
+            records = store.load();
+            MusicSourceRecord record = findRecord(id);
+            if (record != null && record.capabilities.isEmpty()) {
+                testInit(record);
+            }
         }
         store.saveEnabled(enabledIds);
         refreshSources();
+    }
+
+    /** 按 id 查 record（records 是 Activity 字段，refreshSources 会重载）。 */
+    private MusicSourceRecord findRecord(String id) {
+        for (MusicSourceRecord r : records) {
+            if (r.id != null && r.id.equals(id)) return r;
+        }
+        return null;
     }
 
     private void onScriptPicked(Uri uri) {
@@ -319,12 +337,19 @@ public class MusicSourceManageActivity extends BaseActivity {
             StringBuilder sb = new StringBuilder();
             char[] buffer = new char[8192];
             int count;
+            boolean truncated = false;
+            // ★ 上限对齐 MusicSourceRuntimeBridge.MAX_SCRIPT_LENGTH（2MB）：400KB 会无谓截断
+            //   导致音源残缺初始化失败。超出即标记 truncated，最后拒绝导入。
             while ((count = reader.read(buffer)) > 0) {
                 sb.append(buffer, 0, count);
-                if (sb.length() > 400 * 1024) {
-                    Notify.show("脚本超过 400KB，已截断");
+                if (sb.length() > 2 * 1024 * 1024) {
+                    truncated = true;
                     break;
                 }
+            }
+            if (truncated) {
+                Notify.show("脚本超过 2MB，无法导入（QuickJS 上限）");
+                return;
             }
             importScript(sb.toString(), uri);
         } catch (Exception e) {
@@ -409,9 +434,15 @@ public class MusicSourceManageActivity extends BaseActivity {
                 java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
                 byte[] buf = new byte[8192];
                 int n;
+                boolean truncated = false;
+                // ★ 上限对齐 MusicSourceRuntimeBridge.MAX_SCRIPT_LENGTH（2MB），超出即拒绝导入。
                 while ((n = in.read(buf)) > 0) {
                     out.write(buf, 0, n);
-                    if (out.size() > 400 * 1024) { Notify.show("脚本超过 400KB，已截断"); break; }
+                    if (out.size() > 2 * 1024 * 1024) { truncated = true; break; }
+                }
+                if (truncated) {
+                    runOnUiThread(() -> Notify.show("脚本超过 2MB，无法导入（QuickJS 上限）"));
+                    return;
                 }
                 String script = new String(out.toByteArray(), StandardCharsets.UTF_8);
                 runOnUiThread(() -> importScript(script, android.net.Uri.parse(url)));
