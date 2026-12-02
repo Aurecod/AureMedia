@@ -49,6 +49,9 @@ public class MusicPlayActivity extends BaseActivity {
 
     @Override
     protected void initView(Bundle savedInstanceState) {
+        // ★ 主题模式（theme_mode）：在构建播放页任何 UI 前应用（播放页颜色读 MusicTokens）
+        com.fongmi.android.tv.music.ui.MusicTokens.applyThemeMode(
+            com.fongmi.android.tv.music.store.MusicSettings.get(this).themeMode());
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         player = MusicPlayer.get();
         playerListener = new MusicPlayer.Listener() {
@@ -170,14 +173,14 @@ public class MusicPlayActivity extends BaseActivity {
         col.setPadding(dp(20), dp(12), dp(20), dp(12));
         TextView title = new TextView(this);
         title.setText("播放列表 · 共 " + q.size() + " 首");
-        title.setTextColor(0xFFF5F5F7);
+        title.setTextColor(MusicTokens.ON_SURFACE);
         title.setTextSize(16);
         title.setPadding(0, 0, 0, dp(8));
         col.addView(title);
         if (q.isEmpty()) {
             TextView empty = new TextView(this);
             empty.setText("当前没有可显示的播放列表");
-            empty.setTextColor(0xFF8A8A8E);
+            empty.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
             empty.setPadding(0, dp(16), 0, dp(16));
             col.addView(empty);
         } else {
@@ -187,7 +190,7 @@ public class MusicPlayActivity extends BaseActivity {
                 row.setText((i == player.getQueueIndex() ? "▶ " : "  ") + (i + 1) + ". "
                     + (m.name == null ? "" : m.name)
                     + (m.singer == null || m.singer.isEmpty() ? "" : "  —  " + m.singer));
-                row.setTextColor(i == player.getQueueIndex() ? 0xFF0A84FF : 0xFFD5D5DA);
+                row.setTextColor(i == player.getQueueIndex() ? MusicTokens.PRIMARY : MusicTokens.withAlpha(MusicTokens.ON_SURFACE, 0.83f));
                 row.setTextSize(14);
                 row.setPadding(dp(4), dp(10), dp(4), dp(10));
                 final int fi = i;

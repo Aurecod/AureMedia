@@ -75,7 +75,7 @@ public class LyricsPanel extends FrameLayout {
             TextView tv = new TextView(getContext());
             tv.setText(line.text);
             tv.setTextSize(16f);
-            tv.setTextColor(0x32FFFFFF);
+            tv.setTextColor(MusicTokens.withAlpha(MusicTokens.ON_SURFACE, 0.20f));
             tv.setGravity(Gravity.CENTER);
             tv.setPadding(ResUtil.dp2px(24), ResUtil.dp2px(14), ResUtil.dp2px(24), ResUtil.dp2px(14));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -87,7 +87,7 @@ public class LyricsPanel extends FrameLayout {
                 TextView tr = new TextView(getContext());
                 tr.setText(line.translation);
                 tr.setTextSize(13f);
-                tr.setTextColor(0x58FFFFFF);
+                tr.setTextColor(MusicTokens.withAlpha(MusicTokens.ON_SURFACE, 0.35f));
                 tr.setGravity(Gravity.CENTER);
                 tr.setPadding(ResUtil.dp2px(24), 0, ResUtil.dp2px(24), ResUtil.dp2px(14));
                 container.addView(tr);
@@ -109,7 +109,7 @@ public class LyricsPanel extends FrameLayout {
                 tv.setTypeface(Typeface.create("sans-serif-medium", bold ? Typeface.BOLD : Typeface.NORMAL));
                 tv.setTextSize(size + 1f);
             } else {
-                tv.setTextColor(0x32FFFFFF);
+                tv.setTextColor(MusicTokens.withAlpha(MusicTokens.ON_SURFACE, 0.20f));
                 tv.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
                 tv.setTextSize(size);
             }

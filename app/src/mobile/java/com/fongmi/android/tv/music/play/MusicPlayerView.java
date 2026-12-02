@@ -82,7 +82,7 @@ public class MusicPlayerView extends FrameLayout {
                 };
             } else {
                 cover.onCoverLoaded = null;
-                setBackgroundColor(0xFF0C0C0E);
+                setBackgroundColor(MusicTokens.SURFACE_LOWEST);
             }
         }
     }
@@ -145,7 +145,7 @@ public class MusicPlayerView extends FrameLayout {
     }
 
     private void buildCarRow() {
-        setBackgroundColor(0xFF0C0C0E);
+        setBackgroundColor(MusicTokens.SURFACE_LOWEST);
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setPadding(dp(16), dp(12), dp(16), dp(14));
@@ -163,11 +163,11 @@ public class MusicPlayerView extends FrameLayout {
         LinearLayout chrome = new LinearLayout(context);
         chrome.setOrientation(LinearLayout.HORIZONTAL);
         chrome.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back = text("‹", 30, 0xFFF5F5F7);
+        TextView back = text("‹", 30, MusicTokens.ON_SURFACE);
         back.setPadding(dp(4), 0, dp(12), 0);
         back.setOnClickListener(v -> control.onBack());
         chrome.addView(back);
-        titleText = text("", 20, 0xFFF5F5F7);
+        titleText = text("", 20, MusicTokens.ON_SURFACE);
         titleText.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
             android.graphics.Typeface.NORMAL));
         chrome.addView(titleText, new LinearLayout.LayoutParams(0,
@@ -186,7 +186,7 @@ public class MusicPlayerView extends FrameLayout {
         cover.setOnClickListener(v -> toggleLyrics());
         left.addView(coverWrap);
 
-        artistText = text("", 16, 0xCCF5F5F7);
+        artistText = text("", 16, MusicTokens.withAlpha(MusicTokens.ON_SURFACE, 0.80f));
         artistText.setGravity(Gravity.CENTER);
         artistText.setPadding(0, dp(14), 0, dp(6));
         left.addView(artistText);
@@ -228,8 +228,8 @@ public class MusicPlayerView extends FrameLayout {
 
         LinearLayout times = new LinearLayout(context);
         times.setOrientation(LinearLayout.HORIZONTAL);
-        positionText = text("0:00", 12, 0x99F5F5F7);
-        durationText = text("0:00", 12, 0x99F5F5F7);
+        positionText = text("0:00", 12, MusicTokens.withAlpha(MusicTokens.ON_SURFACE, 0.60f));
+        durationText = text("0:00", 12, MusicTokens.withAlpha(MusicTokens.ON_SURFACE, 0.60f));
         durationText.setGravity(Gravity.RIGHT);
         times.addView(positionText, new LinearLayout.LayoutParams(0,
             LayoutParams.WRAP_CONTENT, 1f));
@@ -240,19 +240,19 @@ public class MusicPlayerView extends FrameLayout {
         controls.setOrientation(LinearLayout.HORIZONTAL);
         controls.setGravity(Gravity.CENTER);
         controls.setPadding(0, dp(10), 0, dp(4));
-        modeGlyph = text("≣", 22, 0x99F5F5F7);
+        modeGlyph = text("≣", 22, MusicTokens.withAlpha(MusicTokens.ON_SURFACE, 0.60f));
         modeGlyph.setPadding(dp(18), dp(10), dp(18), dp(10));
         modeGlyph.setOnClickListener(v -> control.onMode());
         controls.addView(modeGlyph);
-        TextView prev = text("⏮", 28, 0xFFF5F5F7);
+        TextView prev = text("⏮", 28, MusicTokens.ON_SURFACE);
         prev.setPadding(dp(16), dp(10), dp(16), dp(10));
         prev.setOnClickListener(v -> control.onPrevious());
         controls.addView(prev);
-        playGlyph = text("▶", 40, 0xFFFFFFFF);
+        playGlyph = text("▶", 40, MusicTokens.ON_SURFACE);
         playGlyph.setPadding(dp(18), dp(6), dp(18), dp(6));
         playGlyph.setOnClickListener(v -> control.onTogglePlay());
         controls.addView(playGlyph);
-        TextView next = text("⏭", 28, 0xFFF5F5F7);
+        TextView next = text("⏭", 28, MusicTokens.ON_SURFACE);
         next.setPadding(dp(16), dp(10), dp(16), dp(10));
         next.setOnClickListener(v -> control.onNext());
         controls.addView(next);
@@ -261,7 +261,7 @@ public class MusicPlayerView extends FrameLayout {
     }
 
     private void buildColumn() {
-        setBackgroundColor(0xFF0C0C0E);
+        setBackgroundColor(MusicTokens.SURFACE_LOWEST);
 
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
@@ -274,22 +274,22 @@ public class MusicPlayerView extends FrameLayout {
         chrome.setOrientation(LinearLayout.HORIZONTAL);
         chrome.setGravity(Gravity.CENTER_VERTICAL);
         chrome.setPadding(dp(4), dp(12), dp(4), dp(4));
-        TextView back = text("‹", 30, 0xFFF5F5F7);
+        TextView back = text("‹", 30, MusicTokens.ON_SURFACE);
         back.setPadding(dp(12), 0, dp(12), 0);
         back.setOnClickListener(v -> control.onBack());
         chrome.addView(back);
-        titleText = text("", 17, 0xFFF5F5F7);
+        titleText = text("", 17, MusicTokens.ON_SURFACE);
         titleText.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
             android.graphics.Typeface.NORMAL));
         chrome.addView(titleText, new LinearLayout.LayoutParams(0,
             LayoutParams.WRAP_CONTENT, 1f));
         // 定时关闭按钮（timer 胶囊）
-        TextView timer = text("⏱", 22, 0xFFF5F5F7);
+        TextView timer = text("⏱", 22, MusicTokens.ON_SURFACE);
         timer.setPadding(dp(12), 0, dp(8), 0);
         timer.setOnClickListener(v -> control.onSleepTimer());
         chrome.addView(timer);
         // 封面操作菜单
-        TextView menu = text("⋮", 24, 0xFFF5F5F7);
+        TextView menu = text("⋮", 24, MusicTokens.ON_SURFACE);
         menu.setPadding(dp(8), 0, dp(8), 0);
         menu.setOnClickListener(v -> control.onCoverMenu());
         chrome.addView(menu);
@@ -315,7 +315,7 @@ public class MusicPlayerView extends FrameLayout {
         meta.setOrientation(LinearLayout.VERTICAL);
         meta.setGravity(Gravity.CENTER);
         meta.setPadding(0, dp(16), 0, dp(10));
-        artistText = text("", 15, 0xCCF5F5F7);
+        artistText = text("", 15, MusicTokens.withAlpha(MusicTokens.ON_SURFACE, 0.80f));
         artistText.setGravity(Gravity.CENTER);
         meta.addView(artistText);
         column.addView(meta);
@@ -353,11 +353,11 @@ public class MusicPlayerView extends FrameLayout {
         LinearLayout timeRow = new LinearLayout(context);
         timeRow.setOrientation(LinearLayout.HORIZONTAL);
         timeRow.setPadding(dp(4), 0, dp(4), dp(4));
-        positionText = text("0:00", 12, 0xFFAEAEB2);
+        positionText = text("0:00", 12, MusicTokens.ON_SURFACE_VARIANT);
         timeRow.addView(positionText);
         TextView spacer = new TextView(context);
         timeRow.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
-        durationText = text("0:00", 12, 0xFFAEAEB2);
+        durationText = text("0:00", 12, MusicTokens.ON_SURFACE_VARIANT);
         durationText.setGravity(Gravity.END);
         timeRow.addView(durationText);
         transport.addView(timeRow);
@@ -366,24 +366,24 @@ public class MusicPlayerView extends FrameLayout {
         controls.setOrientation(LinearLayout.HORIZONTAL);
         controls.setGravity(Gravity.CENTER);
         controls.setPadding(0, dp(10), 0, dp(10));
-        modeGlyph = text("≣", 20, 0xFFF5F5F7);
+        modeGlyph = text("≣", 20, MusicTokens.ON_SURFACE);
         modeGlyph.setPadding(dp(10), 0, dp(10), 0);
         modeGlyph.setOnClickListener(v -> control.onMode());
-        controls.addView(modeGlyph);        TextView prev = text("⏮", 30, 0xFFF5F5F7);
+        controls.addView(modeGlyph);        TextView prev = text("⏮", 30, MusicTokens.ON_SURFACE);
         prev.setPadding(dp(14), 0, dp(14), 0);
         prev.setOnClickListener(v -> control.onPrevious());
         controls.addView(prev);
         FrameLayout playWrap = new FrameLayout(context);
-        playGlyph = text("▶", 52, 0xFFF5F5F7);
+        playGlyph = text("▶", 52, MusicTokens.ON_SURFACE);
         playGlyph.setPadding(dp(24), 0, dp(24), 0);
         playWrap.addView(playGlyph);
         playWrap.setOnClickListener(v -> control.onTogglePlay());
         controls.addView(playWrap);
-        TextView next = text("⏭", 30, 0xFFF5F5F7);
+        TextView next = text("⏭", 30, MusicTokens.ON_SURFACE);
         next.setPadding(dp(14), 0, dp(14), 0);
         next.setOnClickListener(v -> control.onNext());
         controls.addView(next);
-        TextView queue = text("☰", 20, 0xFFF5F5F7);
+        TextView queue = text("☰", 20, MusicTokens.ON_SURFACE);
         queue.setPadding(dp(10), 0, dp(10), 0);
         queue.setOnClickListener(v -> control.onQueue());
         controls.addView(queue);
@@ -420,7 +420,7 @@ public class MusicPlayerView extends FrameLayout {
         private final RectF rect = new RectF();
         private float angle;
         private android.graphics.Bitmap coverBitmap;
-        private int dominantColor = 0xFF3B4A63;
+        private int dominantColor = MusicTokens.SECONDARY_CONTAINER;
         OnCoverColor onCoverLoaded;
 
         CoverView(Context context) {
@@ -467,9 +467,9 @@ public class MusicPlayerView extends FrameLayout {
                         r += (c >> 16) & 0xFF; g += (c >> 8) & 0xFF; bl += c & 0xFF; n++;
                     }
                 }
-                if (n == 0) return 0xFF3B4A63;
+                if (n == 0) return MusicTokens.SECONDARY_CONTAINER;
                 return (0xFF << 24) | (((int) (r / n)) << 16) | (((int) (g / n)) << 8) | (int) (bl / n);
-            } catch (Throwable e) { return 0xFF3B4A63; }
+            } catch (Throwable e) { return MusicTokens.SECONDARY_CONTAINER; }
         }
 
         @Override
@@ -490,16 +490,16 @@ public class MusicPlayerView extends FrameLayout {
                 paint.setShader(null);
                 paint.setColor(0x22000000);
                 canvas.drawCircle(cx, cy, r * 0.42f, paint);
-                paint.setColor(0xFF0C0C0E);
+                paint.setColor(MusicTokens.SURFACE_LOWEST);
                 canvas.drawCircle(cx, cy, r * 0.08f, paint);
             } else {
                 paint.setShader(new LinearGradient(0, 0, w, h,
-                    0xFF3B4A63, 0xFFA8C7FF, Shader.TileMode.CLAMP));
+                    MusicTokens.SECONDARY_CONTAINER, MusicTokens.PRIMARY, Shader.TileMode.CLAMP));
                 canvas.drawArc(rect, 0, 360, true, paint);
                 paint.setShader(null);
                 paint.setColor(0x22000000);
                 canvas.drawCircle(cx, cy, r * 0.42f, paint);
-                paint.setColor(0xFF0C0C0E);
+                paint.setColor(MusicTokens.SURFACE_LOWEST);
                 canvas.drawCircle(cx, cy, r * 0.08f, paint);
             }
             canvas.restore();

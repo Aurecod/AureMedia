@@ -68,6 +68,8 @@ public final class MusicPlayer {
     private boolean networkWait;                     // 是否在等网络恢复
     private long stallStartMs;                       // 缓冲开始（卡顿恢复）
     private boolean stallSoftRecovered;              // 本曲是否已软恢复过
+    private final android.os.Handler stallHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable stallRunnable;                  // 12s 卡顿定时器
     private String lastErrorMsg;
     private ConnectivityManager connectivityManager;
     private ConnectivityManager.NetworkCallback networkCallback;
@@ -100,25 +102,17 @@ public final class MusicPlayer {
                 boolean loading = state == Player.STATE_BUFFERING;
                 boolean ended = state == Player.STATE_ENDED;
                 for (Listener l : listeners) l.onState(player.isPlaying(), loading, ended);
-                // ★ 卡顿恢复（对齐 _armStallRecovery）：播放中进入 buffering 起 12s 计时，
-                // 超时先软恢复（pause+play），再失败则走重试链。
+                // ★ 卡顿恢复（对齐 _armStallRecovery）：播放中进入 buffering 起 12s 定时器，
+                // 超时先软恢复（pause+play），二次卡顿则走重试链。
+                // 修复：原判定写在 onPlaybackStateChanged 内，该回调仅状态跳变触发，无定时器
+                // 驱动 → 进入 buffering 后若无新状态变化，stallStartMs 永不再被检查（死代码）。
                 if (loading && player.isPlaying()) {
-                    if (stallStartMs == 0) stallStartMs = System.currentTimeMillis();
-                    if (System.currentTimeMillis() - stallStartMs >= 12000) {
+                    if (stallStartMs == 0) {
                         stallStartMs = System.currentTimeMillis();
-                        if (!stallSoftRecovered) {
-                            stallSoftRecovered = true;
-                            com.fongmi.android.tv.music.MusicDiag.playbackError("stall recovery (soft)");
-                            try { player.pause(); } catch (Throwable ignored) { }
-                            try { player.play(); } catch (Throwable ignored) { }
-                        } else {
-                            // 二次卡顿 → 交给重试链（网络错误停留本曲等待，其余重新解析）
-                            stallSoftRecovered = false;
-                            handlePlaybackFailure("播放卡顿，尝试切换音源", true);
-                        }
+                        armStallRecovery();
                     }
                 } else if (!loading) {
-                    stallStartMs = 0;
+                    cancelStallRecovery();
                     stallSoftRecovered = false;
                 }
                 if (ended) advance();
@@ -475,6 +469,33 @@ public final class MusicPlayer {
         return m.contains("failed to connect") || m.contains("network is unreachable")
             || m.contains("timeout") || m.contains("timed out") || m.contains("unreachable")
             || m.contains("refused") || m.contains("no route to host") || m.contains("unknownhost");
+    }
+
+    /** ★ 卡顿恢复定时器：进 buffering 起 12s 检查，超时先软恢复，二次卡顿走重试链。 */
+    private void armStallRecovery() {
+        if (stallRunnable != null) stallHandler.removeCallbacks(stallRunnable);
+        stallRunnable = () -> {
+            if (!player.isPlaying()) return; // 已恢复/已停止，无需处理
+            if (!stallSoftRecovered) {
+                stallSoftRecovered = true;
+                com.fongmi.android.tv.music.MusicDiag.playbackError("stall recovery (soft)");
+                try { player.pause(); } catch (Throwable ignored) { }
+                try { player.play(); } catch (Throwable ignored) { }
+                armStallRecovery(); // 软恢复后继续监控，等待可能的二次卡顿
+            } else {
+                // 二次卡顿 → 交给重试链（网络错误停留本曲等待，其余重新解析）
+                stallSoftRecovered = false;
+                handlePlaybackFailure("播放卡顿，尝试切换音源", true);
+            }
+        };
+        stallHandler.postDelayed(stallRunnable, 12000);
+    }
+
+    /** 退出 buffering 时取消卡顿定时器。 */
+    private void cancelStallRecovery() {
+        if (stallRunnable != null) stallHandler.removeCallbacks(stallRunnable);
+        stallRunnable = null;
+        stallStartMs = 0;
     }
 
     /** 重置连续失败预算（播放真正前进时调用，对齐 _recordPlaybackProgress）。 */
