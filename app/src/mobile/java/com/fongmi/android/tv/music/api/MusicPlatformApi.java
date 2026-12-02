@@ -65,7 +65,12 @@ public class MusicPlatformApi {
         toplist.put("module", "musicToplist.ToplistInfoServer");
         toplist.put("method", "GetDetail");
         Map<String, Object> param = new HashMap<>();
-        param.put("topid", boardId);
+        // ★ topid 必须是整数：String 返回 code 10006（参数错误）→ 0 首。Q-music 用 parseInt。
+        try {
+            param.put("topid", Integer.parseInt(boardId));
+        } catch (NumberFormatException e) {
+            param.put("topid", boardId);
+        }
         param.put("num", 300);
         toplist.put("param", param);
         request.put("toplist", toplist);
@@ -240,27 +245,22 @@ public class MusicPlatformApi {
 
     private static MusicInfo parseKgTrack(JSONObject item) {
         if (item == null) return null;
-        JSONObject audioInfo = item.optJSONObject("audio_info");
-        String hash = firstNonEmpty(audioInfo, "hash");
-        if (hash.isEmpty()) hash = firstNonEmpty(item, "hash", "FileHash");
-        if (hash.isEmpty()) return null;
-        // ★ kg：songId=Audioid（原版）、hash=FileHash。Audioid 为 id，hash 供脚本 resolve。
-        String audioId = firstNonEmpty(audioInfo, "audioid", "Audioid", "song_id", "songId");
+        // ★ 对齐 Q-music kg leaderboard filterData：真实字段在顶层（audio_id/authors/remark/album_id），
+        // audio_info/album_info 为空对象（此前读不到 → id 落回 hash、singer/album 空）。
+        String hash = firstNonEmpty(item, "hash", "FileHash");
+        String audioId = firstNonEmpty(item, "audio_id", "audioid", "song_id", "songId");
         if (audioId.isEmpty()) audioId = hash;
-        JSONObject albumInfo = item.optJSONObject("album_info");
-        JSONObject authors = item.optJSONObject("authors");
-        JSONArray singers = item.optJSONArray("singer");
-        JSONArray authorName = item.optJSONArray("author_name");
+        if (audioId.isEmpty()) return null;
 
         MusicInfo info = new MusicInfo();
         info.id = audioId;
         info.name = item.optString("songname", item.optString("songName", ""));
-        info.singer = kgSinger(singers, authorName, authors);
+        info.singer = kgSinger(item.optJSONArray("authors"), null, null);
         info.source = com.fongmi.android.tv.music.model.MusicSource.KG;
         info.interval = formatPlayTime(item.optLong("duration", 0));
 
-        String albumId = albumInfo == null ? "" : albumInfo.optString("album_id", "");
-        String albumName = albumInfo == null ? "" : albumInfo.optString("album_name", "");
+        String albumId = item.optString("album_id", "");
+        String albumName = item.optString("remark", "");
         String picUrl = item.optString("img", "");
         MusicMeta meta = new MusicMeta();
         meta.songId = audioId;
@@ -270,10 +270,18 @@ public class MusicPlatformApi {
         meta.picUrl = picUrl.isEmpty() ? null : picUrl;
         meta.albumId = albumId;
         List<QualityOption> qualitys = new ArrayList<>();
-        QualityOption q = new QualityOption();
-        q.type = Quality.K320;
-        q.size = item.optString("filesize", "");
-        qualitys.add(q);
+        // ★ 对齐 Q-music kg 多档位：filesize(128k)/320filesize(320k)/sqfilesize(flac)/filesize_high(flac24bit)，各带 hash。
+        addKgQuality(qualitys, Quality.K128, item.optString("filesize", ""), item.optString("hash", ""));
+        addKgQuality(qualitys, Quality.K320, item.optString("320filesize", ""), item.optString("320hash", ""));
+        addKgQuality(qualitys, Quality.FLAC, item.optString("sqfilesize", ""), item.optString("sqhash", ""));
+        addKgQuality(qualitys, Quality.FLAC24BIT, item.optString("filesize_high", ""), item.optString("hash_high", ""));
+        if (qualitys.isEmpty()) {
+            QualityOption q = new QualityOption();
+            q.type = Quality.K320;
+            q.size = item.optString("filesize", "");
+            q.hash = hash;
+            qualitys.add(q);
+        }
         meta.qualitys = qualitys;
         Map<String, Object> raw = new HashMap<>();
         raw.put("hash", hash);
@@ -284,7 +292,16 @@ public class MusicPlatformApi {
         return info;
     }
 
-    private static String kgSinger(JSONArray singers, JSONArray authorName, JSONObject authors) {
+    private static void addKgQuality(List<QualityOption> qualitys, Quality type, String size, String hash) {
+        if (size == null || size.isEmpty()) return;
+        QualityOption q = new QualityOption();
+        q.type = type;
+        q.size = size;
+        q.hash = hash;
+        qualitys.add(q);
+    }
+
+    private static String kgSinger(JSONArray singers, JSONArray authorName, JSONArray authors) {
         List<String> names = new ArrayList<>();
         if (singers != null) {
             for (int i = 0; i < singers.length(); i++) {
@@ -297,6 +314,14 @@ public class MusicPlatformApi {
         if (names.isEmpty() && authorName != null) {
             for (int i = 0; i < authorName.length(); i++) {
                 String name = authorName.optString(i, "");
+                if (!name.isEmpty()) names.add(name);
+            }
+        }
+        if (names.isEmpty() && authors != null) {
+            for (int i = 0; i < authors.length(); i++) {
+                JSONObject a = authors.optJSONObject(i);
+                if (a == null) continue;
+                String name = a.optString("author_name", a.optString("name", ""));
                 if (!name.isEmpty()) names.add(name);
             }
         }
@@ -367,14 +392,16 @@ public class MusicPlatformApi {
 
     private static MusicInfo parseKwTrack(JSONObject item) {
         if (item == null) return null;
-        String rid = item.optString("rid", "");
+        // ★ 对齐 Q-music kw leaderboard filterData：真实字段是 id（songmid）+ duration（秒），非 rid/songTimeMinutes。
+        String rid = item.optString("id", "");
+        if (rid.isEmpty()) rid = item.optString("rid", "");
         if (rid.isEmpty()) return null;
         MusicInfo info = new MusicInfo();
         info.id = rid;
         info.name = item.optString("name", "");
         info.singer = item.optString("artist", "");
         info.source = com.fongmi.android.tv.music.model.MusicSource.KW;
-        info.interval = formatPlayTime(item.optLong("songTimeMinutes", 0));
+        info.interval = formatPlayTime(item.optLong("duration", 0));
 
         MusicMeta meta = new MusicMeta();
         meta.songId = rid;
@@ -382,15 +409,50 @@ public class MusicPlatformApi {
         meta.albumName = item.optString("album", "");
         meta.picUrl = item.optString("pic", "");
         List<QualityOption> qualitys = new ArrayList<>();
-        QualityOption q = new QualityOption();
-        q.type = Quality.K128;
-        q.size = item.optString("filesize", "");
-        qualitys.add(q);
+        // ★ 对齐 Q-music n_minfo 音质解析：level:X,bitrate:320,format:mp3,size:9.35M;...（flac24bit/flac/320k/128k）
+        String nMinfo = item.optString("n_minfo", "");
+        if (!nMinfo.isEmpty()) {
+            for (String part : nMinfo.split(";")) {
+                String bitrate = matchGroup(part, "bitrate:(\\d+)");
+                String size = matchGroup(part, "size:([\\w.]+)");
+                if (bitrate.isEmpty()) continue;
+                Quality quality = kwQualityForBitrate(bitrate);
+                if (quality != null) {
+                    QualityOption q = new QualityOption();
+                    q.type = quality;
+                    q.size = size;
+                    qualitys.add(q);
+                }
+            }
+        }
+        if (qualitys.isEmpty()) {
+            QualityOption q = new QualityOption();
+            q.type = Quality.K128;
+            q.size = "";
+            qualitys.add(q);
+        }
         meta.qualitys = qualitys;
         meta.raw = new HashMap<>();
         info.meta = meta;
         info.raw = meta.raw;
         return info;
+    }
+
+    /** 酷我 bitrate → Quality（对齐 Q-music kw 音质档位）。 */
+    private static Quality kwQualityForBitrate(String bitrate) {
+        switch (bitrate) {
+            case "4000": return Quality.FLAC24BIT;
+            case "2000": return Quality.FLAC;
+            case "320": return Quality.K320;
+            case "128": return Quality.K128;
+            default: return null;
+        }
+    }
+
+    /** 从字符串提取正则第一组（n_minfo 音质解析用）。 */
+    private static String matchGroup(String text, String regex) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(regex).matcher(text);
+        return m.find() ? m.group(1) : "";
     }
 
     // ---- MG ----
@@ -450,7 +512,10 @@ public class MusicPlatformApi {
         info.id = String.valueOf(songId);
         info.name = item.optString("songName", item.optString("name", ""));
         info.source = com.fongmi.android.tv.music.model.MusicSource.MG;
-        info.interval = formatPlayTime(item.optLong("duration", 0));
+        // ★ 对齐 Q-music mg：interval 用 length（"00:03:09" 字符串），非 duration（不存在）。
+        info.interval = formatMgLength(item.optString("length", ""));
+        if (info.interval.isEmpty()) info.interval = formatPlayTime(item.optLong("duration", 0));
+        info.singer = mgSinger(item);
 
         MusicMeta meta = new MusicMeta();
         meta.songId = songId;
@@ -458,7 +523,9 @@ public class MusicPlatformApi {
         meta.copyrightId = copyrightId;
         meta.albumName = item.optString("album", "");
         meta.albumId = item.opt("albumId");
-        String img = firstNonEmpty(item, "img3", "img2", "img1");
+        // ★ 对齐 Q-music mg：封面用 albumImgs[].img（img1-3 实测全空）。
+        String img = firstMgImage(item);
+        if (img.isEmpty()) img = firstNonEmpty(item, "img3", "img2", "img1", "singerImg");
         if (!img.isEmpty() && !img.startsWith("http")) img = "http://d.musicapp.migu.cn" + img;
         meta.picUrl = img.isEmpty() ? null : img;
         meta.lrcUrl = item.optString("lrcUrl", "");
@@ -488,6 +555,49 @@ public class MusicPlatformApi {
         info.meta = meta;
         info.raw = meta.raw;
         return info;
+    }
+
+    /** 咪咕 "00:03:09" → "3:09"（对齐 Q-music 歌曲 interval）。 */
+    private static String formatMgLength(String length) {
+        if (length == null || length.isEmpty()) return "";
+        String[] parts = length.split(":");
+        if (parts.length < 2) return length;
+        int h = parts.length == 3 ? Integer.parseInt(parts[0]) : 0;
+        int m = Integer.parseInt(parts[parts.length - 2]);
+        int s = Integer.parseInt(parts[parts.length - 1]);
+        return formatPlayTime(h * 3600L + m * 60L + s);
+    }
+
+    /** 咪咕歌手：优先 singers[].name / artists[].name，回退 singer 字符串。 */
+    private static String mgSinger(JSONObject item) {
+        JSONArray singers = item.optJSONArray("singers");
+        if (singers == null) singers = item.optJSONArray("artists");
+        List<String> names = new ArrayList<>();
+        if (singers != null) {
+            for (int i = 0; i < singers.length(); i++) {
+                JSONObject s = singers.optJSONObject(i);
+                if (s == null) continue;
+                String name = s.optString("name", "");
+                if (!name.isEmpty()) names.add(name);
+            }
+        }
+        if (!names.isEmpty()) return join(names, "、");
+        String singer = item.optString("singer", "");
+        return singer.isEmpty() ? "" : singer.replace("、", "、");
+    }
+
+    /** 咪咕封面：albumImgs[].img（Q-music 用这个，img1-3 实测全空）。 */
+    private static String firstMgImage(JSONObject item) {
+        JSONArray imgs = item.optJSONArray("albumImgs");
+        if (imgs != null) {
+            for (int i = 0; i < imgs.length(); i++) {
+                JSONObject img = imgs.optJSONObject(i);
+                if (img == null) continue;
+                String url = img.optString("img", "");
+                if (!url.isEmpty()) return url;
+            }
+        }
+        return "";
     }
 
     private static Quality mgQuality(String formatType) {

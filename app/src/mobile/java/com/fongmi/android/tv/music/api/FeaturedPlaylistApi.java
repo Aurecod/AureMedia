@@ -43,7 +43,7 @@ public class FeaturedPlaylistApi {
             case TX: loadTx(page, limit, categoryId, callback); break;
             case KG: loadKg(page, limit, categoryId, callback); break;
             case KW: loadKw(page, limit, categoryId, callback); break;
-            case MG: loadMg(page, limit, callback); break;
+            case MG: loadMg(page, limit, categoryId, callback); break;
             case QS: loadQs(page, limit, callback); break;
             default: callback.onError("该平台暂不支持精选歌单"); break;
         }
@@ -52,8 +52,10 @@ public class FeaturedPlaylistApi {
     /** 网易云：/api/playlist/list?cat=全部&order={hot}&limit&offset */
     private static void loadWy(int page, int limit, String categoryId, Callback callback) {
         int offset = (page - 1) * limit;
+        // ★ 对齐 Q-music wy：cat = categoryId（分类选择生效），非硬编码"全部"。
+        String cat = (categoryId == null || categoryId.isEmpty()) ? "全部" : categoryId;
         String url = "https://music.163.com/api/playlist/list?cat="
-            + urlEncode("全部") + "&order=" + categoryId + "&limit=" + limit + "&offset=" + offset;
+            + urlEncode(cat) + "&order=" + categoryId + "&limit=" + limit + "&offset=" + offset;
         Map<String, String> headers = new HashMap<>();
         headers.put("Referer", "https://music.163.com/");
         MusicNet.get(url, headers, new MusicNet.Callback() {
@@ -97,14 +99,16 @@ public class FeaturedPlaylistApi {
         boolean recommend = cat == -1;
         Map<String, Object> req0 = new HashMap<>();
         if (recommend) {
+            // ★ 对齐 Q-music tx 推荐：PlayListPlazaServer.get_playlist_by_tag（id:10000000），
+            // 而非旧 PlaylistSquare.GetRecommendWhole（返回不同内容 + 字段路径不同）。
             Map<String, Object> param = new HashMap<>();
-            Map<String, Object> feedReq = new HashMap<>();
-            feedReq.put("From", (page - 1) * limit);
-            feedReq.put("Size", limit);
-            param.put("IsReqFeed", true);
-            param.put("FeedReq", feedReq);
-            req0.put("module", "music.playlist.PlaylistSquare");
-            req0.put("method", "GetRecommendWhole");
+            param.put("id", 10000000);
+            param.put("sin", limit * (page - 1));
+            param.put("size", limit);
+            param.put("order", 0);
+            param.put("cur_page", page);
+            req0.put("module", "playlist.PlayListPlazaServer");
+            req0.put("method", "get_playlist_by_tag");
             req0.put("param", param);
         } else {
             Map<String, Object> param = new HashMap<>();
@@ -136,34 +140,49 @@ public class FeaturedPlaylistApi {
             public void onResult(JSONObject json) {
                 JSONObject playlist = json.optJSONObject("playlist");
                 JSONObject data = playlist == null ? null : playlist.optJSONObject("data");
-                JSONObject content = data == null ? null : data.optJSONObject(
-                    recommend ? "FeedRsp" : "content");
-                JSONArray list = content == null ? null : content.optJSONArray(
-                    recommend ? "List" : "v_item");
+                // ★ 对齐 Q-music：recommend 解析 data.v_playlist（get_playlist_by_tag 响应）；
+                // 分类解析 data.content.v_item（get_category_content 响应）。
+                JSONArray list = null;
+                if (recommend) {
+                    list = data == null ? null : data.optJSONArray("v_playlist");
+                } else {
+                    JSONObject content = data == null ? null : data.optJSONObject("content");
+                    list = content == null ? null : content.optJSONArray("v_item");
+                }
                 if (list == null) { callback.onError("QQ 精选歌单加载失败"); return; }
                 List<PlaylistSummary> out = new ArrayList<>();
                 for (int i = 0; i < list.length(); i++) {
                     JSONObject it = list.optJSONObject(i);
                     if (it == null) continue;
-                    // ★ 原版结构：recommend 每项 = {Playlist:{basic:...}}，非 recommend 每项 = {basic:...}
-                    JSONObject entry = recommend ? it.optJSONObject("Playlist") : it;
-                    JSONObject basic = entry == null ? null : entry.optJSONObject("basic");
-                    if (basic == null) continue;
                     PlaylistSummary p = new PlaylistSummary();
-                    p.id = String.valueOf(basic.optLong("tid"));
-                    p.name = basic.optString("title");
-                    p.source = MusicSource.TX;
-                    JSONObject cover = basic.optJSONObject("cover");
-                    String cu = "";
-                    if (cover != null) {
-                        cu = cover.optString("medium_url", "");
-                        if (cu.isEmpty()) cu = cover.optString("default_url", "");
+                    if (recommend) {
+                        // ★ Q-music 推荐：每项 v_playlist（tid/title/cover_url_medium/song_ids/creator_info）
+                        p.id = String.valueOf(it.optLong("tid"));
+                        p.name = it.optString("title");
+                        p.coverUrl = it.optString("cover_url_medium");
+                        JSONArray songIds = it.optJSONArray("song_ids");
+                        p.trackCount = songIds == null ? 0 : songIds.length();
+                        JSONObject creator = it.optJSONObject("creator_info");
+                        p.creator = creator == null ? "" : creator.optString("nick");
+                        p.description = it.optString("desc", "").replace("<br>", "\n");
+                    } else {
+                        JSONObject basic = it.optJSONObject("basic");
+                        if (basic == null) continue;
+                        p.id = String.valueOf(basic.optLong("tid"));
+                        p.name = basic.optString("title");
+                        JSONObject cover = basic.optJSONObject("cover");
+                        String cu = "";
+                        if (cover != null) {
+                            cu = cover.optString("medium_url", "");
+                            if (cu.isEmpty()) cu = cover.optString("default_url", "");
+                        }
+                        p.coverUrl = cu;
+                        JSONObject creator = basic.optJSONObject("creator");
+                        p.creator = creator == null ? "" : creator.optString("nick");
+                        p.trackCount = basic.optInt("song_cnt");
+                        p.playCount = basic.optInt("play_cnt");
                     }
-                    p.coverUrl = cu;
-                    JSONObject creator = basic.optJSONObject("creator");
-                    p.creator = creator == null ? "" : creator.optString("nick");
-                    p.trackCount = basic.optInt("song_cnt");
-                    p.playCount = basic.optInt("play_cnt");
+                    p.source = MusicSource.TX;
                     out.add(p);
                 }
                 callback.onResult(out);
@@ -193,11 +212,16 @@ public class FeaturedPlaylistApi {
                     JSONObject it = items.optJSONObject(i);
                     if (it == null) continue;
                     PlaylistSummary p = new PlaylistSummary();
-                    p.id = it.optString("specialid");
+                    // ★ 对齐 Q-music kg：id = id_{specialid}（详情路由 getDetailPageUrl 依赖 id_ 前缀）。
+                    String specialId = it.optString("specialid", "");
+                    p.id = specialId.isEmpty() ? "" : "id_" + specialId;
                     p.name = it.optString("specialname");
                     p.source = MusicSource.KG;
                     p.coverUrl = it.optString("img");
-                    p.trackCount = it.optInt("songcount");
+                    // ★ 实测响应字段是 song_count（songcount 取不到）；回退 songcount。
+                    p.trackCount = it.optInt("song_count", it.optInt("songcount", 0));
+                    p.creator = it.optString("nickname", "");
+                    p.description = it.optString("intro", "");
                     out.add(p);
                 }
                 callback.onResult(out);
@@ -230,11 +254,16 @@ public class FeaturedPlaylistApi {
                     JSONObject it = list.optJSONObject(i);
                     if (it == null) continue;
                     PlaylistSummary p = new PlaylistSummary();
-                    p.id = it.optString("id");
+                    // ★ 对齐 Q-music kw：id = digest-{digest}__{id}（digest 决定详情路由，8→nplserver）。
+                    String kwId = it.optString("id", "");
+                    String digest = it.optString("digest", "");
+                    p.id = digest.isEmpty() ? kwId : "digest-" + digest + "__" + kwId;
                     p.name = it.optString("name");
                     p.source = MusicSource.KW;
                     p.coverUrl = it.optString("img");
                     p.trackCount = it.optInt("total");
+                    p.creator = it.optString("uname", "");
+                    p.description = it.optString("desc", "");
                     out.add(p);
                 }
                 callback.onResult(out);
@@ -251,10 +280,15 @@ public class FeaturedPlaylistApi {
     }
 
     // ---- MG ----
-    private static void loadMg(int page, int limit, Callback callback) {
+    private static void loadMg(int page, int limit, String categoryId, Callback callback) {
         if (page > 1) { callback.onResult(new ArrayList<>()); return; }
+        // ★ 对齐 Q-music mg：categoryId（tagId）→ listbytag 端点；否则推荐 playlist-square-recommend。
         String url = "https://app.c.nf.migu.cn/pc/bmw/page-data/"
             + "playlist-square-recommend/v1.0?templateVersion=2&pageNo=" + page;
+        if (categoryId != null && !categoryId.isEmpty()) {
+            url = "https://app.c.nf.migu.cn/pc/v1.0/template/musiclistplaza-listbytag/release"
+                + "?pageNumber=" + page + "&templateVersion=2&tagId=" + categoryId;
+        }
         Map<String, String> headers = new HashMap<>();
         headers.put("Referer", "https://m.music.migu.cn/");
         headers.put("User-Agent", "Mozilla/5.0 (Linux; Android 11.0.0) AppleWebKit/537.36 Mobile Safari/537.36");

@@ -35,7 +35,8 @@ public class NeteaseApi {
 
     /** 榜单详情：GET /api/v6/playlist/detail?id={boardId} → 歌曲列表。 */
     public static void playlistDetail(String boardId, MusicNetCallback callback) {
-        String url = BASE + "/v6/playlist/detail?id=" + boardId;
+        // ★ 缺 n 参数只返回 10 首；加 &n=100000 返回全部（对齐 Q-music n:100000）。
+        String url = BASE + "/v6/playlist/detail?id=" + boardId + "&n=100000";
         MusicNet.get(url, HEADERS, new MusicNet.Callback() {
             @Override
             public void onResult(JSONObject json) {
