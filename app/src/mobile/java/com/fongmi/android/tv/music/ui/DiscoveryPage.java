@@ -263,6 +263,10 @@ public class DiscoveryPage {
         //  = dock inset 21 + dock高62 + 间距8 + mini player高50 + 16
         fabLp.setMargins(0, 0, dp(18), dp(157));
         wrapper.addView(categoryFab, fabLp);
+        // ★ 首次填充排行榜横向卡：build() 里从未调用 fillSpotlight，导致首次进入首页
+        //   "官方排行榜"横向卡永远为空（只有切换平台才触发）。静态源 loadBoards 同步回调
+        //   + handler.post，在 build 返回后主循环执行时 view 已 attach，安全。
+        fillSpotlight();
         return wrapper;
     }
 
@@ -377,35 +381,21 @@ public class DiscoveryPage {
     private void fillSpotlight() {
         if (spotRow == null) return;
         spotRow.removeAllViews();
-        final LeaderboardPreviewCard.OnTap openDetail = b -> openLeaderboardDetail(b);
         LeaderboardCatalog.loadBoards(currentSource, new LeaderboardCatalog.Callback() {
             @Override
             public void onResult(List<LeaderboardCatalog.Board> boards) {
                 handler.post(() -> {
-                    if (boards.isEmpty()) {
-                        if (!spotRow.isAttachedToWindow()) return;
-                        spotRow.removeAllViews();
-                        spotRow.addView(errorText("暂未收录该平台的排行榜", spotCardWidthPx > 0 ? spotCardWidthPx : spotCardWidth()));
+                    // ★ 未 attach 时不能渲染（addView 可能还没挂到窗口）。首次 build 时
+                    //   fillSpotlight 同步回调 + handler.post，理论上已 attach；若仍未 attach
+                    //   （异步挂载），post 重试一次，避免首次填充被静默丢弃导致空横向卡。
+                    if (!spotRow.isAttachedToWindow()) {
+                        handler.postDelayed(() -> {
+                            if (!spotRow.isAttachedToWindow()) return;
+                            renderSpotlight(boards);
+                        }, 100);
                         return;
                     }
-                    spotRow.removeAllViews();
-                    int count = Math.min(4, boards.size());
-                    for (int i = 0; i < count; i++) {
-                        final LeaderboardCatalog.Board b = boards.get(i);
-                        LeaderboardPreviewCard card = new LeaderboardPreviewCard(context, b, i);
-                        card.setOnTap(openDetail);
-                        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
-                            spotCardWidthPx > 0 ? spotCardWidthPx : spotCardWidth(), dp(154));
-                        clp.setMargins(0, 0, dp(10), 0);
-                        spotRow.addView(card, clp);
-                        LeaderboardPreviewLoader.load(currentSource, b, 3, new LeaderboardPreviewLoader.Callback() {
-                            @Override public void onResult(LeaderboardCatalog.Board board) {
-                                handler.post(card::refresh);
-                            }
-                            @Override public void onError(String message) { /* 保留渐变封面 */ }
-                        });
-                    }
-                    if (spotScroll != null) spotScroll.scrollTo(0, 0);
+                    renderSpotlight(boards);
                 });
             }
 
@@ -419,6 +409,34 @@ public class DiscoveryPage {
                 });
             }
         });
+    }
+
+    /** ★ 渲染排行榜横向卡（boards 前 4 个 + 预览加载）。从 fillSpotlight 抽出以便 attach 重试。 */
+    private void renderSpotlight(List<LeaderboardCatalog.Board> boards) {
+        if (spotRow == null) return;
+        spotRow.removeAllViews();
+        if (boards.isEmpty()) {
+            spotRow.addView(errorText("暂未收录该平台的排行榜",
+                spotCardWidthPx > 0 ? spotCardWidthPx : spotCardWidth()));
+            return;
+        }
+        int count = Math.min(4, boards.size());
+        for (int i = 0; i < count; i++) {
+            final LeaderboardCatalog.Board b = boards.get(i);
+            LeaderboardPreviewCard card = new LeaderboardPreviewCard(context, b, i);
+            card.setOnTap(b2 -> openLeaderboardDetail(b2));
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                spotCardWidthPx > 0 ? spotCardWidthPx : spotCardWidth(), dp(154));
+            clp.setMargins(0, 0, dp(10), 0);
+            spotRow.addView(card, clp);
+            LeaderboardPreviewLoader.load(currentSource, b, 3, new LeaderboardPreviewLoader.Callback() {
+                @Override public void onResult(LeaderboardCatalog.Board board) {
+                    handler.post(card::refresh);
+                }
+                @Override public void onError(String message) { /* 保留渐变封面 */ }
+            });
+        }
+        if (spotScroll != null) spotScroll.scrollTo(0, 0);
     }
 
     private void loadPlatformIcon(ImageView view, String code) {
