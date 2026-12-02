@@ -39,6 +39,10 @@ public class MiniPlayerProgressView extends View {
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         if (progress <= 0f) return;
+        // ★ 进度环颜色：此前无 paint.setColor()，Paint 默认为黑，在深底上不可见。
+        // 每次绘制取当前 PRIMARY（主题色可经 recreate 变化）+ 86% alpha。
+        paint.setColor(com.fongmi.android.tv.music.ui.MusicTokens.withAlpha(
+            com.fongmi.android.tv.music.ui.MusicTokens.PRIMARY, 0.86f));
         float w = getWidth();
         float h = getHeight();
         if (w <= 0 || h <= 0) return;

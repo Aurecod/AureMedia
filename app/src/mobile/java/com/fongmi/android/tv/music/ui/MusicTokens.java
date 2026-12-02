@@ -76,6 +76,11 @@ public final class MusicTokens {
         } catch (Throwable ignored) { }
     }
 
+    /** 取带 alpha 的颜色（0..1），用于进度环/叠加绘制。 */
+    public static int withAlpha(int color, float alpha) {
+        return (Math.round(alpha * 255) << 24) | (color & 0xFFFFFF);
+    }
+
     /** 估算颜色亮度（用于 ON_PRIMARY 对比）。 */
     private static boolean isLightColor(int color) {
         int r = (color >> 16) & 0xFF, g = (color >> 8) & 0xFF, b = color & 0xFF;

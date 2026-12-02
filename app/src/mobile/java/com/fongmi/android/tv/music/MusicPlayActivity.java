@@ -229,18 +229,68 @@ public class MusicPlayActivity extends BaseActivity {
         new android.app.AlertDialog.Builder(this)
             .setTitle("歌曲选项 · " + (music.name == null ? "" : music.name))
             .setItems(ops, (d, w) -> {
-                if (w == 0) { /* 添加到歌单：复用 PlaylistStore */ }
-                if (w == 1) { downloadCurrent(music); }
+                if (w == 0) { showAddToPlaylist(music); }
+                if (w == 1) { com.fongmi.android.tv.music.download.MusicDownloader.download(music); }
             })
             .show();
     }
 
-    private void downloadCurrent(MusicInfo music) {
-        // 解析出 url 后下载（对齐 CyShineMusic 下载歌曲：resolve → download）
-        MusicPlayback.play(this, music, () -> {
-            // 已开始播放；实际下载需从 resolve 取 url，此处通过当前播放 url 下载
-            // 简化：播放后无法直接取 url，改用解析层。此处提示。
-        });
+    /** ★ 添加到歌单：列出本地歌单 + 新建（对齐 CyShineMusic PlaylistStore.addTrack）。 */
+    private void showAddToPlaylist(MusicInfo music) {
+        final com.fongmi.android.tv.music.store.PlaylistStore store =
+            com.fongmi.android.tv.music.store.PlaylistStore.get(this);
+        List<com.fongmi.android.tv.music.store.PlaylistStore.Playlist> all = store.load();
+        String[] names = new String[all.size() + 1];
+        names[0] = "＋ 新建歌单";
+        for (int i = 0; i < all.size(); i++) names[i + 1] = all.get(i).name;
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("添加到歌单")
+            .setItems(names, (d, w) -> {
+                if (w == 0) { createAndAddPlaylist(store, music); }
+                else { addToPlaylist(store, all.get(w - 1), music); }
+            })
+            .show();
+    }
+
+    private void createAndAddPlaylist(com.fongmi.android.tv.music.store.PlaylistStore store, MusicInfo music) {
+        final android.widget.EditText input = new android.widget.EditText(this);
+        input.setHint("歌单名称");
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("新建歌单")
+            .setView(input)
+            .setPositiveButton("创建", (d, w) -> {
+                String name = input.getText().toString().trim();
+                if (name.isEmpty()) { com.fongmi.android.tv.utils.Notify.show("歌单名称不能为空"); return; }
+                com.fongmi.android.tv.music.store.PlaylistStore.Playlist p = store.create(name);
+                addToPlaylist(store, p, music);
+            })
+            .setNegativeButton("取消", null)
+            .show();
+    }
+
+    private void addToPlaylist(com.fongmi.android.tv.music.store.PlaylistStore store,
+                               com.fongmi.android.tv.music.store.PlaylistStore.Playlist playlist,
+                               MusicInfo music) {
+        com.fongmi.android.tv.music.store.PlaylistStore.Track track =
+            new com.fongmi.android.tv.music.store.PlaylistStore.Track(
+                music.id == null ? "" : music.id,
+                null,
+                music.name == null ? "" : music.name,
+                music.singer == null ? "" : music.singer,
+                durationMs(music.interval));
+        store.addTrack(playlist.id, track);
+        com.fongmi.android.tv.utils.Notify.show("已添加到「" + playlist.name + "」");
+    }
+
+    /** interval "mm:ss" 或 "hh:mm:ss" → 毫秒。 */
+    private long durationMs(String interval) {
+        if (interval == null || interval.isEmpty()) return 0;
+        long total = 0;
+        for (String part : interval.split(":")) {
+            try { total = total * 60 + Long.parseLong(part.trim()); }
+            catch (Exception ignored) { }
+        }
+        return total * 1000;
     }
 
     private int dp(int v) {

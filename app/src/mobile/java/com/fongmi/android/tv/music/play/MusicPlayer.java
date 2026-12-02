@@ -172,16 +172,14 @@ public final class MusicPlayer {
     }
 
     /**
-     * ★ 队列自动推进（groove_shift_enabled 接通）。
-     * 队列耗尽：单曲循环则回到当前，否则停止。
+     * ★ 队列自动推进（智能过渡 groove_shift 接通）。
+     * 统一走 {@link #nextIndex()}：随机模式随机、单曲循环回到当前、顺序模式到末尾停止。
+     * 修复此前随机模式手动切歌随机 / 自动切歌顺序的不一致。
      */
     public void advance() {
         if (queueIndex < 0 || queue.isEmpty()) return;
-        int next = queueIndex + 1;
-        if (next >= queue.size()) {
-            if (mode == Mode.REPEAT_ONE) next = queueIndex;
-            else return;
-        }
+        int next = nextIndex();
+        if (next < 0) return; // 队列耗尽 → 静默停止
         com.fongmi.android.tv.music.model.MusicInfo song = queue.get(next);
         queueIndex = next;
         for (Listener l : listeners) l.onQueueChanged();
@@ -262,7 +260,13 @@ public final class MusicPlayer {
         if (queue.isEmpty() || queueIndex < 0) return -1;
         if (mode == Mode.REPEAT_ONE) return queueIndex;
         if (mode == Mode.SHUFFLE) {
-            return (queue.size() <= 1) ? queueIndex : (int) (Math.random() * queue.size());
+            if (queue.size() <= 1) return queueIndex;
+            int r = (int) (Math.random() * queue.size());
+            // ★ 智能过渡（groove_shift，设置项文案「智能过渡」）：随机模式避免立即连播当前曲
+            if (com.fongmi.android.tv.music.store.MusicSettings
+                .get(com.fongmi.android.tv.App.get()).grooveShift()
+                && r == queueIndex) r = (r + 1) % queue.size();
+            return r;
         }
         int next = queueIndex + 1;
         return next < queue.size() ? next : -1;
