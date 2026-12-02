@@ -100,6 +100,29 @@ public class PlaylistDetailActivity extends BaseActivity {
         return id > 0 ? getResources().getDimensionPixelSize(id) : 0;
     }
 
+    /** ★ 本地歌单曲目 → MusicInfo（平台歌曲走音源解析）。source 为平台 code。 */
+    private com.fongmi.android.tv.music.model.MusicInfo trackToMusicInfo(PlaylistStore.Track tr) {
+        com.fongmi.android.tv.music.model.MusicInfo m = new com.fongmi.android.tv.music.model.MusicInfo();
+        m.id = tr.path == null ? "" : tr.path;
+        m.name = tr.title == null ? "" : tr.title;
+        m.singer = tr.artist == null ? "" : tr.artist;
+        m.source = com.fongmi.android.tv.music.model.MusicSource.fromCode(tr.source);
+        m.interval = fmtMs(tr.durationMs);
+        com.fongmi.android.tv.music.model.MusicMeta meta = new com.fongmi.android.tv.music.model.MusicMeta();
+        meta.songId = m.id;
+        m.meta = meta;
+        return m;
+    }
+
+    /** durationMs → "mm:ss" 或 "hh:mm:ss"。 */
+    private static String fmtMs(long ms) {
+        if (ms <= 0) return "";
+        long sec = ms / 1000;
+        long h = sec / 3600, min = (sec % 3600) / 60, s = sec % 60;
+        if (h > 0) return String.format(java.util.Locale.US, "%d:%02d:%02d", h, min, s);
+        return String.format(java.util.Locale.US, "%d:%02d", min, s);
+    }
+
     private class Adapter extends RecyclerView.Adapter<Adapter.VH> {
         @Override
         public VH onCreateViewHolder(ViewGroup parent, int viewType) {
@@ -162,10 +185,19 @@ public class PlaylistDetailActivity extends BaseActivity {
             row.addView(remove);
 
             row.setOnClickListener(v -> {
-                MusicPlayer.get().play(track.dataUri != null && !track.dataUri.isEmpty()
-                    ? track.dataUri : track.path, null,
-                    track.title, track.artist, null);
-                startActivity(new android.content.Intent(PlaylistDetailActivity.this, MusicPlayActivity.class));
+                PlaylistStore.Track tr = tracks.get(position);
+                // ★ 修复：平台歌曲（source 非空）不能把歌曲 ID 当 URL 直接播（无 Referer 失败），
+                //   走 MusicPlayback 音源解析链；本地文件（dataUri）才直接播。
+                if (tr.source != null && !tr.source.isEmpty()) {
+                    com.fongmi.android.tv.music.model.MusicInfo music = trackToMusicInfo(tr);
+                    com.fongmi.android.tv.music.play.MusicPlayback.play(this, music,
+                        () -> runOnUiThread(() -> startActivity(new android.content.Intent(
+                            PlaylistDetailActivity.this, MusicPlayActivity.class))));
+                } else {
+                    MusicPlayer.get().play(tr.dataUri != null && !tr.dataUri.isEmpty()
+                        ? tr.dataUri : tr.path, null, tr.title, tr.artist, null);
+                    startActivity(new android.content.Intent(PlaylistDetailActivity.this, MusicPlayActivity.class));
+                }
             });
         }
 

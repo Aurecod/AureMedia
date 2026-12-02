@@ -33,13 +33,20 @@ public class PlaylistStore {
         public String title;
         public String artist;
         public long durationMs;
+        /** 平台 code（kw/kg/tx/wy/mg/qs）；空 = 本地文件（dataUri 播放）。 */
+        public String source;
 
         public Track(String path, String dataUri, String title, String artist, long durationMs) {
+            this(path, dataUri, title, artist, durationMs, "");
+        }
+
+        public Track(String path, String dataUri, String title, String artist, long durationMs, String source) {
             this.path = path;
             this.dataUri = dataUri;
             this.title = title;
             this.artist = artist;
             this.durationMs = durationMs;
+            this.source = source == null ? "" : source;
         }
     }
 
@@ -75,7 +82,7 @@ public class PlaylistStore {
                         playlist.tracks.add(new Track(
                             t.optString("path"), t.optString("dataUri"),
                             t.optString("title"), t.optString("artist"),
-                            t.optLong("durationMs")));
+                            t.optLong("durationMs"), t.optString("source")));
                     }
                 }
                 result.add(playlist);
@@ -147,6 +154,7 @@ public class PlaylistStore {
                     to.put("title", t.title);
                     to.put("artist", t.artist);
                     to.put("durationMs", t.durationMs);
+                    to.put("source", t.source == null ? "" : t.source);
                     tracks.put(to);
                 }
                 obj.put("tracks", tracks);

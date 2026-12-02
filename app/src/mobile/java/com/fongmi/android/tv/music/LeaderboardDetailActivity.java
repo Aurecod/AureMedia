@@ -49,6 +49,9 @@ public class LeaderboardDetailActivity extends BaseActivity {
     private MusicSourceStore store;
     private String source = "wy";
     private String kind = "leaderboard";
+    private String boardId = "";
+    private TextView favButton;
+    private boolean faved;
     private String boardName = "";
     private String creator = "";
     private String coverUrl = "";
@@ -75,7 +78,8 @@ public class LeaderboardDetailActivity extends BaseActivity {
     protected void initView(Bundle savedInstanceState) {
         manager = new MusicSourceManager();
         store = new MusicSourceStore(this);
-        String boardId = getIntent().getStringExtra("boardId");
+        this.boardId = getIntent().getStringExtra("boardId");
+        if (this.boardId == null) this.boardId = "";
         boardName = getIntent().getStringExtra("boardName") == null
             ? "" : getIntent().getStringExtra("boardName");
         source = getIntent().getStringExtra("source");
@@ -154,7 +158,11 @@ public class LeaderboardDetailActivity extends BaseActivity {
             MusicTokens.ON_SECONDARY_CONTAINER);
         LinearLayout.LayoutParams favLp = new LinearLayout.LayoutParams(0, dp(48), 2f);
         favLp.setMargins(dp(10), 0, 0, 0);
-        fav.setOnClickListener(v -> Notify.show("收藏功能即将上线"));
+        // ★ 收藏/取消收藏（favorite_playlists_v1）。仅平台歌单可收藏（kind=playlist）。
+        favButton = fav;
+        faved = com.fongmi.android.tv.music.store.FavoriteStore.get(this).contains(boardId);
+        updateFavButton();
+        fav.setOnClickListener(v -> toggleFavorite());
         actions.addView(fav, favLp);
         column.addView(actions);
 
@@ -363,6 +371,33 @@ public class LeaderboardDetailActivity extends BaseActivity {
 
         row.setOnClickListener(v -> playTrack(music));
         return row;
+    }
+
+    /** ★ 收藏按钮文案与状态刷新。 */
+    private void updateFavButton() {
+        if (favButton == null) return;
+        String label = "playlist".equals(kind)
+            ? (faved ? "♥  已收藏" : "♡  收藏" + categoryLabel())
+            : "♡  收藏" + categoryLabel();
+        favButton.setText(label);
+        favButton.setTextColor("playlist".equals(kind) && faved
+            ? MusicTokens.PRIMARY : MusicTokens.ON_SECONDARY_CONTAINER);
+    }
+
+    /** ★ 收藏/取消收藏当前平台歌单。 */
+    private void toggleFavorite() {
+        if (!"playlist".equals(kind)) {
+            Notify.show("仅平台歌单可收藏");
+            return;
+        }
+        com.fongmi.android.tv.music.model.PlaylistSummary p =
+            new com.fongmi.android.tv.music.model.PlaylistSummary(
+                boardId, boardName == null ? "" : boardName,
+                com.fongmi.android.tv.music.model.MusicSource.fromCode(source),
+                coverUrl, creator, filtered.size(), 0);
+        faved = com.fongmi.android.tv.music.store.FavoriteStore.get(this).toggle(p);
+        updateFavButton();
+        Notify.show(faved ? "已收藏「" + p.name + "」" : "已取消收藏");
     }
 
     private void playAll() {

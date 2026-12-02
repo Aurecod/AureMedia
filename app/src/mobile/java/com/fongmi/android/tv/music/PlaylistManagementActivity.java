@@ -30,13 +30,30 @@ public class PlaylistManagementActivity extends BaseActivity {
 
     @Override
     protected void initView(Bundle savedInstanceState) {
+        // ★ 收藏的歌单区块（上）+ 播放列表（下）
+        com.fongmi.android.tv.music.ui.FavoritePlaylistPage favPage =
+            new com.fongmi.android.tv.music.ui.FavoritePlaylistPage(this, playlist -> {
+                Intent intent = new Intent(this, LeaderboardDetailActivity.class);
+                intent.putExtra("boardId", playlist.id);
+                intent.putExtra("source", playlist.source == null ? "" : playlist.source.getCode());
+                intent.putExtra("kind", "playlist");
+                intent.putExtra("boardName", playlist.name);
+                startActivity(intent);
+            });
+        android.widget.LinearLayout root = new android.widget.LinearLayout(this);
+        root.setOrientation(android.widget.LinearLayout.VERTICAL);
+        root.setBackgroundColor(com.fongmi.android.tv.music.ui.MusicTokens.SURFACE);
+        root.addView(favPage.build(), new android.widget.LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         PlaylistPage page = new PlaylistPage(this, playlist -> {
             Intent intent = new Intent(this, PlaylistDetailActivity.class);
             intent.putExtra("playlistId", playlist.id);
             startActivity(intent);
         });
+        root.addView(page.build(), new android.widget.LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         mBinding.root.removeAllViews();
-        mBinding.root.addView(page.build(), new FrameLayout.LayoutParams(
+        mBinding.root.addView(root, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 

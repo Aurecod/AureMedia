@@ -280,7 +280,8 @@ public class MusicPlayActivity extends BaseActivity {
                 null,
                 music.name == null ? "" : music.name,
                 music.singer == null ? "" : music.singer,
-                durationMs(music.interval));
+                durationMs(music.interval),
+                music.source == null ? "" : music.source.getCode());
         store.addTrack(playlist.id, track);
         com.fongmi.android.tv.utils.Notify.show("已添加到「" + playlist.name + "」");
     }
