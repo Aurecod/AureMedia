@@ -190,7 +190,8 @@ public class PlaylistDetailActivity extends BaseActivity {
                 //   走 MusicPlayback 音源解析链；本地文件（dataUri）才直接播。
                 if (tr.source != null && !tr.source.isEmpty()) {
                     com.fongmi.android.tv.music.model.MusicInfo music = trackToMusicInfo(tr);
-                    com.fongmi.android.tv.music.play.MusicPlayback.play(this, music,
+                    com.fongmi.android.tv.music.play.MusicPlayback.play(
+                        PlaylistDetailActivity.this, music,
                         () -> runOnUiThread(() -> startActivity(new android.content.Intent(
                             PlaylistDetailActivity.this, MusicPlayActivity.class))));
                 } else {
