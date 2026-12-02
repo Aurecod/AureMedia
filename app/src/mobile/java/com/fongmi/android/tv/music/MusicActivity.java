@@ -674,17 +674,39 @@ public class MusicActivity extends BaseActivity {
             new MusicSourceManager.Callback<Map<String, Object>>() {
                 @Override
                 public void onResult(Map<String, Object> value) {
-                    record.capabilities = MusicSourceRecord.parseRuntimeCapabilities(value);
-                    record.lastError = null;
-                    record.updatedAt = System.currentTimeMillis();
+                    // ★ 与 MusicSourceManageActivity 相同修复：refreshSources() 重载 records（新对象），
+                    //   参数 record 可能是已脱离列表的旧对象，直接改它再 saveRecords() 会导致
+                    //   capabilities 永远不落盘 → supports() false → 播放提示"请先在设置页导入并启用"。
+                    //   必须按 id 重新在 records 里找到当前对象更新并保存。
+                    MusicSourceRecord current = findRecord(record.id);
+                    if (current == null) {
+                        records = store.load();
+                        current = findRecord(record.id);
+                    }
+                    if (current == null) {
+                        current = record;
+                        records.add(record);
+                    }
+                    current.capabilities = MusicSourceRecord.parseRuntimeCapabilities(value);
+                    current.lastError = null;
+                    current.updatedAt = System.currentTimeMillis();
                     saveRecords();
-                    statusText.setText("初始化成功：" + capabilitiesSummary(record));
+                    statusText.setText("初始化成功：" + capabilitiesSummary(current));
                     refreshSources();
                 }
 
                 @Override
                 public void onError(String code, String message) {
-                    record.lastError = message;
+                    MusicSourceRecord current = findRecord(record.id);
+                    if (current == null) {
+                        records = store.load();
+                        current = findRecord(record.id);
+                    }
+                    if (current == null) {
+                        current = record;
+                        records.add(record);
+                    }
+                    current.lastError = message;
                     statusText.setText("初始化失败：" + message);
                     saveRecords();
                 }
@@ -704,6 +726,14 @@ public class MusicActivity extends BaseActivity {
         }
         store.saveEnabled(enabledIds);
         refreshSources();
+    }
+
+    /** 按 id 查 record（records 是 Activity 字段，refreshSources 会重载）。 */
+    private MusicSourceRecord findRecord(String id) {
+        for (MusicSourceRecord r : records) {
+            if (r.id != null && r.id.equals(id)) return r;
+        }
+        return null;
     }
 
     private void onDownloadDirPicked(android.net.Uri uri) {

@@ -281,17 +281,40 @@ public class MusicSourceManageActivity extends BaseActivity {
             new MusicSourceManager.Callback<Map<String, Object>>() {
                 @Override
                 public void onResult(Map<String, Object> value) {
-                    record.capabilities = MusicSourceRecord.parseRuntimeCapabilities(value);
-                    record.lastError = null;
-                    record.updatedAt = System.currentTimeMillis();
+                    // ★ 关键修复：refreshSources()/saveEnabled 会重载 records（store.load() 新建对象），
+                    //   参数 record 可能是已脱离 records 列表的旧对象。直接改它再 saveRecords()
+                    //   会把 capabilities 写进一个不在列表里的对象，store 里始终是空 capabilities
+                    //   → supports() 返回 false → 播放提示"请先在设置页导入并启用"。
+                    //   必须重新按 id 在 records 里找到当前对象，更新它并保存。
+                    MusicSourceRecord current = findRecord(record.id);
+                    if (current == null) {
+                        records = store.load();
+                        current = findRecord(record.id);
+                    }
+                    if (current == null) {
+                        current = record;
+                        records.add(record);
+                    }
+                    current.capabilities = MusicSourceRecord.parseRuntimeCapabilities(value);
+                    current.lastError = null;
+                    current.updatedAt = System.currentTimeMillis();
                     saveRecords();
-                    statusText.setText("初始化成功：" + capabilitiesSummary(record));
+                    statusText.setText("初始化成功：" + capabilitiesSummary(current));
                     refreshSources();
                 }
 
                 @Override
                 public void onError(String code, String message) {
-                    record.lastError = message;
+                    MusicSourceRecord current = findRecord(record.id);
+                    if (current == null) {
+                        records = store.load();
+                        current = findRecord(record.id);
+                    }
+                    if (current == null) {
+                        current = record;
+                        records.add(record);
+                    }
+                    current.lastError = message;
                     statusText.setText("初始化失败：" + message);
                     saveRecords();
                 }
