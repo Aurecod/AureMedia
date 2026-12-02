@@ -642,7 +642,10 @@ public class MusicPlatformApi {
             @Override
             public void onResult(JSONObject json) {
                 try {
-                    if (json.optInt("status_code", -1) != 0) {
+                    // ★ 汽水音乐成功响应**不带 status_code 字段**（只有 chart/status_info）；
+                    //   失败才带（如 1000004 ERR_INVALID_PARAM）。故默认值必须是 0（成功），
+                    //   不能是 -1，否则 optInt 返回 -1 → -1 != 0 → 永远报"榜单加载失败"。
+                    if (json.optInt("status_code", 0) != 0) {
                         callback.onError("汽水音乐榜单加载失败");
                         return;
                     }

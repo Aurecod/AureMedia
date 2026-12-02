@@ -66,7 +66,8 @@ public class DiscoveryPage {
     // 平台精选歌单分类（对齐原版 playlistCatalogCategoriesFor）
     private static final String[][] CATEGORIES = {
         {"hot"},                                  // wy 推荐
-        {"-1", "3", "2"},                          // tx 推荐/最热/最新
+        // ★ TX：-1（推荐）实测走 get_playlist_by_tag 返回空，换成有效 titleid（5=最热、3、2=最新）
+        {"5", "3", "2"},                          // tx 最热/热歌/最新
         {"5", "6", "7", "3", "8"},                 // kg 推荐/最热/最新/热藏/飙升
         {"new", "hot"},                            // kw 最新/最热
         {"15127315"},                              // mg 推荐
@@ -74,7 +75,7 @@ public class DiscoveryPage {
     };
     private static final String[][] CATEGORY_LABELS = {
         {"推荐"},
-        {"推荐", "最热", "最新"},
+        {"最热", "热歌", "最新"},
         {"推荐", "最热", "最新", "热藏", "飙升"},
         {"最新", "最热"},
         {"推荐"},                                  // mg
@@ -311,7 +312,8 @@ public class DiscoveryPage {
 
     private String defaultCategory(String source) {
         switch (source == null ? "" : source) {
-            case "tx": return "-1";
+            // ★ TX 实测：-1 走 get_playlist_by_tag 返回空，改 5（最热，976 个歌单）
+            case "tx": return "5";
             case "kg": return "5";
             case "kw": return "new";         // 原版 kw 首个 = new(最新)
             case "mg": return "15127315";    // 原版 mg 首个 = 15127315(推荐)

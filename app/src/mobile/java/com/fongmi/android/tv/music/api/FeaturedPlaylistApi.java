@@ -29,7 +29,9 @@ public class FeaturedPlaylistApi {
     public static String defaultCategory(MusicSource source) {
         switch (source) {
             case WY: return "hot";
-            case TX: return "-1";
+            // ★ TX 实测：-1（推荐）走 get_playlist_by_tag 返回 total:0 空列表；
+            //   有效分类是 get_category_content 的 titleid（对齐 Q-music sortList：5=最热、2=最新）。
+            case TX: return "5";
             case KG: return "5";
             case KW: return "new";
             default: return "hot";
@@ -95,8 +97,17 @@ public class FeaturedPlaylistApi {
 
     /** QQ：GET /cgi-bin/musicu.fcg?data={双 module}（对齐 CyShineMusic _featuredTx）。 */
     private static void loadTx(int page, int limit, String categoryId, Callback callback) {
-        int cat = Integer.parseInt(categoryId);
-        boolean recommend = cat == -1;
+        int cat;
+        try {
+            cat = Integer.parseInt(categoryId);
+        } catch (NumberFormatException e) {
+            cat = 5;
+        }
+        // ★ 实测：tx "-1"（推荐）走 get_playlist_by_tag + id:10000000 返回 total:0 空列表，
+        //   该端点已废弃。有效分类是 get_category_content 的 titleid（对齐 Q-music：5=最热、2=最新、3 亦有效）。
+        //   兜底：-1 或非法值统一落到 5（最热），保证精选歌单非空。
+        if (cat <= 0) cat = 5;
+        boolean recommend = false;
         Map<String, Object> req0 = new HashMap<>();
         if (recommend) {
             // ★ 对齐 Q-music tx 推荐：PlayListPlazaServer.get_playlist_by_tag（id:10000000），
@@ -282,10 +293,19 @@ public class FeaturedPlaylistApi {
     // ---- MG ----
     private static void loadMg(int page, int limit, String categoryId, Callback callback) {
         if (page > 1) { callback.onResult(new ArrayList<>()); return; }
-        // ★ 对齐 Q-music mg：categoryId（tagId）→ listbytag 端点；否则推荐 playlist-square-recommend。
-        String url = "https://app.c.nf.migu.cn/pc/bmw/page-data/"
-            + "playlist-square-recommend/v1.0?templateVersion=2&pageNo=" + page;
-        if (categoryId != null && !categoryId.isEmpty()) {
+        // ★ 对齐 Q-music mg-songList.getSongListUrl：sortId 与 tagId 是两个参数。
+        //   默认"推荐"(15127315) 是 sortId 而非 tagId；Q-music 无 tagId 时走推荐端点
+        //   playlist-square-recommend（含 resType:2021 歌单节点，字段与 visitMg 匹配）。
+        //   原实现把 sortId 当 tagId 传 listbytag，15127315 不是有效 tagId → 返回空模板
+        //   （contentItemList 无歌单），导致咪咕精选歌单永远为空。
+        //   有效 tagId 来自 tagsUrl（如 1001076096 网络热歌），仅当 categoryId 是真实 tagId 才走 listbytag。
+        boolean useRecommend = categoryId == null || categoryId.isEmpty()
+            || "15127315".equals(categoryId) || "recommend".equals(categoryId);
+        String url;
+        if (useRecommend) {
+            url = "https://app.c.nf.migu.cn/pc/bmw/page-data/"
+                + "playlist-square-recommend/v1.0?templateVersion=2&pageNo=" + page;
+        } else {
             url = "https://app.c.nf.migu.cn/pc/v1.0/template/musiclistplaza-listbytag/release"
                 + "?pageNumber=" + page + "&templateVersion=2&tagId=" + categoryId;
         }
@@ -357,7 +377,9 @@ public class FeaturedPlaylistApi {
             @Override
             public void onResult(JSONObject json) {
                 try {
-                    if (json.optInt("status_code", -1) != 0) {
+                    // ★ 同 qs() 榜单详情：成功响应不带 status_code 字段，默认值须为 0。
+                    //   原 -1 导致 optInt 返回 -1 → 永远报"精选歌单加载失败"。
+                    if (json.optInt("status_code", 0) != 0) {
                         callback.onError("汽水音乐精选歌单加载失败");
                         return;
                     }
