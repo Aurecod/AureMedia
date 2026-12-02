@@ -583,7 +583,9 @@ public class FeaturedPlaylistApi {
      * query 用 MusicPlatformApi 的 QS_COMMON（与 discover/charts 同套参数，实测可用），
      * 额外补 `x-luna-background-type: foreground` / `x-luna-is-background-req: 0`。
      * 实测：`playlist.count_tracks==88` 的歌单 count=100 时一页返回 82 首（其余不可见/非 track），
-     * count=300 时一次返回全部 88 首；`has_more` + `next_cursor` 是分页游标。
+     * count=300 时一次返回全部 88 首。
+     * 分页：**响应里没有 `has_more` 字段**（实测只有 `next_cursor`，非空即表示可续页），
+     * 见 detailQsPage 的续页条件。
      */
     private static void detailQs(String playlistId, int page, int limit,
                                  MusicPlatformApi.Callback callback) {
@@ -621,6 +623,7 @@ public class FeaturedPlaylistApi {
                         info[0] = pl.optString("title", "");
                         info[1] = MusicPlatformApi.qsImageUrlFor(pl.opt("url_cover"));
                     }
+                    int sizeBefore = acc.size();
                     JSONArray resources = json.optJSONArray("media_resources");
                     if (resources != null) {
                         for (int i = 0; i < resources.length(); i++) {
@@ -634,7 +637,12 @@ public class FeaturedPlaylistApi {
                         }
                     }
                     String next = json.optString("next_cursor", "");
-                    boolean more = json.optBoolean("has_more", false) && !next.isEmpty()
+                    // ★ QS 响应**没有** `has_more` 字段（实测只有 next_cursor）：原来
+                    //   optBoolean("has_more", false) 恒为 false → 递归永不触发，count_tracks
+                    //   大的歌单只取到第一页就被静默截断。改为「本页真的取到歌 + next_cursor
+                    //   非空」作为续页条件：末页返回 0 首即自然停止，不会无限递归。
+                    int added = acc.size() - sizeBefore;
+                    boolean more = added > 0 && !next.isEmpty()
                         && round < 8 && acc.size() < 500;
                     if (more) {
                         extra.put("cursor", next);
