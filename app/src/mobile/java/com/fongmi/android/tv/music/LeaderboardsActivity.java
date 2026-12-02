@@ -90,19 +90,6 @@ public class LeaderboardsActivity extends BaseActivity {
 
         // 头部行（40×40 secondaryContainer 圆角 12 图标 + {平台}排行榜 + 收录 N 个榜单）
         all = new ArrayList<>();
-        // ★ 榜单目录异步加载：静态目录（kw/kg/tx/wy/mg）同步回调，汽水 qs 动态 discover
-        LeaderboardCatalog.loadBoards(source, new LeaderboardCatalog.Callback() {
-            @Override
-            public void onResult(List<LeaderboardCatalog.Board> boards) {
-                all = boards;
-                refreshCatalog();
-            }
-
-            @Override
-            public void onError(String message) {
-                refreshCatalog();
-            }
-        });
         LinearLayout headerRow = new LinearLayout(this);
         headerRow.setOrientation(LinearLayout.HORIZONTAL);
         headerRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -164,6 +151,22 @@ public class LeaderboardsActivity extends BaseActivity {
         root.addView(emptyView, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
+        // ★ 榜单目录加载（移到 grid/emptyView 创建之后）：静态目录（kw/kg/tx/wy/mg）同步回调，
+        //   若在 grid 创建前调用，onResult→refreshCatalog→filter 会对 null grid setAdapter 崩溃
+        //   （"排行榜没出来，点击后崩溃"）。qs 动态 discover 异步，晚于首帧回调。
+        LeaderboardCatalog.loadBoards(source, new LeaderboardCatalog.Callback() {
+            @Override
+            public void onResult(List<LeaderboardCatalog.Board> boards) {
+                all = boards;
+                refreshCatalog();
+            }
+
+            @Override
+            public void onError(String message) {
+                refreshCatalog();
+            }
+        });
+
         search.addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {
@@ -187,6 +190,8 @@ public class LeaderboardsActivity extends BaseActivity {
     }
 
     private void filter(String q) {
+        if (grid == null) return; // ★ 防护：grid 尚未创建（目录同步回调早于首帧）时静默跳过，
+                                  //   等 initView 建好 grid 后由 refreshCatalog 重新渲染。
         List<LeaderboardCatalog.Board> filtered = new ArrayList<>();
         for (LeaderboardCatalog.Board b : all) {
             if (q.isEmpty() || b.name.toLowerCase().contains(q.toLowerCase())) filtered.add(b);
