@@ -323,10 +323,13 @@ public class MusicPlatformApi {
             String sign = MusicSourceCrypto.md5(KW_APP_ID + encoded + time).toUpperCase();
             String url = "https://wbd.kuwo.cn/api/bd/bang/bang_info?data=" + encoded
                 + "&time=" + time + "&appId=" + KW_APP_ID + "&sign=" + sign;
-            MusicNet.get(url, null, new MusicNet.Callback() {
+            MusicNet.getRaw(url, null, new MusicNet.RawCallback() {
                 @Override
-                public void onResult(JSONObject json) {
+                public void onResult(String body) {
                     try {
+                        // ★ 酷我排行榜响应是密文 Base64（AES-ECB-PKCS7 加密），需解密后 JSON 解析。
+                        String decrypted = MusicSourceCrypto.aesEcbPkcs7Decrypt(body, KW_KEY);
+                        JSONObject json = new JSONObject(decrypted);
                         if (json.optInt("code", -1) != 200) {
                             callback.onError("酷我排行榜加载失败");
                             return;

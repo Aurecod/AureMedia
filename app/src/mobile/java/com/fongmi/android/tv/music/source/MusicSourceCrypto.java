@@ -32,6 +32,15 @@ public final class MusicSourceCrypto {
         return Base64.encodeToString(cipher.doFinal(data), Base64.NO_WRAP);
     }
 
+    /** AES-ECB-PKCS7 解密（酷我排行榜响应是密文 Base64，需解密）。URL 解码后 Base64 解码 → AES 解密 → UTF-8 JSON。 */
+    public static String aesEcbPkcs7Decrypt(String base64UrlData, byte[] key) throws Exception {
+        String b64 = java.net.URLDecoder.decode(base64UrlData, "UTF-8");
+        Cipher cipher = Cipher.getInstance("AES/ECB/PKCS5Padding");
+        cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"));
+        byte[] decrypted = cipher.doFinal(Base64.decode(b64, Base64.DEFAULT));
+        return new String(decrypted, StandardCharsets.UTF_8);
+    }
+
     public static String bytesToBase64(String jsonBytes) throws Exception {
         JSONArray array = new JSONArray(jsonBytes);
         byte[] bytes = new byte[array.length()];

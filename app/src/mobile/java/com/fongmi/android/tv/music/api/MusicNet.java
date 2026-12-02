@@ -97,6 +97,40 @@ public class MusicNet {
         });
     }
 
+    /** GET 原始字符串（不强制 JSON 解析）。用于响应是密文（如酷我排行榜 AES 加密）的场景。 */
+    public interface RawCallback {
+        void onResult(String body);
+        void onError(String message);
+    }
+
+    public static void getRaw(String url, Map<String, String> headers, RawCallback callback) {
+        Request.Builder builder = new Request.Builder().url(url);
+        builder.header("User-Agent", "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36");
+        if (headers != null) {
+            for (Map.Entry<String, String> e : headers.entrySet()) {
+                builder.header(e.getKey(), e.getValue());
+            }
+        }
+        CLIENT.newCall(builder.build()).enqueue(new okhttp3.Callback() {
+            @Override
+            public void onFailure(Call call, IOException e) {
+                callback.onError(e.getMessage() == null ? "网络请求失败" : e.getMessage());
+            }
+
+            @Override
+            public void onResponse(Call call, Response response) throws IOException {
+                try (Response r = response) {
+                    String body = r.body() == null ? "" : r.body().string();
+                    if (!r.isSuccessful()) {
+                        callback.onError("HTTP " + r.code());
+                        return;
+                    }
+                    callback.onResult(body);
+                }
+            }
+        });
+    }
+
     /** 同步 GET（用于串行流程）。 */
     public static JSONObject getSync(String url, Map<String, String> headers) throws Exception {
         Request.Builder builder = new Request.Builder().url(url);
