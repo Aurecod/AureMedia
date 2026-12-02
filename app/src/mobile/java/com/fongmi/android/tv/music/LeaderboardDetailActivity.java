@@ -17,6 +17,7 @@ import android.widget.TextView;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.databinding.ActivityMusicPlayBinding;
+import com.fongmi.android.tv.music.api.FeaturedPlaylistApi;
 import com.fongmi.android.tv.music.api.MusicPlatformApi;
 import com.fongmi.android.tv.music.model.MusicInfo;
 import com.fongmi.android.tv.music.model.MusicSource;
@@ -219,7 +220,11 @@ public class LeaderboardDetailActivity extends BaseActivity {
     }
 
     private void loadTracks(String boardId) {
-        MusicPlatformApi.load(source, boardId, new MusicPlatformApi.Callback() {
+        // ★ 按 kind 分派：精选歌单卡片传的是**歌单 ID**（pl.id），榜单卡片传的才是**榜单 ID**。
+        //   两者 ID 空间完全不同——把歌单 ID 当 boardId 喂给 MusicPlatformApi.load()，
+        //   等于用歌单号去查榜单详情接口，必然查不到歌 → 详情页空白、播放无歌曲 ID。
+        //   故 kind=="playlist" 走歌单详情接口（各平台 playlist/songList 端点），其余走榜单详情。
+        MusicPlatformApi.Callback cb = new MusicPlatformApi.Callback() {
             @Override
             public void onResult(List<MusicInfo> result, String name, String coverUrl, String creator) {
                 tracks.clear();
@@ -258,7 +263,13 @@ public class LeaderboardDetailActivity extends BaseActivity {
             public void onError(String message) {
                 runOnUiThread(() -> statusText.setText(message));
             }
-        });
+        };
+        if ("playlist".equals(kind)) {
+            // 歌单详情：走各平台歌单端点（FeaturedPlaylistApi.detail），ID 空间与榜单不同。
+            FeaturedPlaylistApi.detail(MusicSource.fromCode(source), boardId, 1, 300, cb);
+        } else {
+            MusicPlatformApi.load(source, boardId, cb);
+        }
     }
 
     private String buildMeta(int count) {

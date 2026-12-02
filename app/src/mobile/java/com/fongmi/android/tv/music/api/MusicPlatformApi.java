@@ -126,7 +126,8 @@ public class MusicPlatformApi {
             });
     }
 
-    private static MusicInfo parseTxTrack(JSONObject item) {
+    // ★ package-private：精选歌单详情（FeaturedPlaylistApi.detailTx）复用同一解析器。
+    static MusicInfo parseTxTrack(JSONObject item) {
         if (item == null) return null;
         JSONObject file = item.optJSONObject("file");
         String songMid = item.optString("mid", "");
@@ -390,7 +391,8 @@ public class MusicPlatformApi {
         }
     }
 
-    private static MusicInfo parseKwTrack(JSONObject item) {
+    // ★ package-private：精选歌单详情（FeaturedPlaylistApi.detailKw）复用同一解析器。
+    static MusicInfo parseKwTrack(JSONObject item) {
         if (item == null) return null;
         // ★ 对齐 Q-music kw leaderboard filterData：真实字段是 id（songmid）+ duration（秒），非 rid/songTimeMinutes。
         String rid = item.optString("id", "");
@@ -407,10 +409,13 @@ public class MusicPlatformApi {
         meta.songId = rid;
         meta.metaId = null;
         meta.albumName = item.optString("album", "");
-        meta.picUrl = item.optString("pic", "");
+        // ★ 榜单详情封面在 pic，歌单详情（nplserver.pl.svc getlistinfo）在 albumpic，
+        //   两处复用同一解析器，故两个字段都读。
+        meta.picUrl = firstNonEmpty(item, "pic", "albumpic");
         List<QualityOption> qualitys = new ArrayList<>();
         // ★ 对齐 Q-music n_minfo 音质解析：level:X,bitrate:320,format:mp3,size:9.35M;...（flac24bit/flac/320k/128k）
-        String nMinfo = item.optString("n_minfo", "");
+        //   榜单详情是小写 n_minfo，歌单详情是大写 N_MINFO（JSONObject.optString 大小写敏感），两者都读。
+        String nMinfo = firstNonEmpty(item, "n_minfo", "N_MINFO");
         if (!nMinfo.isEmpty()) {
             for (String part : nMinfo.split(";")) {
                 String bitrate = matchGroup(part, "bitrate:(\\d+)");

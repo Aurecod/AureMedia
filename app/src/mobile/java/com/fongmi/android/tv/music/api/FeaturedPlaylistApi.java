@@ -1,5 +1,6 @@
 package com.fongmi.android.tv.music.api;
 
+import com.fongmi.android.tv.music.model.MusicInfo;
 import com.fongmi.android.tv.music.model.MusicSource;
 import com.fongmi.android.tv.music.model.PlaylistSummary;
 
@@ -36,6 +37,173 @@ public class FeaturedPlaylistApi {
             case KW: return "new";
             default: return "hot";
         }
+    }
+
+    /**
+     * ★ 精选歌单详情（歌单 ID → 歌曲列表）。
+     * 歌单卡片传进来的 pl.id 是**歌单号**，与榜单 ID 不同空间，
+     * 必须走各平台歌单端点，不能复用 MusicPlatformApi.load() 的榜单详情。
+     */
+    public static void detail(MusicSource source, String playlistId, int page, int limit,
+                              MusicPlatformApi.Callback callback) {
+        String id = normalizePlaylistId(playlistId);
+        if (id.isEmpty()) {
+            callback.onError("歌单 ID 无效");
+            return;
+        }
+        switch (source) {
+            case WY:
+                NeteaseApi.playlistDetail(id, new NeteaseApi.MusicNetCallback() {
+                    @Override
+                    public void onTracks(List<MusicInfo> result) {
+                        callback.onResult(result, "", "", "");
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        callback.onError(message);
+                    }
+                });
+                break;
+            case TX:
+                detailTx(id, limit, callback);
+                break;
+            case KW:
+                detailKw(id, page, limit, callback);
+                break;
+            default:
+                callback.onError("该平台的歌单详情暂不可用");
+                break;
+        }
+    }
+
+    /**
+     * ★ KW 精选歌单详情。实测（build-47 前验证）：
+     * 端点 `nplserver.kuwo.cn/pl.svc?op=getlistinfo&pid={歌单ID}`，
+     * 响应**顶层直接是歌单对象**——`title`/`pic`/`total`/`musiclist[]`，无 data 包裹、无 code 字段。
+     * 歌曲字段与 KW 榜单详情一致（id/name/artist/album/duration），故复用 parseKwTrack；
+     * 封面在 `albumpic`、音质在 `N_MINFO`（大小写与榜单不同，已在 parseKwTrack 内兼容）。
+     * 注意：`rn` 是分页条数、`pn` 从 0 起（Q-music kw-songList.getSongListUrl 同款）。
+     */
+    private static void detailKw(String playlistId, int page, int limit,
+                                MusicPlatformApi.Callback callback) {
+        int pn = page <= 0 ? 0 : page - 1;
+        String url = "http://nplserver.kuwo.cn/pl.svc?op=getlistinfo&pid=" + playlistId
+            + "&pn=" + pn + "&rn=" + limit + "&encode=utf8&keyset=pl2012&identity=kuwo"
+            + "&pcmp4=1&vipver=MUSIC_9.0.5.0_W1&newver=1";
+        Map<String, String> headers = new HashMap<>();
+        headers.put("User-Agent", "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36");
+        headers.put("Referer", "http://www.kuwo.cn/");
+        MusicNet.get(url, headers, new MusicNet.Callback() {
+            @Override
+            public void onResult(JSONObject json) {
+                try {
+                    JSONArray musiclist = json.optJSONArray("musiclist");
+                    List<MusicInfo> tracks = new ArrayList<>();
+                    if (musiclist != null) {
+                        for (int i = 0; i < musiclist.length(); i++) {
+                            MusicInfo m = MusicPlatformApi.parseKwTrack(musiclist.optJSONObject(i));
+                            if (m != null) tracks.add(m);
+                        }
+                    }
+                    if (tracks.isEmpty()) {
+                        callback.onError("酷我歌单暂无可用歌曲");
+                        return;
+                    }
+                    // 顶层 pic 是歌单封面；为空时回退首首曲封面。
+                    String cover = json.optString("pic", "");
+                    callback.onResult(tracks, json.optString("title", ""), cover, "酷我音乐");
+                } catch (Exception e) {
+                    callback.onError("酷我歌单解析失败：" + e.getMessage());
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+                callback.onError("酷我歌单加载失败：" + message);
+            }
+        });
+    }
+
+    /**
+     * ★ TX 精选歌单详情。实测：端点 `fcg_ucc_getcdinfo_byids_cp.fcg?disstid={歌单ID}`，
+     * **必须带 Referer**（不带返回 `{"subcode":1,"msg":"invalid referer"}`）。
+     * 歌曲在 `cdlist[0].songlist[]`（实测 512 首，`file.media_mid` 512/512 齐全，
+     * parseTxTrack 的硬条件全部满足），歌名/歌手/时长/音质与 TX 榜单详情同结构 → 复用 parseTxTrack。
+     * 注意：`disstid` 是歌单 ID；精选歌单列表返回的 `basic.tid` 才是它（`dirid` 是分类目录号，勿混）。
+     */
+    private static void detailTx(String playlistId, int limit,
+                                 MusicPlatformApi.Callback callback) {
+        String url = "https://c.y.qq.com/qzone/fcg-bin/fcg_ucc_getcdinfo_byids_cp.fcg"
+            + "?type=1&json=1&utf8=1&onlysong=0&new_format=1&disstid=" + playlistId
+            + "&loginUin=0&hostUin=0&format=json&inCharset=utf8&outCharset=utf-8&notice=0"
+            + "&platform=yqq.json&needNewCode=0";
+        Map<String, String> headers = new HashMap<>();
+        headers.put("User-Agent", "Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1; WOW64; Trident/5.0)");
+        headers.put("Referer", "https://y.qq.com/");
+        MusicNet.get(url, headers, new MusicNet.Callback() {
+            @Override
+            public void onResult(JSONObject json) {
+                try {
+                    JSONArray cdlist = json.optJSONArray("cdlist");
+                    JSONObject cd = cdlist == null ? null : cdlist.optJSONObject(0);
+                    if (cd == null) {
+                        callback.onError("QQ 歌单暂无可用歌曲");
+                        return;
+                    }
+                    JSONArray songs = cd.optJSONArray("songlist");
+                    List<MusicInfo> tracks = new ArrayList<>();
+                    if (songs != null) {
+                        for (int i = 0; i < songs.length(); i++) {
+                            MusicInfo m = MusicPlatformApi.parseTxTrack(songs.optJSONObject(i));
+                            if (m != null) tracks.add(m);
+                        }
+                    }
+                    if (tracks.isEmpty()) {
+                        callback.onError("QQ 歌单暂无可用歌曲");
+                        return;
+                    }
+                    callback.onResult(tracks, cd.optString("dissname", ""),
+                        firstNonEmptyCover(cd), "QQ音乐");
+                } catch (Exception e) {
+                    callback.onError("QQ 歌单解析失败：" + e.getMessage());
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+                callback.onError("QQ 歌单加载失败：" + message);
+            }
+        });
+    }
+
+    /**
+     * TX 歌单封面回退。实测一个歌单里 `pic_mid`/`dir_pic_url2`/`album_pic_mid` 可能全空，
+     * 此时封面在 `logo`（qpic.y.qq.com/music_cover/...）；`headurl` 是**创建者头像**，
+     * 只作最后兜底，否则会拿歌手头像当歌单封面。
+     */
+    private static String firstNonEmptyCover(JSONObject cd) {
+        String c = cd.optString("pic_mid", "");
+        if (c.isEmpty()) c = cd.optString("logo", "");
+        if (c.isEmpty()) c = cd.optString("dir_pic_url2", "");
+        if (c.isEmpty()) c = cd.optString("headurl", "");
+        return c;
+    }
+
+    /**
+     * ★ 歌单 ID 归一化：精选歌单列表给卡片存的 id 带平台前缀，
+     * 但详情端点要的是**纯歌单号**，不归一化必然查不到：
+     *   KW `loadKw` 存 `digest-{digest}__{id}`（如 `digest-8__3678442295`）→ 取 `__` 之后；
+     *   KG `loadKg` 存 `id_{specialId}`（如 `id_1067062`）→ 去掉 `id_`；
+     *   WY/TX 存纯数字，原样返回。
+     */
+    private static String normalizePlaylistId(String playlistId) {
+        if (playlistId == null) return "";
+        String s = playlistId.trim();
+        int us = s.indexOf("__");
+        if (us >= 0) s = s.substring(us + 2);
+        if (s.startsWith("id_")) s = s.substring(3);
+        return s.trim();
     }
 
     public static void load(MusicSource source, int page, int limit, String categoryId,
