@@ -370,6 +370,10 @@ public class LeaderboardDetailActivity extends BaseActivity {
             Notify.show("当前没有可播放的歌曲");
             return;
         }
+        // ★ 修复：整单加入播放队列。此前只调 playTrack(filtered.get(0))，点"播放全部"
+        //   只把第一首放进队列 → 播放器列表里只有 1 首。先 setQueue 整单（含第一首），
+        //   playTrack 命中队列已有 (id, source) → 只 setQueueIndex(0)，保留整单。
+        MusicPlayer.get().setQueue(new ArrayList<>(filtered), 0);
         playTrack(filtered.get(0));
     }
 
