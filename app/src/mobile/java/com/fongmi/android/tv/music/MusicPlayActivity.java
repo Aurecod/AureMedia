@@ -208,7 +208,13 @@ public class MusicPlayActivity extends BaseActivity {
         }
         b.setView(col);
         b.setNegativeButton("关闭", null);
-        b.show();
+        final android.app.AlertDialog dlg = b.create();
+        dlg.show();
+        // ★ 背景随主题：AlertDialog 默认背景由系统主题决定，这里覆盖为 token 表面色
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(MusicTokens.SURFACE_HIGH);
+        bg.setCornerRadius(dp(16));
+        if (dlg.getWindow() != null) dlg.getWindow().setBackgroundDrawable(bg);
     }
 
     private void showSleepSheet() {
