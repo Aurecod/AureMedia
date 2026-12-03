@@ -45,6 +45,8 @@ public class MiniPlayerBar extends FrameLayout {
     private String currentTitle = "";
     private String currentArtist = "";
     private float lastTouchX;
+    private float touchSlop;
+    private boolean intercepting;
 
     public MiniPlayerBar(Context context, Runnable onOpen) {
         super(context);
@@ -120,38 +122,12 @@ public class MiniPlayerBar extends FrameLayout {
         setBackground(bg);
 
         // 水平滑动切歌手势（原版 floating_player_bar：阻力0.55/max44/commit26.4）
-        // ★ 修复：此前全部 return false（不消费事件），父容器拦截后 MOVE 被截走 → 左右滑切歌形同未做。
-        //   改为 DOWN 起即消费事件并 requestDisallowInterceptTouchEvent，全程返回 true。
-        setOnTouchListener((v, ev) -> {
-            switch (ev.getActionMasked()) {
-                case android.view.MotionEvent.ACTION_DOWN:
-                    lastTouchX = ev.getRawX();
-                    if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(true);
-                    return true;
-                case android.view.MotionEvent.ACTION_MOVE:
-                    float dx = ev.getRawX() - lastTouchX;
-                    lastTouchX = ev.getRawX();
-                    float target = shift + dx * 0.55f;
-                    float limit = hasQueue() ? 44f : 14f;
-                    shift = Math.max(-limit, Math.min(limit, target));
-                    content.setTranslationX(shift);
-                    return true;
-                case android.view.MotionEvent.ACTION_UP:
-                    if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(false);
-                    boolean commit = Math.abs(shift) >= 26.4f;
-                    if (commit && hasQueue()) {
-                        runSwitch(shift < 0 ? -1 : 1, content);
-                    } else {
-                        settle(content);
-                    }
-                    return true;
-                case android.view.MotionEvent.ACTION_CANCEL:
-                    if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(false);
-                    settle(content);
-                    return true;
-            }
-            return false;
-        });
+        // ★ 修复（二）：此前用 setOnTouchListener 挂在根上，但内部 content/按钮都是 clickable，
+        //   DOWN 被子视图消费，根的手势监听器根本收不到事件 → 左右滑切歌失效。
+        //   改用 ViewGroup 标准 onInterceptTouchEvent/onTouchEvent：子视图可正常点击，
+        //   水平位移超过 touchSlop 时父容器 intercept 接管，交给 onTouchEvent 处理滑动。
+        //   (此前的"requestDisallowInterceptTouchEvent + return true"方案同样被子视图消费 DOWN 阻断)
+        touchSlop = android.view.ViewConfiguration.get(context).getScaledTouchSlop();
 
         playerListener = new MusicPlayer.Listener() {
             @Override public void onPosition(long positionMs, long durationMs) {
@@ -194,6 +170,69 @@ public class MiniPlayerBar extends FrameLayout {
     private boolean hasQueue() {
         List<MusicInfo> q = player.getQueue();
         return q != null && q.size() > 1;
+    }
+
+    /**
+     * ★ 水平滑动切歌拦截：子视图（content/按钮）clickable 消费 DOWN，根上的
+     * setOnTouchListener 收不到事件。用 ViewGroup 标准机制——子视图先收 DOWN，
+     * 水平位移超过 touchSlop 时父容器 intercept 接管（子视图收到 CANCEL，onClick
+     * 不触发），后续交给 {@link #onTouchEvent}。
+     */
+    @Override
+    public boolean onInterceptTouchEvent(android.view.MotionEvent ev) {
+        switch (ev.getActionMasked()) {
+            case android.view.MotionEvent.ACTION_DOWN:
+                lastTouchX = ev.getRawX();
+                shift = 0f;
+                intercepting = false;
+                return false; // 让子视图（按钮/内容）先正常处理点击
+            case android.view.MotionEvent.ACTION_MOVE:
+                if (!intercepting) {
+                    float dx = Math.abs(ev.getRawX() - lastTouchX);
+                    if (dx > touchSlop) {
+                        intercepting = true;
+                        lastTouchX = ev.getRawX(); // 从 intercept 点开始累计位移
+                        return true;
+                    }
+                }
+                return intercepting;
+            case android.view.MotionEvent.ACTION_UP:
+            case android.view.MotionEvent.ACTION_CANCEL:
+                boolean was = intercepting;
+                intercepting = false;
+                return was;
+        }
+        return false;
+    }
+
+    @Override
+    public boolean onTouchEvent(android.view.MotionEvent ev) {
+        switch (ev.getActionMasked()) {
+            case android.view.MotionEvent.ACTION_MOVE:
+                float dx = ev.getRawX() - lastTouchX;
+                lastTouchX = ev.getRawX();
+                float target = shift + dx * 0.55f;
+                float limit = hasQueue() ? 44f : 14f;
+                shift = Math.max(-limit, Math.min(limit, target));
+                content.setTranslationX(shift);
+                return true;
+            case android.view.MotionEvent.ACTION_UP:
+                boolean commit = Math.abs(shift) >= 26.4f;
+                if (commit && hasQueue()) {
+                    runSwitch(shift < 0 ? -1 : 1, content);
+                } else {
+                    settle(content);
+                }
+                shift = 0f;
+                intercepting = false;
+                return true;
+            case android.view.MotionEvent.ACTION_CANCEL:
+                settle(content);
+                shift = 0f;
+                intercepting = false;
+                return true;
+        }
+        return false;
     }
 
     /** 滑动退出 + 切歌 + 新歌从对侧滑入（原版 _runSwitch：130ms emphasizedAccelerate） */

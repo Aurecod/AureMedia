@@ -100,8 +100,11 @@ public class FeaturedPlaylistApi {
     private static void detailKw(String playlistId, int page, int limit,
                                 MusicPlatformApi.Callback callback) {
         int pn = page <= 0 ? 0 : page - 1;
+        // ★ 修复：酷我歌单可超 300 首，rn=limit(300) 会截断；Q-music limit_song=1000。
+        //   对齐 rn=1000（分页 pn 递增 + total 判断见 detailKwPage）。
+        int rn = Math.max(limit, 1000);
         String url = "http://nplserver.kuwo.cn/pl.svc?op=getlistinfo&pid=" + playlistId
-            + "&pn=" + pn + "&rn=" + limit + "&encode=utf8&keyset=pl2012&identity=kuwo"
+            + "&pn=" + pn + "&rn=" + rn + "&encode=utf8&keyset=pl2012&identity=kuwo"
             + "&pcmp4=1&vipver=MUSIC_9.0.5.0_W1&newver=1";
         Map<String, String> headers = new HashMap<>();
         headers.put("User-Agent", "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36");
@@ -146,8 +149,13 @@ public class FeaturedPlaylistApi {
      */
     private static void detailTx(String playlistId, int limit,
                                  MusicPlatformApi.Callback callback) {
+        // ★ 修复：fcg 接口默认只返回 512 首（实测歌单 1789636404 total_song_num=512，
+        //   无参数只返回 512；加 song_num=1000 仍 512）。大歌单会被截断。
+        //   Q-music 用 song_begin=(page-1)*limit & song_num=limit（limit_song=100000）。
+        //   对齐：song_begin=0 & song_num=100000 一次取全部，total 由 total_song_num 兜底。
         String url = "https://c.y.qq.com/qzone/fcg-bin/fcg_ucc_getcdinfo_byids_cp.fcg"
             + "?type=1&json=1&utf8=1&onlysong=0&new_format=1&disstid=" + playlistId
+            + "&song_begin=0&song_num=100000"
             + "&loginUin=0&hostUin=0&format=json&inCharset=utf8&outCharset=utf-8&notice=0"
             + "&platform=yqq.json&needNewCode=0";
         Map<String, String> headers = new HashMap<>();
@@ -398,7 +406,8 @@ public class FeaturedPlaylistApi {
                                  MusicPlatformApi.Callback callback) {
         final Object[] info = new Object[]{"", ""};
         int pageNo = page <= 0 ? 1 : page;
-        int maxTracks = limit <= 0 ? 300 : limit;
+        // ★ 修复：咪咕歌单可超 300 首（热门收藏），maxTracks=limit(300) 截断。提升到 1000。
+        int maxTracks = Math.max(limit <= 0 ? 300 : limit, 1000);
         String infoUrl = "https://app.c.nf.migu.cn/MIGUM3.0/resource/playlist/v2.0"
             + "?playlistId=" + playlistId;
         Map<String, String> headers = new HashMap<>();
@@ -591,7 +600,7 @@ public class FeaturedPlaylistApi {
                                  MusicPlatformApi.Callback callback) {
         int count = limit <= 0 ? 300 : limit;
         if (count < 100) count = 100;
-        if (count > 500) count = 500;
+        if (count > 2000) count = 2000; // ★ 修复：上限 500 → 2000（汽水热门歌单可超 500）
         Map<String, String> extra = new HashMap<>();
         extra.put("playlist_id", playlistId);
         extra.put("count", String.valueOf(count));
@@ -643,7 +652,7 @@ public class FeaturedPlaylistApi {
                     //   非空」作为续页条件：末页返回 0 首即自然停止，不会无限递归。
                     int added = acc.size() - sizeBefore;
                     boolean more = added > 0 && !next.isEmpty()
-                        && round < 8 && acc.size() < 500;
+                        && round < 8 && acc.size() < 2000;
                     if (more) {
                         extra.put("cursor", next);
                         detailQsPage(playlistId, count, acc, extra, info, callback, round + 1);
