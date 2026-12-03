@@ -44,9 +44,14 @@ public class MusicPlatformApi {
             case "mg": mg(boardId, callback); break;
             case "qs": qs(boardId, callback); break;
             case "wy": NeteaseApi.playlistDetail(boardId, new NeteaseApi.MusicNetCallback() {
+                private String hName = "", hCover = "", hCreator = "";
+                @Override
+                public void onHeader(String name, String cover, String creator) {
+                    hName = name; hCover = cover; hCreator = creator;
+                }
                 @Override
                 public void onTracks(List<MusicInfo> result) {
-                    callback.onResult(result, "", "", "");
+                    callback.onResult(result, hName, hCover, hCreator); // ★ 传榜单名/封面/创建者
                 }
                 @Override
                 public void onError(String message) {
@@ -262,7 +267,7 @@ public class MusicPlatformApi {
 
         String albumId = item.optString("album_id", "");
         String albumName = item.optString("remark", "");
-        String picUrl = item.optString("img", "");
+        String picUrl = firstNonEmpty(item, "img", "album_sizable_cover", "album_audio_id", "topic_url");
         MusicMeta meta = new MusicMeta();
         meta.songId = audioId;
         meta.metaId = null;

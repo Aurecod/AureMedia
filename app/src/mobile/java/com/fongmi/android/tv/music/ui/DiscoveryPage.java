@@ -286,6 +286,10 @@ public class DiscoveryPage {
         i.putExtra("source", board.source == null ? currentSource : board.source);
         i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
         context.startActivity(i);
+        if (context instanceof android.app.Activity) {
+            ((android.app.Activity) context).overridePendingTransition(
+                com.fongmi.android.tv.R.anim.fade_in, com.fongmi.android.tv.R.anim.fade_out);
+        }
     }
 
     /** 原版 preview 卡宽 = min(336, max(286, 屏宽-28))。 */
@@ -611,6 +615,10 @@ public class DiscoveryPage {
         i.putExtra("kind", "playlist");
         i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
         context.startActivity(i);
+        if (context instanceof android.app.Activity) {
+            ((android.app.Activity) context).overridePendingTransition(
+                com.fongmi.android.tv.R.anim.fade_in, com.fongmi.android.tv.R.anim.fade_out);
+        }
     }
 
     /** 底部加载更多指示器。 */

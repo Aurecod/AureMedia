@@ -39,6 +39,8 @@ public class PlaylistManagementActivity extends BaseActivity {
                 intent.putExtra("kind", "playlist");
                 intent.putExtra("boardName", playlist.name);
                 startActivity(intent);
+                overridePendingTransition(com.fongmi.android.tv.R.anim.fade_in,
+                    com.fongmi.android.tv.R.anim.fade_out); // ★ 淡入淡出
             });
         android.widget.LinearLayout root = new android.widget.LinearLayout(this);
         root.setOrientation(android.widget.LinearLayout.VERTICAL);

@@ -57,11 +57,15 @@ public class FeaturedPlaylistApi {
         switch (source) {
             case WY:
                 NeteaseApi.playlistDetail(id, new NeteaseApi.MusicNetCallback() {
+                    private String hName = "", hCover = "", hCreator = "";
+                    @Override
+                    public void onHeader(String name, String cover, String creator) {
+                        hName = name; hCover = cover; hCreator = creator;
+                    }
                     @Override
                     public void onTracks(List<MusicInfo> result) {
-                        callback.onResult(result, "", "", "");
+                        callback.onResult(result, hName, hCover, hCreator);
                     }
-
                     @Override
                     public void onError(String message) {
                         callback.onError(message);

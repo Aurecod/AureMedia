@@ -31,6 +31,18 @@ public class NeteaseApi {
     public interface MusicNetCallback {
         void onTracks(List<MusicInfo> result);
         void onError(String message);
+        /** ★ 详情头部信息（歌单/榜单名、封面、创建者）。默认空实现，不关心可忽略。 */
+        default void onHeader(String name, String cover, String creator) { }
+    }
+
+    /** 取第一个非空字段值。 */
+    private static String firstNonEmpty(JSONObject obj, String... keys) {
+        if (obj == null) return "";
+        for (String k : keys) {
+            String v = obj.optString(k, "");
+            if (!v.isEmpty()) return v;
+        }
+        return "";
     }
 
     /** 榜单详情：GET /api/v6/playlist/detail → trackIds（全）+ song/detail 分批取全部。
@@ -51,6 +63,14 @@ public class NeteaseApi {
                         return;
                     }
                     JSONObject playlist = json.optJSONObject("playlist");
+                    // ★ 头部信息：歌单名/封面/创建者（榜单与歌单详情共用）
+                    if (playlist != null) {
+                        String pname = playlist.optString("name", "");
+                        String pcover = firstNonEmpty(playlist, "coverImgUrl", "picUrl");
+                        String pcre = playlist.optJSONObject("creator") == null
+                            ? "" : playlist.optJSONObject("creator").optString("nickname", "");
+                        callback.onHeader(pname, pcover, pcre);
+                    }
                     List<MusicInfo> acc = new ArrayList<>();
                     // 先收 tracks（前 10 首，接口保证）
                     JSONArray tracks = playlist == null ? null : playlist.optJSONArray("tracks");

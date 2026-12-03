@@ -75,6 +75,14 @@ public class LeaderboardDetailActivity extends BaseActivity {
     }
 
     @Override
+    public void finish() {
+        super.finish();
+        // ★ 淡出返回（对齐栖弦 FadeTransition）
+        overridePendingTransition(com.fongmi.android.tv.R.anim.fade_in,
+            com.fongmi.android.tv.R.anim.fade_out);
+    }
+
+    @Override
     protected void initView(Bundle savedInstanceState) {
         manager = new MusicSourceManager();
         store = new MusicSourceStore(this);
