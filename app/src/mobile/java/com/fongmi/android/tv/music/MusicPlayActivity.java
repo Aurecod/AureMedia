@@ -134,14 +134,19 @@ public class MusicPlayActivity extends BaseActivity {
         com.fongmi.android.tv.music.api.MusicLyricApi.getLyric(music,
             new com.fongmi.android.tv.music.api.MusicLyricApi.Callback() {
                 @Override public void onResult(com.fongmi.android.tv.music.model.LyricInfo lyric) {
-                    playerView.setLyric(lyric);
-                    currentLyric = lyric;
-                    lastBtLineIndex = -1;
-                    pushBluetoothLine(player.getPosition());
+                    // ★ 歌词回调在 OkHttp 线程，必须切主线程操作 View（否则 render→removeAllViews 在 API 36 NPE）
+                    runOnUiThread(() -> {
+                        playerView.setLyric(lyric);
+                        currentLyric = lyric;
+                        lastBtLineIndex = -1;
+                        pushBluetoothLine(player.getPosition());
+                    });
                 }
                 @Override public void onError(String message) {
-                    playerView.setLyric(new com.fongmi.android.tv.music.model.LyricInfo());
-                    currentLyric = new com.fongmi.android.tv.music.model.LyricInfo();
+                    runOnUiThread(() -> {
+                        playerView.setLyric(new com.fongmi.android.tv.music.model.LyricInfo());
+                        currentLyric = new com.fongmi.android.tv.music.model.LyricInfo();
+                    });
                 }
             });
     }
