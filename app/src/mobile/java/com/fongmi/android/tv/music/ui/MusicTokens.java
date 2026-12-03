@@ -74,6 +74,24 @@ public final class MusicTokens {
                 ON_PRIMARY = isLightColor(seed) ? 0xFF00315B : 0xFFFFFFFF;
             }
         } catch (Throwable ignored) { }
+        darkMode = !light;
+    }
+
+    private static boolean darkMode = true;
+
+    /** ★ 栖弦播放页表面色：浅色用 0xFFE2E2DF 米白，深色用 surfaceContainerLow。 */
+    public static int playerSurface() {
+        return darkMode ? SURFACE_LOW : 0xFFE2E2DF;
+    }
+
+    /** ★ 栖弦播放页主墨色：浅色用 0xFF07111E 深蓝黑，深色用 onSurface。 */
+    public static int playerInk() {
+        return darkMode ? ON_SURFACE : 0xFF07111E;
+    }
+
+    /** ★ 栖弦播放页次要墨色：浅色用 0xFF70757C，深色用 onSurfaceVariant。 */
+    public static int playerMuted() {
+        return darkMode ? ON_SURFACE_VARIANT : 0xFF70757C;
     }
 
     /** 取带 alpha 的颜色（0..1），用于进度环/叠加绘制。 */

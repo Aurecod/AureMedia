@@ -121,9 +121,38 @@ public class MusicPlayerView extends FrameLayout {
 
     /** 切换封面/歌词视图。 */
     public void toggleLyrics() {
-        showingLyrics = !showingLyrics;
-        if (cover != null) cover.setVisibility(showingLyrics ? GONE : VISIBLE);
-        if (lyricsPanel != null) lyricsPanel.setVisibility(showingLyrics ? VISIBLE : GONE);
+        showLyrics(!showingLyrics);
+    }
+
+    /** ★ 歌词页显隐（对齐栖弦紧凑布局 PageView：封面页 ⇄ 歌词页）。 */
+    private void showLyrics(boolean show) {
+        showingLyrics = show;
+        if (cover != null) cover.setVisibility(show ? GONE : VISIBLE);
+        if (lyricsPanel != null) lyricsPanel.setVisibility(show ? VISIBLE : GONE);
+    }
+
+    /** ★ 封面手势：左滑→歌词页，右滑→封面页，轻点→封面操作菜单。 */
+    private void attachCoverSwipe(View v) {
+        final float slop = android.view.ViewConfiguration.get(context).getScaledTouchSlop();
+        final float[] downX = {0f};
+        v.setOnTouchListener((view, ev) -> {
+            switch (ev.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    downX[0] = ev.getX();
+                    return true;
+                case android.view.MotionEvent.ACTION_MOVE:
+                    return true;
+                case android.view.MotionEvent.ACTION_UP:
+                    float dx = ev.getX() - downX[0];
+                    if (Math.abs(dx) > slop * 2f) {
+                        showLyrics(dx < 0); // 左滑→歌词
+                    } else {
+                        control.onCoverMenu();
+                    }
+                    return true;
+            }
+            return false;
+        });
     }
 
     /** 更新播放模式图标（顺序/随机/单曲循环）。 */
@@ -163,11 +192,11 @@ public class MusicPlayerView extends FrameLayout {
         LinearLayout chrome = new LinearLayout(context);
         chrome.setOrientation(LinearLayout.HORIZONTAL);
         chrome.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back = text("‹", 30, MusicTokens.ON_SURFACE);
+        TextView back = text("‹", 30, MusicTokens.playerInk());
         back.setPadding(dp(4), 0, dp(12), 0);
         back.setOnClickListener(v -> control.onBack());
         chrome.addView(back);
-        titleText = text("", 20, MusicTokens.ON_SURFACE);
+        titleText = text("", 20, MusicTokens.playerInk());
         titleText.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
             android.graphics.Typeface.NORMAL));
         chrome.addView(titleText, new LinearLayout.LayoutParams(0,
@@ -183,10 +212,10 @@ public class MusicPlayerView extends FrameLayout {
         FrameLayout.LayoutParams coverLp = new FrameLayout.LayoutParams(coverPx, coverPx,
             Gravity.CENTER);
         coverWrap.addView(cover, coverLp);
-        cover.setOnClickListener(v -> toggleLyrics());
+        attachCoverSwipe(cover);
         left.addView(coverWrap);
 
-        artistText = text("", 16, MusicTokens.withAlpha(MusicTokens.ON_SURFACE, 0.80f));
+        artistText = text("", 16, MusicTokens.withAlpha(MusicTokens.playerInk(), 0.80f));
         artistText.setGravity(Gravity.CENTER);
         artistText.setPadding(0, dp(14), 0, dp(6));
         left.addView(artistText);
@@ -228,8 +257,8 @@ public class MusicPlayerView extends FrameLayout {
 
         LinearLayout times = new LinearLayout(context);
         times.setOrientation(LinearLayout.HORIZONTAL);
-        positionText = text("0:00", 12, MusicTokens.withAlpha(MusicTokens.ON_SURFACE, 0.60f));
-        durationText = text("0:00", 12, MusicTokens.withAlpha(MusicTokens.ON_SURFACE, 0.60f));
+        positionText = text("0:00", 12, MusicTokens.withAlpha(MusicTokens.playerInk(), 0.60f));
+        durationText = text("0:00", 12, MusicTokens.withAlpha(MusicTokens.playerInk(), 0.60f));
         durationText.setGravity(Gravity.RIGHT);
         times.addView(positionText, new LinearLayout.LayoutParams(0,
             LayoutParams.WRAP_CONTENT, 1f));
@@ -240,19 +269,19 @@ public class MusicPlayerView extends FrameLayout {
         controls.setOrientation(LinearLayout.HORIZONTAL);
         controls.setGravity(Gravity.CENTER);
         controls.setPadding(0, dp(10), 0, dp(4));
-        modeGlyph = text("≣", 22, MusicTokens.withAlpha(MusicTokens.ON_SURFACE, 0.60f));
+        modeGlyph = text("≣", 22, MusicTokens.withAlpha(MusicTokens.playerInk(), 0.60f));
         modeGlyph.setPadding(dp(18), dp(10), dp(18), dp(10));
         modeGlyph.setOnClickListener(v -> control.onMode());
         controls.addView(modeGlyph);
-        TextView prev = text("⏮", 28, MusicTokens.ON_SURFACE);
+        TextView prev = text("⏮", 28, MusicTokens.playerInk());
         prev.setPadding(dp(16), dp(10), dp(16), dp(10));
         prev.setOnClickListener(v -> control.onPrevious());
         controls.addView(prev);
-        playGlyph = text("▶", 40, MusicTokens.ON_SURFACE);
+        playGlyph = text("▶", 40, MusicTokens.playerInk());
         playGlyph.setPadding(dp(18), dp(6), dp(18), dp(6));
         playGlyph.setOnClickListener(v -> control.onTogglePlay());
         controls.addView(playGlyph);
-        TextView next = text("⏭", 28, MusicTokens.ON_SURFACE);
+        TextView next = text("⏭", 28, MusicTokens.playerInk());
         next.setPadding(dp(16), dp(10), dp(16), dp(10));
         next.setOnClickListener(v -> control.onNext());
         controls.addView(next);
@@ -274,28 +303,28 @@ public class MusicPlayerView extends FrameLayout {
         chrome.setOrientation(LinearLayout.HORIZONTAL);
         chrome.setGravity(Gravity.CENTER_VERTICAL);
         chrome.setPadding(dp(4), dp(12), dp(4), dp(4));
-        TextView back = text("‹", 30, MusicTokens.ON_SURFACE);
+        TextView back = text("‹", 30, MusicTokens.playerInk());
         back.setPadding(dp(12), 0, dp(12), 0);
         back.setOnClickListener(v -> control.onBack());
         chrome.addView(back);
-        titleText = text("", 17, MusicTokens.ON_SURFACE);
+        titleText = text("", 17, MusicTokens.playerInk());
         titleText.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
             android.graphics.Typeface.NORMAL));
         chrome.addView(titleText, new LinearLayout.LayoutParams(0,
             LayoutParams.WRAP_CONTENT, 1f));
         // 定时关闭按钮（timer 胶囊）
-        TextView timer = text("⏱", 22, MusicTokens.ON_SURFACE);
+        TextView timer = text("⏱", 22, MusicTokens.playerInk());
         timer.setPadding(dp(12), 0, dp(8), 0);
         timer.setOnClickListener(v -> control.onSleepTimer());
         chrome.addView(timer);
         // 封面操作菜单
-        TextView menu = text("⋮", 24, MusicTokens.ON_SURFACE);
+        TextView menu = text("⋮", 24, MusicTokens.playerInk());
         menu.setPadding(dp(8), 0, dp(8), 0);
         menu.setOnClickListener(v -> control.onCoverMenu());
         chrome.addView(menu);
         column.addView(chrome);
 
-        // 封面区（权重 1）—— 封面 + 歌词面板（点击封面切换）
+        // 封面区（权重 1）—— 封面 + 歌词面板（左滑切歌词页，点击弹封面菜单）
         FrameLayout coverWrap = new FrameLayout(context);
         coverWrap.setLayoutParams(new LinearLayout.LayoutParams(
             LayoutParams.MATCH_PARENT, 0, 1f));
@@ -307,7 +336,7 @@ public class MusicPlayerView extends FrameLayout {
         lyricsPanel.setVisibility(GONE);
         coverWrap.addView(lyricsPanel, new LayoutParams(
             LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-        cover.setOnClickListener(v -> toggleLyrics());
+        attachCoverSwipe(cover);
         column.addView(coverWrap);
 
         // 专辑名 + 歌手
@@ -315,7 +344,7 @@ public class MusicPlayerView extends FrameLayout {
         meta.setOrientation(LinearLayout.VERTICAL);
         meta.setGravity(Gravity.CENTER);
         meta.setPadding(0, dp(16), 0, dp(10));
-        artistText = text("", 15, MusicTokens.withAlpha(MusicTokens.ON_SURFACE, 0.80f));
+        artistText = text("", 15, MusicTokens.withAlpha(MusicTokens.playerInk(), 0.80f));
         artistText.setGravity(Gravity.CENTER);
         meta.addView(artistText);
         column.addView(meta);
@@ -353,11 +382,11 @@ public class MusicPlayerView extends FrameLayout {
         LinearLayout timeRow = new LinearLayout(context);
         timeRow.setOrientation(LinearLayout.HORIZONTAL);
         timeRow.setPadding(dp(4), 0, dp(4), dp(4));
-        positionText = text("0:00", 12, MusicTokens.ON_SURFACE_VARIANT);
+        positionText = text("0:00", 12, MusicTokens.playerMuted());
         timeRow.addView(positionText);
         TextView spacer = new TextView(context);
         timeRow.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
-        durationText = text("0:00", 12, MusicTokens.ON_SURFACE_VARIANT);
+        durationText = text("0:00", 12, MusicTokens.playerMuted());
         durationText.setGravity(Gravity.END);
         timeRow.addView(durationText);
         transport.addView(timeRow);
@@ -366,24 +395,24 @@ public class MusicPlayerView extends FrameLayout {
         controls.setOrientation(LinearLayout.HORIZONTAL);
         controls.setGravity(Gravity.CENTER);
         controls.setPadding(0, dp(10), 0, dp(10));
-        modeGlyph = text("≣", 20, MusicTokens.ON_SURFACE);
+        modeGlyph = text("≣", 20, MusicTokens.playerInk());
         modeGlyph.setPadding(dp(10), 0, dp(10), 0);
         modeGlyph.setOnClickListener(v -> control.onMode());
-        controls.addView(modeGlyph);        TextView prev = text("⏮", 30, MusicTokens.ON_SURFACE);
+        controls.addView(modeGlyph);        TextView prev = text("⏮", 30, MusicTokens.playerInk());
         prev.setPadding(dp(14), 0, dp(14), 0);
         prev.setOnClickListener(v -> control.onPrevious());
         controls.addView(prev);
         FrameLayout playWrap = new FrameLayout(context);
-        playGlyph = text("▶", 52, MusicTokens.ON_SURFACE);
+        playGlyph = text("▶", 52, MusicTokens.playerInk());
         playGlyph.setPadding(dp(24), 0, dp(24), 0);
         playWrap.addView(playGlyph);
         playWrap.setOnClickListener(v -> control.onTogglePlay());
         controls.addView(playWrap);
-        TextView next = text("⏭", 30, MusicTokens.ON_SURFACE);
+        TextView next = text("⏭", 30, MusicTokens.playerInk());
         next.setPadding(dp(14), 0, dp(14), 0);
         next.setOnClickListener(v -> control.onNext());
         controls.addView(next);
-        TextView queue = text("☰", 20, MusicTokens.ON_SURFACE);
+        TextView queue = text("☰", 20, MusicTokens.playerInk());
         queue.setPadding(dp(10), 0, dp(10), 0);
         queue.setOnClickListener(v -> control.onQueue());
         controls.addView(queue);
@@ -428,7 +457,8 @@ public class MusicPlayerView extends FrameLayout {
             Runnable tick = new Runnable() {
                 @Override
                 public void run() {
-                    angle += 0.4f;
+                    // ★ 对齐栖弦 SpinningCoverArt：24s/圈 = 15°/s。40ms 帧 → 每帧 0.6°。
+                    angle += 0.6f;
                     if (angle > 360) angle -= 360;
                     invalidate();
                     handler.postDelayed(this, 40);

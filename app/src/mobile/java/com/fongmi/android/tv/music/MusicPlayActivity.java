@@ -184,6 +184,10 @@ public class MusicPlayActivity extends BaseActivity {
             empty.setPadding(0, dp(16), 0, dp(16));
             col.addView(empty);
         } else {
+            // ★ 可滚动选歌：歌曲行包进 ScrollView（固定高度，超出滚动）
+            android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+            LinearLayout rows = new LinearLayout(this);
+            rows.setOrientation(LinearLayout.VERTICAL);
             for (int i = 0; i < q.size(); i++) {
                 MusicInfo m = q.get(i);
                 TextView row = new TextView(this);
@@ -195,8 +199,11 @@ public class MusicPlayActivity extends BaseActivity {
                 row.setPadding(dp(4), dp(10), dp(4), dp(10));
                 final int fi = i;
                 row.setOnClickListener(v -> { playQueueItem(fi); });
-                col.addView(row);
+                rows.addView(row);
             }
+            scroll.addView(rows);
+            col.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(380)));
         }
         b.setView(col);
         b.setNegativeButton("关闭", null);
