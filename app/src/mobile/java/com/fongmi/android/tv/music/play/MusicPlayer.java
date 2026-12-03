@@ -17,6 +17,7 @@ import android.graphics.Bitmap;
 import android.os.Build;
 import androidx.core.app.NotificationCompat;
 import androidx.media.app.NotificationCompat.MediaStyle;
+import com.fongmi.android.tv.R;
 
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
