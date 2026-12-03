@@ -33,9 +33,11 @@ public class NeteaseApi {
         void onError(String message);
     }
 
-    /** 榜单详情：GET /api/v6/playlist/detail?id={boardId} → 歌曲列表。 */
+    /** 榜单详情：GET /api/v6/playlist/detail → trackIds（全）+ song/detail 分批取全部。
+     *  ★ 修复：网易云 `/v6/playlist/detail` 的 `n` 参数无效，**恒只返回前 10 首 tracks**
+     *  （trackIds 完整）。改为先拿 trackIds，再按每批 1000 用 `/song/detail?ids=` 取全部。
+     *  对齐 Q-music：`getList(trackIds.slice(rangeStart,...))` 分批。 */
     public static void playlistDetail(String boardId, MusicNetCallback callback) {
-        // ★ 缺 n 参数只返回 10 首；加 &n=100000 返回全部（对齐 Q-music n:100000）。
         String url = BASE + "/v6/playlist/detail?id=" + boardId + "&n=100000";
         MusicNet.get(url, HEADERS, new MusicNet.Callback() {
             @Override
@@ -49,15 +51,63 @@ public class NeteaseApi {
                         return;
                     }
                     JSONObject playlist = json.optJSONObject("playlist");
+                    List<MusicInfo> acc = new ArrayList<>();
+                    // 先收 tracks（前 10 首，接口保证）
                     JSONArray tracks = playlist == null ? null : playlist.optJSONArray("tracks");
-                    List<MusicInfo> list = new ArrayList<>();
                     if (tracks != null) {
                         for (int i = 0; i < tracks.length(); i++) {
                             MusicInfo info = parseSong(tracks.optJSONObject(i));
-                            if (info != null) list.add(info);
+                            if (info != null) acc.add(info);
                         }
                     }
-                    callback.onTracks(list);
+                    JSONArray trackIds = playlist == null ? null : playlist.optJSONArray("trackIds");
+                    int total = trackIds == null ? 0 : trackIds.length();
+                    if (total <= acc.size()) {
+                        callback.onTracks(acc); // 已拿全
+                    } else {
+                        fetchSongDetails(trackIds, acc.size(), acc, callback); // 分批补齐
+                    }
+                } catch (Exception e) {
+                    callback.onError(e.getMessage());
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+                callback.onError(message);
+            }
+        });
+    }
+
+    /** 按 trackIds 分批 song/detail 补齐剩余歌曲。每批 1000。 */
+    private static void fetchSongDetails(final JSONArray trackIds, final int start,
+                                         final List<MusicInfo> acc,
+                                         final MusicNetCallback callback) {
+        StringBuilder sb = new StringBuilder("[");
+        int batch = 0;
+        for (int i = start; i < trackIds.length() && batch < 1000; i++) {
+            if (batch > 0) sb.append(",");
+            JSONObject t = trackIds.optJSONObject(i);
+            sb.append(t == null ? "0" : t.optLong("id", 0L));
+            batch++;
+        }
+        sb.append("]");
+        MusicNet.get(BASE + "/song/detail?ids=" + sb.toString(), HEADERS, new MusicNet.Callback() {
+            @Override
+            public void onResult(JSONObject json) {
+                try {
+                    JSONArray songs = json.optJSONArray("songs");
+                    if (songs != null) {
+                        for (int i = 0; i < songs.length(); i++) {
+                            MusicInfo info = parseSong(songs.optJSONObject(i));
+                            if (info != null) acc.add(info);
+                        }
+                    }
+                    if (start + batch >= trackIds.length()) {
+                        callback.onTracks(acc); // 全部取完
+                    } else {
+                        fetchSongDetails(trackIds, start + batch, acc, callback);
+                    }
                 } catch (Exception e) {
                     callback.onError(e.getMessage());
                 }
