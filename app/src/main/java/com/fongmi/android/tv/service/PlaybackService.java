@@ -234,33 +234,17 @@ private AudioHistory.Record audioHistoryRecord;
 
     private void setupNotification() {
         DefaultMediaNotificationProvider provider = new DefaultMediaNotificationProvider.Builder(this).build();
-        // ★ 通知栏 3 键（对齐栖弦 _transformEvent：skipToPrevious / play-pause / skipToNext）
-        session.setMediaButtonPreferences(ImmutableList.of(
-            buildPreviousButton(), buildPlayPauseButton(), buildNextButton()));
+        session.setMediaButtonPreferences(ImmutableList.of(buildRepeatButton(), buildStopButton()));
         provider.setSmallIcon(R.drawable.ic_notification);
         setMediaNotificationProvider(provider);
     }
 
-    private CommandButton buildPreviousButton() {
-        return new CommandButton.Builder(CommandButton.ICON_PREVIOUS)
-            .setPlayerCommand(Player.COMMAND_SEEK_TO_PREVIOUS)
-            .setDisplayName("上一首").build();
-    }
-
-    private CommandButton buildPlayPauseButton() {
-        return new CommandButton.Builder(player.isPlaying() ? CommandButton.ICON_PAUSE : CommandButton.ICON_PLAY)
-            .setPlayerCommand(Player.COMMAND_PLAY_PAUSE)
-            .setDisplayName(player.isPlaying() ? "暂停" : "播放").build();
-    }
-
-    private CommandButton buildNextButton() {
-        return new CommandButton.Builder(CommandButton.ICON_NEXT)
-            .setPlayerCommand(Player.COMMAND_SEEK_TO_NEXT)
-            .setDisplayName("下一首").build();
-    }
-
     private CommandButton buildStopButton() {
         return new CommandButton.Builder(CommandButton.ICON_STOP).setPlayerCommand(Player.COMMAND_STOP).setDisplayName(getString(R.string.play_stop)).build();
+    }
+
+    private CommandButton buildRepeatButton() {
+        return new CommandButton.Builder(player.isRepeatOne() ? CommandButton.ICON_REPEAT_ONE : CommandButton.ICON_REPEAT_OFF).setSessionCommand(COMMAND_REPEAT).setDisplayName(getString(R.string.play_repeat)).build();
     }
 
     @Override
@@ -816,9 +800,7 @@ public void onIsPlayingChanged(boolean isPlaying) {
 
         @Override
         public void onRepeatModeChanged(int repeatMode) {
-            // ★ 通知栏 3 键：repeat 变化不改变 [prev, playPause, next]，仅需同步播放/暂停图标
-            if (session != null) session.setMediaButtonPreferences(ImmutableList.of(
-                buildPreviousButton(), buildPlayPauseButton(), buildNextButton()));
+            if (session != null) session.setMediaButtonPreferences(ImmutableList.of(buildRepeatButton(), buildStopButton()));
         }
     };
 
