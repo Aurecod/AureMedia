@@ -47,6 +47,7 @@ public class MiniPlayerBar extends FrameLayout {
     private float lastTouchX;
     private float touchSlop;
     private boolean intercepting;
+    private View swipeContent;
 
     public MiniPlayerBar(Context context, Runnable onOpen) {
         super(context);
@@ -60,6 +61,7 @@ public class MiniPlayerBar extends FrameLayout {
         content.setGravity(Gravity.CENTER_VERTICAL);
         content.setPadding(dp(5), 0, dp(5), 0);
         addView(content, new LayoutParams(LayoutParams.MATCH_PARENT, dp(50)));
+        swipeContent = content;
 
         // 封面（圆 40，旋转）
         cover = new ImageView(context);
@@ -214,20 +216,20 @@ public class MiniPlayerBar extends FrameLayout {
                 float target = shift + dx * 0.55f;
                 float limit = hasQueue() ? 44f : 14f;
                 shift = Math.max(-limit, Math.min(limit, target));
-                content.setTranslationX(shift);
+                swipeContent.setTranslationX(shift);
                 return true;
             case android.view.MotionEvent.ACTION_UP:
                 boolean commit = Math.abs(shift) >= 26.4f;
                 if (commit && hasQueue()) {
-                    runSwitch(shift < 0 ? -1 : 1, content);
+                    runSwitch(shift < 0 ? -1 : 1, swipeContent);
                 } else {
-                    settle(content);
+                    settle(swipeContent);
                 }
                 shift = 0f;
                 intercepting = false;
                 return true;
             case android.view.MotionEvent.ACTION_CANCEL:
-                settle(content);
+                settle(swipeContent);
                 shift = 0f;
                 intercepting = false;
                 return true;
