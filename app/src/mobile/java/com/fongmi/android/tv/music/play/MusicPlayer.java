@@ -16,7 +16,6 @@ import android.content.IntentFilter;
 import android.graphics.Bitmap;
 import android.os.Build;
 import androidx.core.app.NotificationCompat;
-import androidx.media.app.NotificationCompat.MediaStyle;
 import com.fongmi.android.tv.R;
 
 import androidx.media3.common.MediaItem;
@@ -225,8 +224,8 @@ public final class MusicPlayer {
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
                 .addAction(prev).addAction(play).addAction(next)
-                .setStyle(new MediaStyle()
-                    .setMediaSession(mediaSession.getSessionToken())
+                .setStyle(new Notification.MediaStyle()
+                    .setMediaSession((android.media.session.MediaSession.Token) mediaSession.getSessionToken().getToken())
                     .setShowActionsInCompactView(0, 1, 2))
                 .build();
             ((NotificationManager) App.get().getSystemService(Context.NOTIFICATION_SERVICE))
