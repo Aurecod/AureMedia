@@ -394,26 +394,37 @@ public final class MusicSourceManager {
         bridge.httpResponse(payload);
     }
 
+    /** 空串/null → null：让脚本 `??` 正确回落（`??` 不跳过空字符串）。 */
+    private static Object nz(String s) {
+        return s == null || s.isEmpty() ? null : s;
+    }
+
     /** 对齐 CyShineMusic toOldMusicInfoJson：{id,name,singer,source,interval,meta}。 */
     private Map<String, Object> toOldMusicInfoJson(MusicInfo music, Quality quality) {
         com.fongmi.android.tv.music.model.MusicMeta meta = music.meta;
         Map<String, Object> json = new HashMap<>();
-        // ★ 原版 toOldMusicInfoJson 顶层含 id —— 缺它脚本拿不到歌曲 ID（「无法获取歌曲ID」根因）
-        json.put("id", music.id == null ? "" : music.id);
-        json.put("name", music.name == null ? "" : music.name);
-        json.put("singer", music.singer == null ? "" : music.singer);
+        // ★ 脚本取 ID：`musicInfo.hash ?? musicInfo.songmid ?? musicInfo.id`。
+        // `??`（nullish）**只跳过 null/undefined，不跳过空字符串**——故 ID 类字段空时必须写 null，
+        // 否则 hash="" 会短路 songmid/id → songId="" → 脚本恒抛「无法获取歌曲ID」。
+        // songId：metaId 为空时回落 songId，再回落顶层 id（tx/网易云榜单只填 songId）
+        Object songId = nz(meta == null || meta.metaId == null
+            ? (meta != null && meta.songId != null ? String.valueOf(meta.songId) : music.id)
+            : String.valueOf(meta.metaId));
+        json.put("id", nz(music.id));
+        json.put("name", nz(music.name));
+        json.put("singer", nz(music.singer));
         json.put("source", music.source.getCode());
-        json.put("songmid", meta == null || meta.songId == null ? "" : String.valueOf(meta.songId));
+        json.put("songmid", nz(meta == null || meta.songId == null
+            ? null : String.valueOf(meta.songId)));
         if (music.interval != null) json.put("interval", music.interval);
-        json.put("albumName", meta == null || meta.albumName == null ? "" : meta.albumName);
-        json.put("albumId", meta == null || meta.albumId == null ? "" : String.valueOf(meta.albumId));
-        json.put("img", meta == null || meta.picUrl == null ? "" : meta.picUrl);
-        json.put("hash", meta == null || meta.hash == null ? "" : meta.hash);
-        json.put("strMediaMid", meta == null || meta.strMediaMid == null ? "" : meta.strMediaMid);
-        // songId：metaId 为空时回落 songId，再回落顶层 id（wx/网易云榜单只填 songId）
-        String songId = meta == null || meta.metaId == null
-            ? (meta != null && meta.songId != null ? String.valueOf(meta.songId) : String.valueOf(music.id))
-            : String.valueOf(meta.metaId);
+        json.put("albumName", nz(meta == null || meta.albumName == null ? null : meta.albumName));
+        json.put("albumId", nz(meta == null || meta.albumId == null ? null : String.valueOf(meta.albumId)));
+        json.put("img", nz(meta == null || meta.picUrl == null ? null : meta.picUrl));
+        // hash 是脚本第一优先级 ID；自身为空时回退到解析出的 songId（保证非空）。
+        json.put("hash", nz(meta == null || meta.hash == null ? null : meta.hash) != null
+            ? nz(meta.hash) : songId);
+        json.put("strMediaMid", nz(meta == null || meta.strMediaMid == null
+            ? null : meta.strMediaMid));
         json.put("songId", songId);
         json.put("albumMid", meta == null || meta.albumMid == null ? "" : meta.albumMid);
         json.put("copyrightId", meta == null || meta.copyrightId == null ? "" : meta.copyrightId);
