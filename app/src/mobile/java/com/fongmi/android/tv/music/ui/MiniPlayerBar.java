@@ -63,6 +63,14 @@ public class MiniPlayerBar extends FrameLayout {
         cover = new ImageView(context);
         cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
         cover.setBackground(circle(MusicTokens.PRIMARY_CONTAINER));
+        // ★ 只显示一个圆：封面裁成圆形。否则方形封面铺满后旋转时露出直角，
+        // 与底层 circle 背景叠加 → 视觉上像多个圆。
+        cover.setClipToOutline(true);
+        cover.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View view, android.graphics.Outline outline) {
+                outline.setOval(0, 0, view.getWidth(), view.getHeight());
+            }
+        });
         content.addView(cover, new LinearLayout.LayoutParams(dp(40), dp(40)));
         View gap1 = new View(context);
         content.addView(gap1, new LinearLayout.LayoutParams(dp(10), 1));
@@ -112,11 +120,14 @@ public class MiniPlayerBar extends FrameLayout {
         setBackground(bg);
 
         // 水平滑动切歌手势（原版 floating_player_bar：阻力0.55/max44/commit26.4）
+        // ★ 修复：此前全部 return false（不消费事件），父容器拦截后 MOVE 被截走 → 左右滑切歌形同未做。
+        //   改为 DOWN 起即消费事件并 requestDisallowInterceptTouchEvent，全程返回 true。
         setOnTouchListener((v, ev) -> {
             switch (ev.getActionMasked()) {
                 case android.view.MotionEvent.ACTION_DOWN:
                     lastTouchX = ev.getRawX();
-                    return false;
+                    if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(true);
+                    return true;
                 case android.view.MotionEvent.ACTION_MOVE:
                     float dx = ev.getRawX() - lastTouchX;
                     lastTouchX = ev.getRawX();
@@ -124,18 +135,20 @@ public class MiniPlayerBar extends FrameLayout {
                     float limit = hasQueue() ? 44f : 14f;
                     shift = Math.max(-limit, Math.min(limit, target));
                     content.setTranslationX(shift);
-                    return false;
+                    return true;
                 case android.view.MotionEvent.ACTION_UP:
+                    if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(false);
                     boolean commit = Math.abs(shift) >= 26.4f;
                     if (commit && hasQueue()) {
                         runSwitch(shift < 0 ? -1 : 1, content);
                     } else {
                         settle(content);
                     }
-                    return false;
+                    return true;
                 case android.view.MotionEvent.ACTION_CANCEL:
+                    if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(false);
                     settle(content);
-                    return false;
+                    return true;
             }
             return false;
         });
@@ -153,7 +166,11 @@ public class MiniPlayerBar extends FrameLayout {
                 });
             }
             @Override public void onTrack(String title, String artist) {
-                post(() -> showTrack(title, artist));
+                post(() -> {
+                    showTrack(title, artist);
+                    // ★ 切歌立即归零：此前残留上一曲的 progress（且迷你条无人轮询 → 永久卡住）。
+                    progressView.setProgress(0f);
+                });
             }
             @Override public void onError(String message) {}
             @Override public void onQueueChanged() {}
@@ -240,9 +257,11 @@ public class MiniPlayerBar extends FrameLayout {
         if (idx < 0 || idx >= q.size()) return;
         MusicInfo music = q.get(idx);
         player.setQueueIndex(idx);
-        MusicPlayback.play(context, music, () -> post(() -> {
-            showTrack(music.name, music.singer);
-        }));
+        // ★ 乐观更新：切歌要重新解析音源（网络耗时数秒），期间先立刻刷新标题/封面/进度环。
+        //   原先只在 resolve 完成的回调里 showTrack → 按下上一首/下一首后要干等 →「反应不及时」。
+        progressView.setProgress(0f);
+        showTrack(music.name, music.singer);
+        MusicPlayback.play(context, music, () -> post(() -> showTrack(music.name, music.singer)));
     }
 
     private ImageView iconBtnDrawable(int res, float sp, int color) {

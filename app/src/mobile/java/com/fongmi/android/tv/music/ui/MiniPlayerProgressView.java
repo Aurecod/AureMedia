@@ -18,6 +18,8 @@ public class MiniPlayerProgressView extends View {
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float progress;
+    /** ★ 平滑 Tween 动画：与引擎 250ms 轮询衔接，进度环持续流动不跳变。 */
+    private android.animation.ValueAnimator animator;
 
     public MiniPlayerProgressView(Context context) {
         super(context);
@@ -28,11 +30,28 @@ public class MiniPlayerProgressView extends View {
         setFocusable(false);
     }
 
+    /**
+     * ★ 平滑更新：250ms 轮询 + 280ms 插值（插值略长于轮询间隔 → 上一段未结束即被新目标接上，
+     * 进度环持续流动，消除此前的跳变式卡顿）。切歌归零时立即生效、不做反向回退动画。
+     */
     public void setProgress(float p) {
         float clamped = Math.max(0f, Math.min(1f, p));
-        if (Math.abs(clamped - progress) < 0.001f) return;
-        progress = clamped;
-        invalidate();
+        if (clamped <= 0f) {
+            if (animator != null) animator.cancel();
+            if (progress != 0f) { progress = 0f; invalidate(); }
+            return;
+        }
+        if (Math.abs(clamped - progress) < 0.0005f && animator == null) return;
+        float from = progress;
+        if (animator != null) animator.cancel();
+        animator = android.animation.ValueAnimator.ofFloat(from, clamped);
+        animator.setDuration(280);
+        animator.setInterpolator(new android.view.animation.LinearInterpolator());
+        animator.addUpdateListener(a -> {
+            progress = (float) a.getAnimatedValue();
+            invalidate();
+        });
+        animator.start();
     }
 
     @Override

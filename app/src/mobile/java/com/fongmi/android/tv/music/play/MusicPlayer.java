@@ -162,8 +162,28 @@ public final class MusicPlayer {
     }
 
     public void addListener(Listener listener) {
-        if (listener != null) this.listeners.addIfAbsent(listener);
+        if (listener != null) {
+            this.listeners.addIfAbsent(listener);
+            // ★ 进度轮询自驱动：此前只有 MusicPlayActivity 调 pollPosition，
+            // 迷你条所在的主界面 MusicActivity 无人驱动 → 迷你进度环不动、切歌后残留旧进度。
+            ensurePolling();
+        }
     }
+
+    /** ★ 引擎自驱动进度轮询（250ms，比宿主 500ms 更密，进度环连续流动不跳变）。 */
+    private void ensurePolling() {
+        if (polling) return;
+        polling = true;
+        pollHandler.post(pollTick);
+    }
+
+    private final android.os.Handler pollHandler =
+        new android.os.Handler(android.os.Looper.getMainLooper());
+    private boolean polling;
+    private final Runnable pollTick = () -> {
+        pollPosition();
+        pollHandler.postDelayed(pollTick, 250);
+    };
 
     /**
      * ★ 队列自动推进（智能过渡 groove_shift 接通）。
