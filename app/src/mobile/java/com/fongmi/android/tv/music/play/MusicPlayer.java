@@ -5,6 +5,18 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.net.Uri;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.graphics.Bitmap;
+import android.os.Build;
+import androidx.core.app.NotificationCompat;
+import androidx.media.app.NotificationCompat.MediaStyle;
 
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
@@ -47,6 +59,11 @@ public final class MusicPlayer {
     private androidx.media3.datasource.okhttp.OkHttpDataSource.Factory httpFactory;
     private android.support.v4.media.session.MediaSessionCompat mediaSession;
     private String btTitle = "", btArtist = "", btLine = "", btFullLyric = "";
+    private boolean btLineEnabled, btFullEnabled;
+    // ★ 媒体通知栏（对齐栖弦 player_audio_handler：channel 音乐播放 + 3 键 [prev, playPause, next]）
+    private static final String NOTIF_CHANNEL = "com.auremedia.music.channel.audio_playback";
+    private static final int NOTIF_ID = 101;
+    private BroadcastReceiver notifReceiver;
     private boolean btLineEnabled, btFullEnabled;
     private final java.util.concurrent.CopyOnWriteArrayList<Listener> listeners =
         new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -95,6 +112,7 @@ public final class MusicPlayer {
             @Override
             public void onIsPlayingChanged(boolean isPlaying) {
                 for (Listener l : listeners) l.onState(isPlaying, false, false);
+                refreshMediaNotification();
             }
 
             @Override
@@ -133,6 +151,93 @@ public final class MusicPlayer {
         // 蓝牙歌词 MediaSessionCompat（androidx.media，推 android.media.metadata.LYRICS）
         try {
             mediaSession = new android.support.v4.media.session.MediaSessionCompat(App.get(), "AureMediaMusic");
+            mediaSession.setActive(true);
+        } catch (Throwable ignored) { }
+        setupMediaNotification();
+    }
+
+    /** ★ 媒体通知栏：channel + 3 键广播接收器（对齐栖弦 notification）。 */
+    private void setupMediaNotification() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationChannel ch = new NotificationChannel(NOTIF_CHANNEL,
+                    "音乐播放", NotificationManager.IMPORTANCE_LOW);
+                ch.setDescription("显示正在播放的歌曲和媒体控制");
+                ((NotificationManager) App.get().getSystemService(Context.NOTIFICATION_SERVICE))
+                    .createNotificationChannel(ch);
+            }
+            if (notifReceiver == null) {
+                notifReceiver = new BroadcastReceiver() {
+                    @Override public void onReceive(Context context, Intent intent) {
+                        String action = intent.getAction();
+                        if ("auremedia.music.prev".equals(action)) playPrevious();
+                        else if ("auremedia.music.toggle".equals(action)) toggle();
+                        else if ("auremedia.music.next".equals(action)) playNext();
+                    }
+                };
+                IntentFilter f = new IntentFilter();
+                f.addAction("auremedia.music.prev");
+                f.addAction("auremedia.music.toggle");
+                f.addAction("auremedia.music.next");
+                if (Build.VERSION.SDK_INT >= 33) {
+                    App.get().registerReceiver(notifReceiver, f, Context.RECEIVER_NOT_EXPORTED);
+                } else {
+                    App.get().registerReceiver(notifReceiver, f);
+                }
+            }
+        } catch (Throwable ignored) { }
+    }
+
+    /** 通知栏 PendingIntent（3 键）。 */
+    private PendingIntent notifIntent(String action, int requestCode) {
+        Intent i = new Intent(action);
+        i.setPackage(App.get().getPackageName());
+        return PendingIntent.getBroadcast(App.get(), requestCode, i,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** ★ 更新媒体通知栏（title/artist/playing）。 */
+    public void updateMediaNotification(String title, String artist, boolean playing) {
+        try {
+            if (mediaSession == null) return;
+            String t = title == null || title.trim().isEmpty() ? "未知歌曲" : title.trim();
+            String a = artist == null || artist.trim().isEmpty() ? "未知歌手" : artist.trim();
+            android.support.v4.media.MediaMetadataCompat.Builder meta =
+                new android.support.v4.media.MediaMetadataCompat.Builder()
+                    .putString(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_TITLE, t)
+                    .putString(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_ARTIST, a);
+            mediaSession.setMetadata(meta.build());
+            int playIcon = playing ? R.drawable.ic_notification_pause : R.drawable.ic_notification_play;
+            String playLabel = playing ? "暂停" : "播放";
+            NotificationCompat.Action prev = new NotificationCompat.Action(
+                R.drawable.ic_notification_prev, "上一首", notifIntent("auremedia.music.prev", 1));
+            NotificationCompat.Action play = new NotificationCompat.Action(
+                playIcon, playLabel, notifIntent("auremedia.music.toggle", 2));
+            NotificationCompat.Action next = new NotificationCompat.Action(
+                R.drawable.ic_notification_next, "下一首", notifIntent("auremedia.music.next", 3));
+            Notification notification = new NotificationCompat.Builder(App.get(), NOTIF_CHANNEL)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(t)
+                .setContentText(a)
+                .setOngoing(playing)
+                .setOnlyAlertOnce(true)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+                .addAction(prev).addAction(play).addAction(next)
+                .setStyle(new MediaStyle()
+                    .setMediaSession(mediaSession.getSessionToken())
+                    .setShowActionsInCompactView(0, 1, 2))
+                .build();
+            ((NotificationManager) App.get().getSystemService(Context.NOTIFICATION_SERVICE))
+                .notify(NOTIF_ID, notification);
+        } catch (Throwable ignored) { }
+    }
+
+    /** ★ 移除媒体通知栏。 */
+    public void hideMediaNotification() {
+        try {
+            ((NotificationManager) App.get().getSystemService(Context.NOTIFICATION_SERVICE))
+                .cancel(NOTIF_ID);
         } catch (Throwable ignored) { }
     }
 
@@ -205,6 +310,21 @@ public final class MusicPlayer {
         if (next < 0) return; // 队列耗尽 → 静默停止
         com.fongmi.android.tv.music.model.MusicInfo song = queue.get(next);
         queueIndex = next;
+        for (Listener l : listeners) l.onQueueChanged();
+        com.fongmi.android.tv.music.play.MusicPlayback.play(
+            com.fongmi.android.tv.App.get(), song, null);
+    }
+
+    /** ★ 通知栏「下一首」（手动，队列耗尽时不动作）。 */
+    public void playNext() { advance(); }
+
+    /** ★ 通知栏「上一首」（无上一首时重播当前）。 */
+    public void playPrevious() {
+        if (queueIndex < 0 || queue.isEmpty()) return;
+        int prev = prevIndex();
+        if (prev < 0) { player.seekTo(0); player.play(); return; }
+        com.fongmi.android.tv.music.model.MusicInfo song = queue.get(prev);
+        queueIndex = prev;
         for (Listener l : listeners) l.onQueueChanged();
         com.fongmi.android.tv.music.play.MusicPlayback.play(
             com.fongmi.android.tv.App.get(), song, null);
@@ -325,6 +445,13 @@ public final class MusicPlayer {
         player.prepare();
         player.play();
         for (Listener l : listeners) l.onTrack(title, artist);
+        updateMediaNotification(title, artist, true);
+    }
+
+    /** ★ 通知栏刷新（当前曲目 + 播放态）。 */
+    private void refreshMediaNotification() {
+        if (currentMusic == null) return;
+        updateMediaNotification(currentMusic.name, currentMusic.singer, player.isPlaying());
     }
 
     public com.fongmi.android.tv.music.model.MusicInfo getCurrentMusic() {
