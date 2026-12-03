@@ -92,6 +92,7 @@ public class NeteaseApi {
             batch++;
         }
         sb.append("]");
+        final int count = batch; // ★ 捕获 final：batch 被 ++ 修改，匿名类不能直接引用
         MusicNet.get(BASE + "/song/detail?ids=" + sb.toString(), HEADERS, new MusicNet.Callback() {
             @Override
             public void onResult(JSONObject json) {
@@ -103,10 +104,10 @@ public class NeteaseApi {
                             if (info != null) acc.add(info);
                         }
                     }
-                    if (start + batch >= trackIds.length()) {
+                    if (start + count >= trackIds.length()) {
                         callback.onTracks(acc); // 全部取完
                     } else {
-                        fetchSongDetails(trackIds, start + batch, acc, callback);
+                        fetchSongDetails(trackIds, start + count, acc, callback);
                     }
                 } catch (Exception e) {
                     callback.onError(e.getMessage());
