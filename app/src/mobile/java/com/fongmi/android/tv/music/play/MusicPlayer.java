@@ -16,6 +16,7 @@ import android.content.IntentFilter;
 import android.graphics.Bitmap;
 import android.os.Build;
 import androidx.core.app.NotificationCompat;
+import androidx.media.app.NotificationCompat.MediaStyle;
 import com.fongmi.android.tv.R;
 
 import androidx.media3.common.MediaItem;
@@ -64,7 +65,6 @@ public final class MusicPlayer {
     private static final String NOTIF_CHANNEL = "com.auremedia.music.channel.audio_playback";
     private static final int NOTIF_ID = 101;
     private BroadcastReceiver notifReceiver;
-    private boolean btLineEnabled, btFullEnabled;
     private final java.util.concurrent.CopyOnWriteArrayList<Listener> listeners =
         new java.util.concurrent.CopyOnWriteArrayList<>();
     private com.fongmi.android.tv.music.model.MusicInfo currentMusic;
@@ -224,8 +224,8 @@ public final class MusicPlayer {
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
                 .addAction(prev).addAction(play).addAction(next)
-                .setStyle(new Notification.MediaStyle()
-                    .setMediaSession((android.media.session.MediaSession.Token) mediaSession.getSessionToken().getToken())
+                .setStyle(new MediaStyle()
+                    .setMediaSession(mediaSession.getSessionToken())
                     .setShowActionsInCompactView(0, 1, 2))
                 .build();
             ((NotificationManager) App.get().getSystemService(Context.NOTIFICATION_SERVICE))
@@ -615,8 +615,7 @@ public final class MusicPlayer {
     private boolean isAudioOutputError(PlaybackException error) {
         int code = error.errorCode;
         return code == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED
-            || code == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED
-            || code == PlaybackException.ERROR_CODE_AUDIO_TRACK_UNDERRUN;
+            || code == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED;
     }
 
     /** ExoPlayer 错误是否网络类（对齐 _networkFailurePattern / BASS noNetwork/timeout）。 */
