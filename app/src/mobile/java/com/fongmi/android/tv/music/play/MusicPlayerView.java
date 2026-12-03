@@ -228,6 +228,7 @@ public class MusicPlayerView extends FrameLayout {
         row.addView(right, rightLp);
 
         lyricsPanel = new LyricsPanel(context);
+        lyricsPanel.setOnSeek(pos -> control.onSeek(pos));
         lyricsPanel.setVisibility(VISIBLE);
         right.addView(lyricsPanel, new LinearLayout.LayoutParams(
             LayoutParams.MATCH_PARENT, 0, 1f));
@@ -333,6 +334,7 @@ public class MusicPlayerView extends FrameLayout {
             Gravity.CENTER);
         coverWrap.addView(cover, coverLp);
         lyricsPanel = new LyricsPanel(context);
+        lyricsPanel.setOnSeek(pos -> control.onSeek(pos));
         lyricsPanel.setVisibility(GONE);
         coverWrap.addView(lyricsPanel, new LayoutParams(
             LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));

@@ -22,17 +22,23 @@ import java.util.List;
  */
 public class LyricsPanel extends FrameLayout {
 
+    /** 歌词行点击 seek 回调（对齐栖弦 onTap→onSeek）。 */
+    public interface OnSeek { void onSeek(long positionMs); }
+
     private final List<TextView> lines = new ArrayList<>();
     private final List<TextView> translations = new ArrayList<>();
     private LinearLayout container;
     private LyricInfo lyric = new LyricInfo();
     private int currentIndex = -1;
     private boolean showTranslation = false;
+    private OnSeek onSeek;
 
     public LyricsPanel(Context context) {
         super(context);
         build();
     }
+
+    public void setOnSeek(OnSeek onSeek) { this.onSeek = onSeek; }
 
     private void build() {
         container = new LinearLayout(getContext());
@@ -79,6 +85,9 @@ public class LyricsPanel extends FrameLayout {
             tv.setGravity(Gravity.CENTER);
             tv.setPadding(ResUtil.dp2px(24), ResUtil.dp2px(8), ResUtil.dp2px(24), ResUtil.dp2px(8));
             tv.setLineSpacing(0f, 1.20f);
+            // ★ 歌词行点击 seek（对齐栖弦 onTap→onSeek，跳转到该行起始时间）
+            final long lineStart = line.timeMs;
+            tv.setOnClickListener(v -> { if (onSeek != null) onSeek.onSeek(lineStart); });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             container.addView(tv, lp);

@@ -120,6 +120,11 @@ public final class MusicPlayer {
 
             @Override
             public void onPlayerError(PlaybackException error) {
+                // ★ 音频输出设备失败（对齐栖弦 outputFailure 文案）
+                if (isAudioOutputError(error)) {
+                    handlePlaybackFailure("音频输出设备不可用，已暂停播放", false);
+                    return;
+                }
                 handlePlaybackFailure(
                     error.getMessage() == null ? "播放失败" : error.getMessage(),
                     isNetworkError(error));
@@ -477,6 +482,14 @@ public final class MusicPlayer {
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    /** ExoPlayer 错误是否音频输出设备类（对齐栖弦 outputFailure）。 */
+    private boolean isAudioOutputError(PlaybackException error) {
+        int code = error.errorCode;
+        return code == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED
+            || code == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED
+            || code == PlaybackException.ERROR_CODE_AUDIO_TRACK_UNDERRUN;
     }
 
     /** ExoPlayer 错误是否网络类（对齐 _networkFailurePattern / BASS noNetwork/timeout）。 */
