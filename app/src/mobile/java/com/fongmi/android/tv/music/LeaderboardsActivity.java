@@ -221,7 +221,8 @@ public class LeaderboardsActivity extends BaseActivity {
         i.putExtra("boardName", board.name);
         i.putExtra("source", source);
         startActivity(i);
-        overridePendingTransition(R.anim.fade_in, R.anim.fade_out); // ★ 淡入淡出
+        overridePendingTransition(com.fongmi.android.tv.R.anim.fade_in,
+            com.fongmi.android.tv.R.anim.fade_out); // ★ containerTransform 近似
     }
 
     private int columnsFor() {
