@@ -180,9 +180,13 @@ public final class MusicPlayer {
     private final android.os.Handler pollHandler =
         new android.os.Handler(android.os.Looper.getMainLooper());
     private boolean polling;
-    private final Runnable pollTick = () -> {
-        pollPosition();
-        pollHandler.postDelayed(pollTick, 250);
+    // ★ 用匿名 Runnable 类而非 lambda：lambda 字段初始化器里引用自身字段会报
+    // self-reference in initializer；匿名类体里 this 指类实例，合法。
+    private final Runnable pollTick = new Runnable() {
+        @Override public void run() {
+            pollPosition();
+            pollHandler.postDelayed(this, 250);
+        }
     };
 
     /**
