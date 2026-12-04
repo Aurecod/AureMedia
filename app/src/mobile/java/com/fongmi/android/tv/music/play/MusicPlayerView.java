@@ -60,6 +60,7 @@ public class MusicPlayerView extends FrameLayout {
     private View metaRow;
     private View transportRow;
     private View chromeRow;
+    private FrameLayout coverWrap;
     private boolean playing;
     private boolean showingLyrics;
     private boolean dragging;
@@ -199,12 +200,12 @@ public class MusicPlayerView extends FrameLayout {
     private void showLyrics(boolean show) {
         showingLyrics = show;
         if (cover != null) cover.setVisibility(show ? GONE : VISIBLE);
-        if (lyricsPanel != null) {
-            lyricsPanel.setVisibility(show ? VISIBLE : GONE);
-            // 歌词页铺不透明 playerSurface 背景，避免渐变背景与歌词同色系看不清
-            lyricsPanel.setBackgroundColor(show ? MusicTokens.playerSurface() : android.graphics.Color.TRANSPARENT);
-        }
-        // ★ 歌词页顶部栏背景统一为 playerSurface（用户反馈"歌词容器背景跟框外不是一个色"）
+        if (lyricsPanel != null) lyricsPanel.setVisibility(show ? VISIBLE : GONE);
+        // ★ 歌词直接显示在页面背景上：歌词页时 coverWrap（整个下方）铺 playerSurface，
+        //   LyricsPanel 已透明，歌词"浮"在纯色背景上，无独立容器（用户反馈"不要歌词容器"）
+        if (coverWrap != null) coverWrap.setBackgroundColor(show
+            ? MusicTokens.playerSurface() : android.graphics.Color.TRANSPARENT);
+        // 歌词页顶部栏背景统一为 playerSurface
         if (chromeRow != null) chromeRow.setBackgroundColor(show
             ? MusicTokens.playerSurface() : android.graphics.Color.TRANSPARENT);
         if (miniLyrics != null) miniLyrics.setVisibility(show ? GONE : VISIBLE);
@@ -306,7 +307,7 @@ public class MusicPlayerView extends FrameLayout {
             LayoutParams.WRAP_CONTENT, 1f));
         left.addView(chrome);
 
-        FrameLayout coverWrap = new FrameLayout(context);
+        coverWrap = new FrameLayout(context);
         coverWrap.setLayoutParams(new LinearLayout.LayoutParams(
             LayoutParams.MATCH_PARENT, 0, 1f));
         cover = new CoverView(context);
@@ -438,7 +439,7 @@ public class MusicPlayerView extends FrameLayout {
         column.addView(chrome);
 
         // 封面区（权重 1）—— 封面 + 歌词面板（左滑切歌词页，点击弹封面菜单）
-        FrameLayout coverWrap = new FrameLayout(context);
+        coverWrap = new FrameLayout(context);
         coverWrap.setLayoutParams(new LinearLayout.LayoutParams(
             LayoutParams.MATCH_PARENT, 0, 1f));
         cover = new CoverView(context);
@@ -447,9 +448,9 @@ public class MusicPlayerView extends FrameLayout {
         int compactCover = Math.min(
             Math.round(dm.widthPixels * 0.86f), Math.round(dm.heightPixels * 0.62f));
         compactCover = Math.max(160, Math.min(compactCover, Math.round(dp(360) * 1.12f)));
-        // ★ 封面贴近下方歌词（用户反馈"封面跟下面歌词间隔好大一块空"）：BOTTOM 而非居中
+        // ★ 封面恢复改之前位置（用户反馈 build-69 的 BOTTOM 让封面掉下来）：改回 CENTER
         FrameLayout.LayoutParams coverLp = new FrameLayout.LayoutParams(compactCover, compactCover,
-            Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            Gravity.CENTER);
         coverWrap.addView(cover, coverLp);
         lyricsPanel = new LyricsPanel(context);
         lyricsPanel.setOnSeek(pos -> control.onSeek(pos));
@@ -475,7 +476,11 @@ public class MusicPlayerView extends FrameLayout {
         artistText.setGravity(Gravity.CENTER);
         meta.addView(artistText);
         metaRow = meta;
-        column.addView(meta);
+        // ★ 歌名+迷你歌词上移贴住封面（用户反馈"封面位置不变，下面的贴上去"）：
+        //   封面 CENTER 在 coverWrap（权重1）内，meta 用负 topMargin 上移贴近封面底部，消除空隙
+        column.addView(meta, new LinearLayout.LayoutParams(
+            LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        ((LinearLayout.LayoutParams) meta.getLayoutParams()).topMargin = -dp(6);
 
         // ★ 迷你歌词（对齐栖弦 MiniLyricsPanel：封面下 3 行，点击打开全屏歌词页）
         miniLyrics = new MiniLyricsView(context);

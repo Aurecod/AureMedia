@@ -37,7 +37,8 @@ public class LyricsPanel extends FrameLayout {
 
     public LyricsPanel(Context context) {
         super(context);
-        setBackgroundColor(MusicTokens.playerSurface());
+        // ★ 歌词直接显示在页面背景上（用户反馈"不要歌词容器，直接背景色显歌词"）：
+        //   不设自身背景，由外层 coverWrap 在歌词页时铺 playerSurface，歌词"浮"在页面背景无容器感
         build();
     }
 
