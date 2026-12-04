@@ -727,9 +727,9 @@ public class MusicPlayerView extends FrameLayout {
             prevLine = miniText(12.5f, 0.40f);
             curLine = miniText(14f, 1f);
             nextLine = miniText(12.5f, 0.40f);
-            addView(prevLine, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f));
-            addView(curLine, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f));
-            addView(nextLine, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f));
+            addView(prevLine, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+            addView(curLine, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+            addView(nextLine, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
             prevLine.setText("");
             curLine.setText("暂无歌词");
             nextLine.setText("");
