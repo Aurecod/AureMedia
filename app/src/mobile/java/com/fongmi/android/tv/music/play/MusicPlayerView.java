@@ -58,6 +58,10 @@ public class MusicPlayerView extends FrameLayout {
     private boolean showingLyrics;
     private boolean dragging;
     private long dragPosition;
+    /** ★ 动态前景色（对齐栖弦 PlayerControlColor：从封面取色 HSL，浅色 lightness 0.23）。 */
+    private int inkColor = MusicTokens.playerInk();
+    private final java.util.List<android.widget.TextView> inkTexts = new java.util.ArrayList<>();
+    private final java.util.List<ImageView> inkIcons = new java.util.ArrayList<>();
 
     public MusicPlayerView(Context context, Control control) {
         super(context);
@@ -76,15 +80,10 @@ public class MusicPlayerView extends FrameLayout {
         if (artistText != null) artistText.setText(artist == null || artist.isEmpty() ? "未知歌手" : artist);
         if (cover != null) {
             cover.setCoverUrl(coverUrl);
-            boolean flowing = com.fongmi.android.tv.music.store.MusicSettings.get(context).flowingLight();
-            if (flowing) {
-                cover.onCoverLoaded = color -> {
-                    post(() -> applyFlowingBackground(color));
-                };
-            } else {
-                cover.onCoverLoaded = null;
-                setBackgroundColor(MusicTokens.playerSurface());
-            }
+        // ★ 背景对齐栖弦 ImmersiveBackground：始终从封面取主色做柔和渐变（非纯色）
+        cover.onCoverLoaded = color -> {
+            post(() -> applyFlowingBackground(color));
+        };
         }
     }
 
@@ -97,6 +96,56 @@ public class MusicPlayerView extends FrameLayout {
         setBackground(new android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
             new int[]{ top, bottom }));
+        // ★ 动态前景色（对齐栖弦 PlayerControlColor：封面 HSL 取色，saturation 0.35-0.75，lightness 0.23）
+        float[] hsl = rgbToHsl(r, g, b);
+        if (hsl[1] > 0.22f) {
+            float sat = Math.max(0.35f, Math.min(0.75f, hsl[1]));
+            int fg = hslToRgb(hsl[0], sat, 0.23f);
+            inkColor = 0xFF000000 | fg;
+            for (android.widget.TextView t : inkTexts) {
+                if (t != positionText && t != durationText) t.setTextColor(inkColor);
+            }
+            for (ImageView iv : inkIcons) iv.setColorFilter(inkColor);
+            if (lyricsPanel != null) lyricsPanel.setInkColor(inkColor);
+            if (seekBar != null) applyProgressInk(inkColor);
+        }
+    }
+
+    /** RGB(0-255) → HSL [h(0-1), s(0-1), l(0-1)]。 */
+    private float[] rgbToHsl(int r, int g, int b) {
+        float rf = r / 255f, gf = g / 255f, bf = b / 255f;
+        float max = Math.max(rf, Math.max(gf, bf)), min = Math.min(rf, Math.min(gf, bf));
+        float l = (max + min) / 2f;
+        float h, s;
+        if (max == min) { h = 0; s = 0; }
+        else {
+            float d = max - min;
+            s = l > 0.5f ? d / (2f - max - min) : d / (max + min);
+            if (max == rf) h = (gf - bf) / d + (gf < bf ? 6f : 0f);
+            else if (max == gf) h = (bf - rf) / d + 2f;
+            else h = (rf - gf) / d + 4f;
+            h /= 6f;
+        }
+        return new float[]{h, s, l};
+    }
+
+    /** HSL(0-1) → RGB 0xRRGGBB。 */
+    private int hslToRgb(float h, float s, float l) {
+        float q = l < 0.5f ? l * (1 + s) : l + s - l * s;
+        float p = 2 * l - q;
+        float r = hueToRgb(p, q, h + 1f / 3f);
+        float g = hueToRgb(p, q, h);
+        float b = hueToRgb(p, q, h - 1f / 3f);
+        return ((int)(r * 255) << 16) | ((int)(g * 255) << 8) | (int)(b * 255);
+    }
+
+    private float hueToRgb(float p, float q, float t) {
+        if (t < 0) t += 1f;
+        if (t > 1) t -= 1f;
+        if (t < 1f / 6f) return p + (q - p) * 6f * t;
+        if (t < 1f / 2f) return q;
+        if (t < 2f / 3f) return p + (q - p) * (2f / 3f - t) * 6f;
+        return p;
     }
 
     public void setProgress(long positionMs, long durationMs) {
@@ -173,6 +222,27 @@ public class MusicPlayerView extends FrameLayout {
 
     /** 车机/平板横向分栏布局（car_pad_mode）。左：封面+曲目信息；右：歌词+控制。 */
     /** ★ 车机界面大小（car_display_size）：0.85 紧凑 / 1.0 标准 / 1.25 更大。 */
+    /** ★ 进度条动态着色（对齐栖弦 activeTrack=ink / inactiveTrack=ink 22%）。 */
+    private void applyProgressInk(int ink) {
+        int inactive = (ink & 0x00FFFFFF) | 0x38000000;
+        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
+            bgTrack(inactive), bgTrack(ink)
+        });
+        ld.setId(0, android.R.id.background);
+        ld.setId(1, android.R.id.progress);
+        seekBar.setProgressDrawable(ld);
+    }
+
+    private android.graphics.drawable.Drawable bgTrack(int color) {
+        android.graphics.drawable.GradientDrawable sh = new android.graphics.drawable.GradientDrawable();
+        sh.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+        sh.setCornerRadius(dp(2));
+        sh.setColor(color);
+        return new android.graphics.drawable.ClipDrawable(sh,
+            android.graphics.drawable.ClipDrawable.HORIZONTAL,
+            android.graphics.drawable.ClipDrawable.HORIZONTAL);
+    }
+
     private void coverSize() {
         // 已内联到 buildCarRow/buildColumn 响应式封面，保留空壳避免破坏调用点
     }
@@ -245,6 +315,10 @@ public class MusicPlayerView extends FrameLayout {
         transport.setPadding(dp(16), dp(10), dp(16), 0);
         seekBar = new SeekBar(context);
         seekBar.setMax(1000);
+        // ★ 进度条对齐栖弦：4dp 轨道 + 无 thumb 圆点（纯进度段显示）
+        seekBar.setProgressDrawable(ResUtil.getDrawable(com.fongmi.android.tv.R.drawable.music_progress_track));
+        seekBar.setThumb(null);
+        seekBar.setPadding(0, dp(6), 0, dp(6));
         seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
@@ -265,8 +339,8 @@ public class MusicPlayerView extends FrameLayout {
 
         LinearLayout times = new LinearLayout(context);
         times.setOrientation(LinearLayout.HORIZONTAL);
-        positionText = text("0:00", 12, MusicTokens.withAlpha(MusicTokens.playerInk(), 0.60f));
-        durationText = text("0:00", 12, MusicTokens.withAlpha(MusicTokens.playerInk(), 0.60f));
+        positionText = text("0:00", 13, MusicTokens.playerMuted());
+        durationText = text("0:00", 13, MusicTokens.playerMuted());
         durationText.setGravity(Gravity.RIGHT);
         times.addView(positionText, new LinearLayout.LayoutParams(0,
             LayoutParams.WRAP_CONTENT, 1f));
@@ -292,7 +366,7 @@ public class MusicPlayerView extends FrameLayout {
         controls.addView(next);
         ImageView queue = icon(com.fongmi.android.tv.R.drawable.ic_audio_queue, MusicTokens.playerInk(), 25);
         queue.setOnClickListener(v -> control.onQueue());
-        controls.addView(queue);
+        controls.addView(queueWithBadge(queue));
         // ★ 宽屏：transport/controls 移到左列（封面下方），对齐栖弦 AlbumPage+TransportBar
         left.addView(transport);
         left.addView(controls);
@@ -312,20 +386,18 @@ public class MusicPlayerView extends FrameLayout {
         chrome.setOrientation(LinearLayout.HORIZONTAL);
         chrome.setGravity(Gravity.CENTER_VERTICAL);
         chrome.setPadding(dp(4), dp(12), dp(4), dp(4));
-        ImageView back = icon(com.fongmi.android.tv.R.drawable.ic_audio_close, MusicTokens.playerInk(), 30);
-        back.setOnClickListener(v -> control.onBack());
-        chrome.addView(back);
+        // ★ 栖弦紧凑顶部栏：标题左对齐 + 右 2 个圆形浅底按钮（睡眠/添加），无返回箭头
         titleText = text("", 17, MusicTokens.playerInk());
         titleText.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
             android.graphics.Typeface.NORMAL));
         chrome.addView(titleText, new LinearLayout.LayoutParams(0,
             LayoutParams.WRAP_CONTENT, 1f));
-        // 定时关闭按钮（timer 胶囊）
-        ImageView timer = icon(com.fongmi.android.tv.R.drawable.ic_audio_timer, MusicTokens.playerInk(), 22);
+        // 定时关闭按钮（圆形浅底）
+        ImageView timer = roundIcon(com.fongmi.android.tv.R.drawable.ic_audio_timer, 22);
         timer.setOnClickListener(v -> control.onSleepTimer());
         chrome.addView(timer);
-        // 封面操作菜单
-        ImageView menu = icon(com.fongmi.android.tv.R.drawable.ic_audio_more, MusicTokens.playerInk(), 24);
+        // 封面操作菜单（圆形浅底）
+        ImageView menu = roundIcon(com.fongmi.android.tv.R.drawable.ic_audio_more, 24);
         menu.setOnClickListener(v -> control.onCoverMenu());
         chrome.addView(menu);
         column.addView(chrome);
@@ -369,7 +441,10 @@ public class MusicPlayerView extends FrameLayout {
 
         seekBar = new SeekBar(context);
         seekBar.setMax(1000);
-        seekBar.setPadding(dp(0), 0, dp(0), 0);
+        // ★ 进度条对齐栖弦：4dp 轨道 + 无 thumb 圆点
+        seekBar.setProgressDrawable(ResUtil.getDrawable(com.fongmi.android.tv.R.drawable.music_progress_track));
+        seekBar.setThumb(null);
+        seekBar.setPadding(dp(0), dp(6), dp(0), dp(6));
         seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
@@ -395,11 +470,11 @@ public class MusicPlayerView extends FrameLayout {
         LinearLayout timeRow = new LinearLayout(context);
         timeRow.setOrientation(LinearLayout.HORIZONTAL);
         timeRow.setPadding(dp(4), 0, dp(4), dp(4));
-        positionText = text("0:00", 12, MusicTokens.playerMuted());
+        positionText = text("0:00", 13, MusicTokens.playerMuted());
         timeRow.addView(positionText);
         TextView spacer = new TextView(context);
         timeRow.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
-        durationText = text("0:00", 12, MusicTokens.playerMuted());
+        durationText = text("0:00", 13, MusicTokens.playerMuted());
         durationText.setGravity(Gravity.END);
         timeRow.addView(durationText);
         transport.addView(timeRow);
@@ -425,10 +500,56 @@ public class MusicPlayerView extends FrameLayout {
         controls.addView(next);
         ImageView queue = icon(com.fongmi.android.tv.R.drawable.ic_audio_queue, MusicTokens.playerInk(), 25);
         queue.setOnClickListener(v -> control.onQueue());
-        controls.addView(queue);
+        controls.addView(queueWithBadge(queue));
         transport.addView(controls);
 
         column.addView(transport);
+    }
+
+    /** ★ 圆形浅底图标按钮（对齐栖弦顶部栏：半透明白底圆形 + 前景色图标）。 */
+    private ImageView roundIcon(int res, int sizeDp) {
+        ImageView iv = new ImageView(context);
+        iv.setImageResource(res);
+        iv.setColorFilter(MusicTokens.playerInk());
+        iv.setScaleType(ImageView.ScaleType.CENTER);
+        int s = dp(40);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        bg.setColor(0x66FFFFFF);
+        iv.setBackground(bg);
+        iv.setPadding(dp(9), dp(9), dp(9), dp(9));
+        iv.setLayoutParams(new android.widget.LinearLayout.LayoutParams(s, s));
+        inkIcons.add(iv);
+        return iv;
+    }
+
+    /** ★ 播放列表按钮 + 数量角标（对齐栖弦 queueCount：白色数字在深色圆底右上角）。 */
+    private android.widget.FrameLayout queueWithBadge(ImageView queue) {
+        android.widget.FrameLayout wrap = new android.widget.FrameLayout(context);
+        wrap.addView(queue);
+        TextView badge = new TextView(context);
+        int qs = queueCount();
+        badge.setText(qs > 0 ? String.valueOf(qs) : "");
+        badge.setTextSize(10);
+        badge.setTextColor(0xFFFFFFFF);
+        badge.setGravity(Gravity.CENTER);
+        int bs = dp(16);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        bg.setColor(inkColor);
+        badge.setBackground(bg);
+        android.widget.FrameLayout.LayoutParams blp = new android.widget.FrameLayout.LayoutParams(bs, bs);
+        blp.gravity = Gravity.TOP | Gravity.END;
+        blp.topMargin = dp(6);
+        blp.rightMargin = dp(4);
+        wrap.addView(badge, blp);
+        return wrap;
+    }
+
+    private int queueCount() {
+        try {
+            return com.fongmi.android.tv.music.play.MusicPlayer.get().getQueue().size();
+        } catch (Throwable e) { return 0; }
     }
 
     private TextView text(String str, float sp, int color) {
@@ -436,6 +557,7 @@ public class MusicPlayerView extends FrameLayout {
         tv.setText(str);
         tv.setTextSize(sp);
         tv.setTextColor(color);
+        inkTexts.add(tv);
         return tv;
     }
 
@@ -447,6 +569,7 @@ public class MusicPlayerView extends FrameLayout {
         iv.setPadding(dp(16), dp(10), dp(16), dp(10));
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
         iv.setAdjustViewBounds(true);
+        inkIcons.add(iv);
         android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
             dp(sizeDp), dp(sizeDp));
         iv.setLayoutParams(lp);

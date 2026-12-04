@@ -32,11 +32,18 @@ public class LyricsPanel extends FrameLayout {
     private int currentIndex = -1;
     private boolean showTranslation = false;
     private OnSeek onSeek;
+    private int inkColor = MusicTokens.playerInk();
 
     public LyricsPanel(Context context) {
         super(context);
         setBackgroundColor(MusicTokens.playerSurface());
         build();
+    }
+
+    /** ★ 动态前景色（对齐栖弦：从封面取色，歌词当前行/其余行都随之）。 */
+    public void setInkColor(int color) {
+        this.inkColor = color;
+        if (currentIndex >= 0) highlight(currentIndex);
     }
 
     public void setOnSeek(OnSeek onSeek) { this.onSeek = onSeek; }
@@ -82,7 +89,7 @@ public class LyricsPanel extends FrameLayout {
             TextView tv = new TextView(getContext());
             tv.setText(line.text);
             tv.setTextSize(16f);
-            tv.setTextColor(MusicTokens.withAlpha(MusicTokens.playerInk(), 0.30f));
+            tv.setTextColor(MusicTokens.withAlpha(inkColor, 0.30f));
             tv.setGravity(Gravity.CENTER);
             tv.setPadding(ResUtil.dp2px(24), ResUtil.dp2px(8), ResUtil.dp2px(24), ResUtil.dp2px(8));
             tv.setLineSpacing(0f, 1.20f);
@@ -98,7 +105,7 @@ public class LyricsPanel extends FrameLayout {
                 TextView tr = new TextView(getContext());
                 tr.setText(line.translation);
                 tr.setTextSize(13f);
-                tr.setTextColor(MusicTokens.withAlpha(MusicTokens.playerInk(), 0.30f));
+                tr.setTextColor(MusicTokens.withAlpha(inkColor, 0.30f));
                 tr.setGravity(Gravity.CENTER);
                 tr.setPadding(ResUtil.dp2px(24), 0, ResUtil.dp2px(24), ResUtil.dp2px(8));
                 tr.setLineSpacing(0f, 1.30f);
@@ -118,11 +125,11 @@ public class LyricsPanel extends FrameLayout {
             TextView tv = lines.get(i);
             if (i == index) {
                 // 当前行：栖弦 ink 全彩 + 加粗（对齐 karaoke 高亮）
-                tv.setTextColor(MusicTokens.playerInk());
+                tv.setTextColor(inkColor);
                 tv.setTypeface(Typeface.create("sans-serif-medium", bold ? Typeface.BOLD : Typeface.NORMAL));
                 tv.setTextSize(size + 1f);
             } else {
-                tv.setTextColor(MusicTokens.withAlpha(MusicTokens.playerInk(), 0.30f));
+                tv.setTextColor(MusicTokens.withAlpha(inkColor, 0.30f));
                 tv.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
                 tv.setTextSize(size);
             }
