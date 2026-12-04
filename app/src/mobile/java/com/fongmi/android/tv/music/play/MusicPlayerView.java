@@ -54,6 +54,8 @@ public class MusicPlayerView extends FrameLayout {
     private LyricsPanel lyricsPanel;
     private ImageView playIcon;
     private ImageView modeIcon;
+    private TextView chromeTitle;
+    private MiniLyricsView miniLyrics;
     private boolean playing;
     private boolean showingLyrics;
     private boolean dragging;
@@ -77,6 +79,7 @@ public class MusicPlayerView extends FrameLayout {
 
     public void setTrack(String coverUrl, String title, String artist) {
         if (titleText != null) titleText.setText(title == null || title.isEmpty() ? "未知歌曲" : title);
+        if (chromeTitle != null) chromeTitle.setText(title == null || title.isEmpty() ? "未知歌曲" : title);
         if (artistText != null) artistText.setText(artist == null || artist.isEmpty() ? "未知歌手" : artist);
         if (cover != null) {
             cover.setCoverUrl(coverUrl);
@@ -107,6 +110,7 @@ public class MusicPlayerView extends FrameLayout {
             }
             for (ImageView iv : inkIcons) iv.setColorFilter(inkColor);
             if (lyricsPanel != null) lyricsPanel.setInkColor(inkColor);
+            if (miniLyrics != null) miniLyrics.setInkColor(inkColor);
             if (seekBar != null) applyProgressInk(inkColor);
         }
     }
@@ -150,6 +154,7 @@ public class MusicPlayerView extends FrameLayout {
 
     public void setProgress(long positionMs, long durationMs) {
         if (lyricsPanel != null) lyricsPanel.update(positionMs);
+        if (miniLyrics != null) miniLyrics.update(positionMs);
         if (dragging || durationMs <= 0) return;
         if (durationText != null) durationText.setText(format(durationMs));
         if (positionText != null) positionText.setText(format(positionMs));
@@ -169,6 +174,7 @@ public class MusicPlayerView extends FrameLayout {
     /** 设置歌词（播放页拉取后调用）。 */
     public void setLyric(com.fongmi.android.tv.music.model.LyricInfo lyric) {
         if (lyricsPanel != null) lyricsPanel.setLyric(lyric);
+        if (miniLyrics != null) miniLyrics.setLyric(lyric);
     }
 
     /** 切换封面/歌词视图。 */
@@ -238,8 +244,9 @@ public class MusicPlayerView extends FrameLayout {
         sh.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
         sh.setCornerRadius(dp(2));
         sh.setColor(color);
+        // ★ gravity 必须 START（从左到右），orientation 才是 HORIZONTAL；传 HORIZONTAL 会从中间往两边
         return new android.graphics.drawable.ClipDrawable(sh,
-            android.graphics.drawable.ClipDrawable.HORIZONTAL,
+            android.view.Gravity.START,
             android.graphics.drawable.ClipDrawable.HORIZONTAL);
     }
 
@@ -359,6 +366,7 @@ public class MusicPlayerView extends FrameLayout {
         prev.setOnClickListener(v -> control.onPrevious());
         controls.addView(prev);
         playIcon = icon(com.fongmi.android.tv.R.drawable.ic_audio_play, MusicTokens.playerInk(), 56);
+
         playIcon.setOnClickListener(v -> control.onTogglePlay());
         controls.addView(playIcon);
         ImageView next = icon(com.fongmi.android.tv.R.drawable.ic_audio_skip_next, MusicTokens.playerInk(), 38);
@@ -387,10 +395,10 @@ public class MusicPlayerView extends FrameLayout {
         chrome.setGravity(Gravity.CENTER_VERTICAL);
         chrome.setPadding(dp(4), dp(12), dp(4), dp(4));
         // ★ 栖弦紧凑顶部栏：标题左对齐 + 右 2 个圆形浅底按钮（睡眠/添加），无返回箭头
-        titleText = text("", 17, MusicTokens.playerInk());
-        titleText.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+        chromeTitle = text("", 17, MusicTokens.playerInk());
+        chromeTitle.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
             android.graphics.Typeface.NORMAL));
-        chrome.addView(titleText, new LinearLayout.LayoutParams(0,
+        chrome.addView(chromeTitle, new LinearLayout.LayoutParams(0,
             LayoutParams.WRAP_CONTENT, 1f));
         // 定时关闭按钮（圆形浅底）
         ImageView timer = roundIcon(com.fongmi.android.tv.R.drawable.ic_audio_timer, 22);
@@ -429,10 +437,26 @@ public class MusicPlayerView extends FrameLayout {
         meta.setOrientation(LinearLayout.VERTICAL);
         meta.setGravity(Gravity.CENTER);
         meta.setPadding(0, dp(16), 0, dp(10));
-        artistText = text("", 15, MusicTokens.withAlpha(MusicTokens.playerInk(), 0.80f));
+        // ★ 歌名在封面下（对齐截图：封面 → 歌名 → 迷你歌词 → 进度）
+        titleText = text("", 16, MusicTokens.playerInk());
+        titleText.setGravity(Gravity.CENTER);
+        titleText.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+            android.graphics.Typeface.NORMAL));
+        meta.addView(titleText);
+        artistText = text("", 14, MusicTokens.withAlpha(MusicTokens.playerInk(), 0.80f));
         artistText.setGravity(Gravity.CENTER);
         meta.addView(artistText);
         column.addView(meta);
+
+        // ★ 迷你歌词（对齐栖弦 MiniLyricsPanel：封面下 3 行，点击打开全屏歌词页）
+        miniLyrics = new MiniLyricsView(context);
+        miniLyrics.setInkColor(MusicTokens.playerInk());
+        miniLyrics.setOnClickListener(v -> {
+            if (lyricsPanel != null) lyricsPanel.setVisibility(VISIBLE);
+            showingLyrics = true;
+        });
+        column.addView(miniLyrics, new LinearLayout.LayoutParams(
+            LayoutParams.MATCH_PARENT, dp(84)));
 
         // TransportBar：进度 + 时间 + 控制行
         LinearLayout transport = new LinearLayout(context);
@@ -492,6 +516,7 @@ public class MusicPlayerView extends FrameLayout {
         controls.addView(prev);
         FrameLayout playWrap = new FrameLayout(context);
         playIcon = icon(com.fongmi.android.tv.R.drawable.ic_audio_play, MusicTokens.playerInk(), 56);
+
         playWrap.addView(playIcon);
         playWrap.setOnClickListener(v -> control.onTogglePlay());
         controls.addView(playWrap);
@@ -566,7 +591,6 @@ public class MusicPlayerView extends FrameLayout {
         ImageView iv = new ImageView(context);
         iv.setImageResource(res);
         iv.setColorFilter(color);
-        iv.setPadding(dp(16), dp(10), dp(16), dp(10));
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
         iv.setAdjustViewBounds(true);
         inkIcons.add(iv);
@@ -685,4 +709,76 @@ public class MusicPlayerView extends FrameLayout {
 
     /** 封面加载回调（flowing_light 取色用）。 */
     public interface OnCoverColor { void onColor(int color); }
+
+    /** 迷你歌词（对齐栖弦 MiniLyricsPanel：封面下 3 行，active 居中，点击打开全屏歌词页）。 */
+    class MiniLyricsView extends LinearLayout {
+        private com.fongmi.android.tv.music.model.LyricInfo lyric = new com.fongmi.android.tv.music.model.LyricInfo();
+        private int inkColor = 0xFF07111E;
+        private int currentIndex = -1;
+        private final TextView prevLine;
+        private final TextView curLine;
+        private final TextView nextLine;
+
+        MiniLyricsView(Context ctx) {
+            super(ctx);
+            setOrientation(VERTICAL);
+            setGravity(Gravity.CENTER);
+            setPadding(dp(24), dp(4), dp(24), dp(4));
+            prevLine = miniText(12.5f, 0.40f);
+            curLine = miniText(14f, 1f);
+            nextLine = miniText(12.5f, 0.40f);
+            addView(prevLine, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f));
+            addView(curLine, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f));
+            addView(nextLine, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f));
+            prevLine.setText("");
+            curLine.setText("暂无歌词");
+            nextLine.setText("");
+        }
+
+        private TextView miniText(float size, float alpha) {
+            TextView tv = new TextView(getContext());
+            tv.setTextSize(size);
+            tv.setTextColor(MusicTokens.withAlpha(inkColor, alpha));
+            tv.setGravity(Gravity.CENTER);
+            tv.setSingleLine(true);
+            tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            return tv;
+        }
+
+        void setInkColor(int color) {
+            this.inkColor = color;
+            applyColor();
+        }
+
+        private void applyColor() {
+            prevLine.setTextColor(MusicTokens.withAlpha(inkColor, 0.40f));
+            curLine.setTextColor(MusicTokens.withAlpha(inkColor, 1f));
+            nextLine.setTextColor(MusicTokens.withAlpha(inkColor, 0.40f));
+        }
+
+        void setLyric(com.fongmi.android.tv.music.model.LyricInfo lyric) {
+            this.lyric = lyric == null ? new com.fongmi.android.tv.music.model.LyricInfo() : lyric;
+            this.currentIndex = -1;
+            if (this.lyric.lines.isEmpty()) {
+                prevLine.setText("");
+                curLine.setText("暂无歌词");
+                nextLine.setText("");
+            }
+        }
+
+        void update(long positionMs) {
+            if (lyric == null || lyric.lines.isEmpty()) {
+                prevLine.setText("");
+                curLine.setText("暂无歌词");
+                nextLine.setText("");
+                return;
+            }
+            int index = lyric.lineAt(positionMs);
+            if (index == currentIndex) return;
+            currentIndex = index;
+            prevLine.setText(index - 1 >= 0 ? lyric.lines.get(index - 1).text : "");
+            curLine.setText(index >= 0 && index < lyric.lines.size() ? lyric.lines.get(index).text : "暂无歌词");
+            nextLine.setText(index + 1 < lyric.lines.size() ? lyric.lines.get(index + 1).text : "");
+        }
+    }
 }
