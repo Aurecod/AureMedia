@@ -142,10 +142,13 @@ public class MusicPlayerView extends FrameLayout {
             switch (ev.getActionMasked()) {
                 case android.view.MotionEvent.ACTION_DOWN:
                     downX[0] = ev.getX();
+                    // ★ 父容器不拦截本区域手势（对齐栖弦 PageView 左滑切页）
+                    if (view.getParent() != null) view.getParent().requestDisallowInterceptTouchEvent(true);
                     return true;
                 case android.view.MotionEvent.ACTION_MOVE:
                     return true;
                 case android.view.MotionEvent.ACTION_UP:
+                    if (view.getParent() != null) view.getParent().requestDisallowInterceptTouchEvent(false);
                     float dx = ev.getX() - downX[0];
                     if (Math.abs(dx) > slop * 2f) {
                         showLyrics(dx < 0); // 左滑→歌词
@@ -170,12 +173,9 @@ public class MusicPlayerView extends FrameLayout {
 
     /** 车机/平板横向分栏布局（car_pad_mode）。左：封面+曲目信息；右：歌词+控制。 */
     /** ★ 车机界面大小（car_display_size）：0.85 紧凑 / 1.0 标准 / 1.25 更大。 */
-    private int coverSize() {
-        float scale = com.fongmi.android.tv.music.store.MusicSettings.get(context).carDisplaySize();
-        if (scale <= 0) scale = 1.0f;
-        return Math.round(dp(320) * scale);
+    private void coverSize() {
+        // 已内联到 buildCarRow/buildColumn 响应式封面，保留空壳避免破坏调用点
     }
-
     private void buildCarRow() {
         setBackgroundColor(MusicTokens.playerSurface());
         LinearLayout row = new LinearLayout(context);
@@ -209,9 +209,14 @@ public class MusicPlayerView extends FrameLayout {
         coverWrap.setLayoutParams(new LinearLayout.LayoutParams(
             LayoutParams.MATCH_PARENT, 0, 1f));
         cover = new CoverView(context);
-        // ★ 车机界面大小（car_display_size）：0.85/1.0/1.25 缩放封面
-        int coverPx = coverSize();
-        FrameLayout.LayoutParams coverLp = new FrameLayout.LayoutParams(coverPx, coverPx,
+        // ★ 封面响应式（对齐栖弦 min(w×0.88, h×0.68) clamp(160, 400×1.12) × carDisplayScale）
+        float cScale = com.fongmi.android.tv.music.store.MusicSettings.get(context).carDisplaySize();
+        if (cScale <= 0) cScale = 1.0f;
+        android.util.DisplayMetrics cdm = getResources().getDisplayMetrics();
+        int wideCover = Math.min(
+            Math.round(cdm.widthPixels * 0.88f), Math.round(cdm.heightPixels * 0.68f));
+        wideCover = Math.max(160, Math.min(wideCover, Math.round(dp(400) * 1.12f * cScale)));
+        FrameLayout.LayoutParams coverLp = new FrameLayout.LayoutParams(wideCover, wideCover,
             Gravity.CENTER);
         coverWrap.addView(cover, coverLp);
         attachCoverSwipe(cover);
@@ -285,8 +290,12 @@ public class MusicPlayerView extends FrameLayout {
         ImageView next = icon(com.fongmi.android.tv.R.drawable.ic_audio_skip_next, MusicTokens.playerInk(), 38);
         next.setOnClickListener(v -> control.onNext());
         controls.addView(next);
-        right.addView(transport);
-        right.addView(controls);
+        ImageView queue = icon(com.fongmi.android.tv.R.drawable.ic_audio_queue, MusicTokens.playerInk(), 25);
+        queue.setOnClickListener(v -> control.onQueue());
+        controls.addView(queue);
+        // ★ 宽屏：transport/controls 移到左列（封面下方），对齐栖弦 AlbumPage+TransportBar
+        left.addView(transport);
+        left.addView(controls);
     }
 
     private void buildColumn() {
@@ -326,7 +335,12 @@ public class MusicPlayerView extends FrameLayout {
         coverWrap.setLayoutParams(new LinearLayout.LayoutParams(
             LayoutParams.MATCH_PARENT, 0, 1f));
         cover = new CoverView(context);
-        FrameLayout.LayoutParams coverLp = new FrameLayout.LayoutParams(dp(300), dp(300),
+        // ★ 封面响应式（对齐栖弦 min(w×0.86, h×0.62) clamp(160, 360×1.12)）
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        int compactCover = Math.min(
+            Math.round(dm.widthPixels * 0.86f), Math.round(dm.heightPixels * 0.62f));
+        compactCover = Math.max(160, Math.min(compactCover, Math.round(dp(360) * 1.12f)));
+        FrameLayout.LayoutParams coverLp = new FrameLayout.LayoutParams(compactCover, compactCover,
             Gravity.CENTER);
         coverWrap.addView(cover, coverLp);
         lyricsPanel = new LyricsPanel(context);
