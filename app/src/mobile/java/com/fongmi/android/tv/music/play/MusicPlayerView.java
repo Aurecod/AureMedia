@@ -15,6 +15,7 @@ import android.view.View;
 import android.view.animation.LinearInterpolator;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ImageView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
@@ -51,8 +52,8 @@ public class MusicPlayerView extends FrameLayout {
     private SeekBar seekBar;
     private CoverView cover;
     private LyricsPanel lyricsPanel;
-    private TextView playGlyph;
-    private TextView modeGlyph;
+    private ImageView playIcon;
+    private ImageView modeIcon;
     private boolean playing;
     private boolean showingLyrics;
     private boolean dragging;
@@ -82,7 +83,7 @@ public class MusicPlayerView extends FrameLayout {
                 };
             } else {
                 cover.onCoverLoaded = null;
-                setBackgroundColor(MusicTokens.SURFACE_LOWEST);
+                setBackgroundColor(MusicTokens.playerSurface());
             }
         }
     }
@@ -111,7 +112,9 @@ public class MusicPlayerView extends FrameLayout {
 
     public void setPlaying(boolean isPlaying) {
         this.playing = isPlaying;
-        if (playGlyph != null) playGlyph.setText(isPlaying ? "❚❚" : "▶");
+        if (playIcon != null) playIcon.setImageResource(isPlaying
+            ? com.fongmi.android.tv.R.drawable.ic_audio_pause
+            : com.fongmi.android.tv.R.drawable.ic_audio_play);
     }
 
     /** 设置歌词（播放页拉取后调用）。 */
@@ -157,11 +160,11 @@ public class MusicPlayerView extends FrameLayout {
 
     /** 更新播放模式图标（顺序/随机/单曲循环）。 */
     public void setMode(MusicPlayer.Mode mode) {
-        if (modeGlyph == null) return;
+        if (modeIcon == null) return;
         switch (mode) {
-            case SHUFFLE: modeGlyph.setText("⤨"); break;
-            case REPEAT_ONE: modeGlyph.setText("↻1"); break;
-            default: modeGlyph.setText("≣"); break;
+            case SHUFFLE: modeIcon.setImageResource(com.fongmi.android.tv.R.drawable.ic_audio_shuffle); break;
+            case REPEAT_ONE: modeIcon.setImageResource(com.fongmi.android.tv.R.drawable.ic_audio_repeat_one); break;
+            default: modeIcon.setImageResource(com.fongmi.android.tv.R.drawable.ic_audio_repeat); break;
         }
     }
 
@@ -174,7 +177,7 @@ public class MusicPlayerView extends FrameLayout {
     }
 
     private void buildCarRow() {
-        setBackgroundColor(MusicTokens.SURFACE_LOWEST);
+        setBackgroundColor(MusicTokens.playerSurface());
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setPadding(dp(16), dp(12), dp(16), dp(14));
@@ -192,8 +195,7 @@ public class MusicPlayerView extends FrameLayout {
         LinearLayout chrome = new LinearLayout(context);
         chrome.setOrientation(LinearLayout.HORIZONTAL);
         chrome.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back = text("‹", 30, MusicTokens.playerInk());
-        back.setPadding(dp(4), 0, dp(12), 0);
+        ImageView back = icon(com.fongmi.android.tv.R.drawable.ic_audio_close, MusicTokens.playerInk(), 30);
         back.setOnClickListener(v -> control.onBack());
         chrome.addView(back);
         titleText = text("", 20, MusicTokens.playerInk());
@@ -270,20 +272,17 @@ public class MusicPlayerView extends FrameLayout {
         controls.setOrientation(LinearLayout.HORIZONTAL);
         controls.setGravity(Gravity.CENTER);
         controls.setPadding(0, dp(10), 0, dp(4));
-        modeGlyph = text("≣", 22, MusicTokens.withAlpha(MusicTokens.playerInk(), 0.60f));
-        modeGlyph.setPadding(dp(18), dp(10), dp(18), dp(10));
-        modeGlyph.setOnClickListener(v -> control.onMode());
-        controls.addView(modeGlyph);
-        TextView prev = text("⏮", 28, MusicTokens.playerInk());
-        prev.setPadding(dp(16), dp(10), dp(16), dp(10));
+        // ★ 按钮改用矢量图标（对齐栖弦 Material 图标，替代 Unicode 字形）
+        modeIcon = icon(com.fongmi.android.tv.R.drawable.ic_audio_repeat, MusicTokens.playerInk(), 25);
+        modeIcon.setOnClickListener(v -> control.onMode());
+        controls.addView(modeIcon);
+        ImageView prev = icon(com.fongmi.android.tv.R.drawable.ic_audio_skip_previous, MusicTokens.playerInk(), 38);
         prev.setOnClickListener(v -> control.onPrevious());
         controls.addView(prev);
-        playGlyph = text("▶", 40, MusicTokens.playerInk());
-        playGlyph.setPadding(dp(18), dp(6), dp(18), dp(6));
-        playGlyph.setOnClickListener(v -> control.onTogglePlay());
-        controls.addView(playGlyph);
-        TextView next = text("⏭", 28, MusicTokens.playerInk());
-        next.setPadding(dp(16), dp(10), dp(16), dp(10));
+        playIcon = icon(com.fongmi.android.tv.R.drawable.ic_audio_play, MusicTokens.playerInk(), 56);
+        playIcon.setOnClickListener(v -> control.onTogglePlay());
+        controls.addView(playIcon);
+        ImageView next = icon(com.fongmi.android.tv.R.drawable.ic_audio_skip_next, MusicTokens.playerInk(), 38);
         next.setOnClickListener(v -> control.onNext());
         controls.addView(next);
         right.addView(transport);
@@ -291,7 +290,7 @@ public class MusicPlayerView extends FrameLayout {
     }
 
     private void buildColumn() {
-        setBackgroundColor(MusicTokens.SURFACE_LOWEST);
+        setBackgroundColor(MusicTokens.playerSurface());
 
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
@@ -304,8 +303,7 @@ public class MusicPlayerView extends FrameLayout {
         chrome.setOrientation(LinearLayout.HORIZONTAL);
         chrome.setGravity(Gravity.CENTER_VERTICAL);
         chrome.setPadding(dp(4), dp(12), dp(4), dp(4));
-        TextView back = text("‹", 30, MusicTokens.playerInk());
-        back.setPadding(dp(12), 0, dp(12), 0);
+        ImageView back = icon(com.fongmi.android.tv.R.drawable.ic_audio_close, MusicTokens.playerInk(), 30);
         back.setOnClickListener(v -> control.onBack());
         chrome.addView(back);
         titleText = text("", 17, MusicTokens.playerInk());
@@ -314,13 +312,11 @@ public class MusicPlayerView extends FrameLayout {
         chrome.addView(titleText, new LinearLayout.LayoutParams(0,
             LayoutParams.WRAP_CONTENT, 1f));
         // 定时关闭按钮（timer 胶囊）
-        TextView timer = text("⏱", 22, MusicTokens.playerInk());
-        timer.setPadding(dp(12), 0, dp(8), 0);
+        ImageView timer = icon(com.fongmi.android.tv.R.drawable.ic_audio_timer, MusicTokens.playerInk(), 22);
         timer.setOnClickListener(v -> control.onSleepTimer());
         chrome.addView(timer);
         // 封面操作菜单
-        TextView menu = text("⋮", 24, MusicTokens.playerInk());
-        menu.setPadding(dp(8), 0, dp(8), 0);
+        ImageView menu = icon(com.fongmi.android.tv.R.drawable.ic_audio_more, MusicTokens.playerInk(), 24);
         menu.setOnClickListener(v -> control.onCoverMenu());
         chrome.addView(menu);
         column.addView(chrome);
@@ -338,7 +334,8 @@ public class MusicPlayerView extends FrameLayout {
         lyricsPanel.setVisibility(GONE);
         coverWrap.addView(lyricsPanel, new LayoutParams(
             LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-        attachCoverSwipe(cover);
+        // ★ 手势挂 coverWrap（全屏）而非 cover（居中 300dp）：用户滑动封面页任意区域都切歌词
+        attachCoverSwipe(coverWrap);
         column.addView(coverWrap);
 
         // 专辑名 + 歌手
@@ -397,25 +394,22 @@ public class MusicPlayerView extends FrameLayout {
         controls.setOrientation(LinearLayout.HORIZONTAL);
         controls.setGravity(Gravity.CENTER);
         controls.setPadding(0, dp(10), 0, dp(10));
-        modeGlyph = text("≣", 20, MusicTokens.playerInk());
-        modeGlyph.setPadding(dp(10), 0, dp(10), 0);
-        modeGlyph.setOnClickListener(v -> control.onMode());
-        controls.addView(modeGlyph);        TextView prev = text("⏮", 30, MusicTokens.playerInk());
-        prev.setPadding(dp(14), 0, dp(14), 0);
+        // ★ 按钮改用矢量图标（对齐栖弦 Material 图标，替代 Unicode 字形）
+        modeIcon = icon(com.fongmi.android.tv.R.drawable.ic_audio_repeat, MusicTokens.playerInk(), 25);
+        modeIcon.setOnClickListener(v -> control.onMode());
+        controls.addView(modeIcon);
+        ImageView prev = icon(com.fongmi.android.tv.R.drawable.ic_audio_skip_previous, MusicTokens.playerInk(), 38);
         prev.setOnClickListener(v -> control.onPrevious());
         controls.addView(prev);
         FrameLayout playWrap = new FrameLayout(context);
-        playGlyph = text("▶", 52, MusicTokens.playerInk());
-        playGlyph.setPadding(dp(24), 0, dp(24), 0);
-        playWrap.addView(playGlyph);
+        playIcon = icon(com.fongmi.android.tv.R.drawable.ic_audio_play, MusicTokens.playerInk(), 56);
+        playWrap.addView(playIcon);
         playWrap.setOnClickListener(v -> control.onTogglePlay());
         controls.addView(playWrap);
-        TextView next = text("⏭", 30, MusicTokens.playerInk());
-        next.setPadding(dp(14), 0, dp(14), 0);
+        ImageView next = icon(com.fongmi.android.tv.R.drawable.ic_audio_skip_next, MusicTokens.playerInk(), 38);
         next.setOnClickListener(v -> control.onNext());
         controls.addView(next);
-        TextView queue = text("☰", 20, MusicTokens.playerInk());
-        queue.setPadding(dp(10), 0, dp(10), 0);
+        ImageView queue = icon(com.fongmi.android.tv.R.drawable.ic_audio_queue, MusicTokens.playerInk(), 25);
         queue.setOnClickListener(v -> control.onQueue());
         controls.addView(queue);
         transport.addView(controls);
@@ -429,6 +423,20 @@ public class MusicPlayerView extends FrameLayout {
         tv.setTextSize(sp);
         tv.setTextColor(color);
         return tv;
+    }
+
+    /** ★ 矢量图标按钮（对齐栖弦 Material 图标，替代 Unicode 字形）。 */
+    private ImageView icon(int res, int color, int sizeDp) {
+        ImageView iv = new ImageView(context);
+        iv.setImageResource(res);
+        iv.setColorFilter(color);
+        iv.setPadding(dp(16), dp(10), dp(16), dp(10));
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        iv.setAdjustViewBounds(true);
+        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
+            dp(sizeDp), dp(sizeDp));
+        iv.setLayoutParams(lp);
+        return iv;
     }
 
     private int dp(int v) {

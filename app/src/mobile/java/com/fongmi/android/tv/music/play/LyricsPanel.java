@@ -35,6 +35,7 @@ public class LyricsPanel extends FrameLayout {
 
     public LyricsPanel(Context context) {
         super(context);
+        setBackgroundColor(MusicTokens.playerSurface());
         build();
     }
 
