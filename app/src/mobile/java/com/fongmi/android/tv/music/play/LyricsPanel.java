@@ -136,14 +136,20 @@ public class LyricsPanel extends FrameLayout {
         for (int i = 0; i < lines.size(); i++) {
             TextView tv = lines.get(i);
             if (i == index) {
-                // 当前行：栖弦 ink 全彩 + 加粗（对齐 karaoke 高亮）
+                // 当前行：栖弦 ink 全彩 + 加粗 + 选中背景（playerInk 7.5% 圆角 22，对齐 karaoke 高亮）
                 tv.setTextColor(inkColor);
                 tv.setTypeface(Typeface.create("sans-serif-medium", bold ? Typeface.BOLD : Typeface.NORMAL));
                 tv.setTextSize(size + 1f);
+                android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+                bg.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+                bg.setCornerRadius(ResUtil.dp2px(22));
+                bg.setColor(MusicTokens.withAlpha(inkColor, 0.075f));
+                tv.setBackground(bg);
             } else {
                 tv.setTextColor(MusicTokens.withAlpha(inkColor, 0.30f));
                 tv.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
                 tv.setTextSize(size);
+                tv.setBackground(null);
             }
         }
         scrollTo(index);

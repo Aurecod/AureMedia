@@ -454,11 +454,11 @@ public class MusicPlayerView extends FrameLayout {
         attachCoverSwipe(coverWrap);
         column.addView(coverWrap);
 
-        // 专辑名 + 歌手
+        // 专辑名 + 歌手（★ 歌名整体上提：对齐栖弦 _compactAlbumContentLift=36px，padding 16→2dp）
         LinearLayout meta = new LinearLayout(context);
         meta.setOrientation(LinearLayout.VERTICAL);
         meta.setGravity(Gravity.CENTER);
-        meta.setPadding(0, dp(16), 0, dp(10));
+        meta.setPadding(0, dp(2), 0, dp(2));
         // ★ 歌名在封面下（对齐截图：封面 → 歌名 → 迷你歌词 → 进度）
         titleText = text("", 16, MusicTokens.playerInk());
         titleText.setGravity(Gravity.CENTER);
@@ -727,7 +727,17 @@ public class MusicPlayerView extends FrameLayout {
             canvas.rotate(angle, cx, cy);
             rect.set(cx - r, cy - r, cx + r, cy + r);
             if (coverBitmap != null) {
-                paint.setShader(new BitmapShader(coverBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+                // ★ 封面显示全（用户反馈"图片没显示不全"）：BitmapShader 默认按原始尺寸映射，
+                //   只显示左上角。用 Matrix 把 bitmap 缩放到圆形直径 2r 并居中。
+                android.graphics.BitmapShader shader = new android.graphics.BitmapShader(
+                    coverBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                float bw = coverBitmap.getWidth(), bh = coverBitmap.getHeight();
+                float scale = (2f * r) / Math.max(bw, bh);
+                android.graphics.Matrix mx = new android.graphics.Matrix();
+                mx.setScale(scale, scale);
+                mx.postTranslate(cx - bw * scale / 2f, cy - bh * scale / 2f);
+                shader.setLocalMatrix(mx);
+                paint.setShader(shader);
                 canvas.drawCircle(cx, cy, r, paint);
                 paint.setShader(null);
                 paint.setColor(0x22000000);
@@ -765,10 +775,11 @@ public class MusicPlayerView extends FrameLayout {
             super(ctx);
             setOrientation(VERTICAL);
             setGravity(Gravity.CENTER);
-            setPadding(dp(24), dp(4), dp(24), dp(4));
-            prevLine = miniText(12.5f, 0.40f);
-            curLine = miniText(14f, 1f);
-            nextLine = miniText(12.5f, 0.40f);
+            // ★ 歌词行加宽（用户"不够就加宽"）：左右 padding 24→8dp，让每行显示全
+            setPadding(dp(8), dp(4), dp(8), dp(4));
+            prevLine = miniText(12f, 0.40f);
+            curLine = miniText(13f, 1f);
+            nextLine = miniText(12f, 0.40f);
             addView(prevLine, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
             addView(curLine, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
             addView(nextLine, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -782,14 +793,14 @@ public class MusicPlayerView extends FrameLayout {
             tv.setTextSize(size);
             tv.setTextColor(MusicTokens.withAlpha(inkColor, alpha));
             tv.setGravity(Gravity.CENTER);
-            // ★ 允许 2 行：歌词可能过长，空态还要显示失败原因（对齐栖弦空态提示）
-            tv.setMaxLines(2);
+            // ★ 每行单行显示全、不拆两行（用户反馈）；极长行用省略号兜底
+            tv.setSingleLine(true);
             tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
             return tv;
         }
 
         private String emptyText() {
-            return errorMsg == null || errorMsg.trim().isEmpty() ? "暂无歌词" : "暂无歌词\n" + errorMsg;
+            return errorMsg == null || errorMsg.trim().isEmpty() ? "暂无歌词" : "暂无歌词 · " + errorMsg;
         }
 
         void setLyricError(String message) {
