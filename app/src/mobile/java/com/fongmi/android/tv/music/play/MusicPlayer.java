@@ -38,7 +38,7 @@ import java.util.Map;
  */
 public final class MusicPlayer {
 
-    public enum Mode { SEQUENCE, SHUFFLE, REPEAT_ONE }
+    public enum Mode { SEQUENCE, SHUFFLE, REPEAT_ONE, REPEAT_ALL }
 
     public interface Listener {
         void onPosition(long positionMs, long durationMs);
@@ -387,11 +387,12 @@ public final class MusicPlayer {
         return mode;
     }
 
-    /** 循环切换播放模式：顺序 → 随机 → 单曲循环 → 顺序。 */
+    /** 循环切换播放模式：顺序 → 随机 → 单曲循环 → 全部循环 → 顺序。 */
     public Mode cycleMode() {
         switch (mode) {
             case SEQUENCE: mode = Mode.SHUFFLE; break;
             case SHUFFLE: mode = Mode.REPEAT_ONE; break;
+            case REPEAT_ONE: mode = Mode.REPEAT_ALL; break;
             default: mode = Mode.SEQUENCE; break;
         }
         for (Listener l : listeners) l.onModeChanged(mode);
@@ -412,6 +413,8 @@ public final class MusicPlayer {
             return r;
         }
         int next = queueIndex + 1;
+        // ★ REPEAT_ALL（全部循环）：播完列表循环回开头；SEQUENCE（顺序）：播完列表停止（-1）
+        if (mode == Mode.REPEAT_ALL) return next < queue.size() ? next : 0;
         return next < queue.size() ? next : -1;
     }
 
@@ -420,7 +423,9 @@ public final class MusicPlayer {
         if (queue.isEmpty() || queueIndex < 0) return -1;
         if (mode == Mode.REPEAT_ONE) return queueIndex;
         int prev = queueIndex - 1;
-        return prev >= 0 ? prev : -1;
+        // ★ REPEAT_ALL（全部循环）：向前越过列表头则回到末尾
+        if (prev < 0) return mode == Mode.REPEAT_ALL ? queue.size() - 1 : -1;
+        return prev;
     }
 
     public void play(String url, Map<String, String> headers, String title, String artist) {

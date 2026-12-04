@@ -57,6 +57,8 @@ public class MusicPlayerView extends FrameLayout {
     private TextView chromeTitle;
     private MiniLyricsView miniLyrics;
     private android.graphics.drawable.GradientDrawable badgeBg;
+    private View metaRow;
+    private View transportRow;
     private boolean playing;
     private boolean showingLyrics;
     private boolean dragging;
@@ -190,11 +192,20 @@ public class MusicPlayerView extends FrameLayout {
         showLyrics(!showingLyrics);
     }
 
-    /** ★ 歌词页显隐（对齐栖弦紧凑布局 PageView：封面页 ⇄ 歌词页）。 */
+    /** ★ 歌词页显隐（对齐栖弦紧凑布局 PageView：封面页 ⇄ 歌词页）。
+     *  切到歌词页时隐藏封面下三行迷你歌词/歌名/进度控制，让歌词面板覆盖整个下方；
+     *  歌词页背景铺 playerSurface（米白），与深色歌词文字对比鲜明（用户反馈"快看不见"）。 */
     private void showLyrics(boolean show) {
         showingLyrics = show;
         if (cover != null) cover.setVisibility(show ? GONE : VISIBLE);
-        if (lyricsPanel != null) lyricsPanel.setVisibility(show ? VISIBLE : GONE);
+        if (lyricsPanel != null) {
+            lyricsPanel.setVisibility(show ? VISIBLE : GONE);
+            // 歌词页铺不透明 playerSurface 背景，避免渐变背景与歌词同色系看不清
+            lyricsPanel.setBackgroundColor(show ? MusicTokens.playerSurface() : android.graphics.Color.TRANSPARENT);
+        }
+        if (miniLyrics != null) miniLyrics.setVisibility(show ? GONE : VISIBLE);
+        if (metaRow != null) metaRow.setVisibility(show ? GONE : VISIBLE);
+        if (transportRow != null) transportRow.setVisibility(show ? GONE : VISIBLE);
     }
 
     /** ★ 封面手势：左滑→歌词页，右滑→封面页，轻点→封面操作菜单。 */
@@ -224,13 +235,14 @@ public class MusicPlayerView extends FrameLayout {
         });
     }
 
-    /** 更新播放模式图标（顺序/随机/单曲循环）。 */
+    /** 更新播放模式图标（顺序/随机/单曲循环/全部循环，对齐栖弦：顺序=列表图标）。 */
     public void setMode(MusicPlayer.Mode mode) {
         if (modeIcon == null) return;
         switch (mode) {
             case SHUFFLE: modeIcon.setImageResource(com.fongmi.android.tv.R.drawable.ic_audio_shuffle); break;
             case REPEAT_ONE: modeIcon.setImageResource(com.fongmi.android.tv.R.drawable.ic_audio_repeat_one); break;
-            default: modeIcon.setImageResource(com.fongmi.android.tv.R.drawable.ic_audio_repeat); break;
+            case REPEAT_ALL: modeIcon.setImageResource(com.fongmi.android.tv.R.drawable.ic_audio_repeat); break;
+            default: modeIcon.setImageResource(com.fongmi.android.tv.R.drawable.ic_audio_list); break;
         }
     }
 
@@ -366,6 +378,8 @@ public class MusicPlayerView extends FrameLayout {
         controls.setOrientation(LinearLayout.HORIZONTAL);
         controls.setGravity(Gravity.CENTER);
         controls.setPadding(0, dp(10), 0, dp(4));
+        // ★ 角标溢出到控件区之外时不被裁剪
+        controls.setClipChildren(false);
         // ★ 按钮改用矢量图标（对齐栖弦 Material 图标，替代 Unicode 字形）
         modeIcon = icon(com.fongmi.android.tv.R.drawable.ic_audio_repeat, MusicTokens.playerInk(), 25);
         modeIcon.setOnClickListener(v -> control.onMode());
@@ -454,6 +468,7 @@ public class MusicPlayerView extends FrameLayout {
         artistText = text("", 14, MusicTokens.withAlpha(MusicTokens.playerInk(), 0.80f));
         artistText.setGravity(Gravity.CENTER);
         meta.addView(artistText);
+        metaRow = meta;
         column.addView(meta);
 
         // ★ 迷你歌词（对齐栖弦 MiniLyricsPanel：封面下 3 行，点击打开全屏歌词页）
@@ -515,6 +530,8 @@ public class MusicPlayerView extends FrameLayout {
         controls.setOrientation(LinearLayout.HORIZONTAL);
         controls.setGravity(Gravity.CENTER);
         controls.setPadding(0, dp(10), 0, dp(10));
+        // ★ 角标溢出到控件区之外时不被裁剪（queueWithBadge 角标在图标右上角外侧）
+        controls.setClipChildren(false);
         // ★ 按钮改用矢量图标（对齐栖弦 Material 图标，替代 Unicode 字形）
         modeIcon = icon(com.fongmi.android.tv.R.drawable.ic_audio_repeat, MusicTokens.playerInk(), 25);
         modeIcon.setOnClickListener(v -> control.onMode());
@@ -536,6 +553,7 @@ public class MusicPlayerView extends FrameLayout {
         controls.addView(queueWithBadge(queue));
         transport.addView(controls);
 
+        transportRow = transport;
         column.addView(transport);
     }
 
@@ -565,26 +583,31 @@ public class MusicPlayerView extends FrameLayout {
         TextView badge = new TextView(context);
         int qs = queueCount();
         badge.setText(qs > 0 ? String.valueOf(qs) : "");
-        badge.setTextSize(10);
+        badge.setTextSize(9);
         badge.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
             android.graphics.Typeface.BOLD));
         badge.setTextColor(MusicTokens.playerSurface());
         badge.setGravity(Gravity.CENTER);
         badge.setIncludeFontPadding(false);
         badge.setVisibility(qs > 0 ? VISIBLE : INVISIBLE);
-        int bs = dp(16);
+        // ★ 胶囊形角标：宽度随数字自适应，两位/三位数也能完整显示（用户反馈"数字显示不全"）
+        badge.setMinWidth(dp(16));
+        badge.setMinHeight(dp(14));
+        badge.setPadding(dp(5), 0, dp(5), 0);
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        bg.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+        bg.setCornerRadius(dp(7));
         bg.setColor(inkColor);
-        // ★ 背景色描边：与同色图标挖空分隔，数字圆圈清晰可辨（dp() 只收 int，故用 1dp）
+        // ★ 背景色描边：与同色图标挖空分隔，数字清晰可辨（dp() 只收 int，故用 1dp）
         bg.setStroke(dp(1), MusicTokens.playerSurface());
         badge.setBackground(bg);
         badgeBg = bg;
-        android.widget.FrameLayout.LayoutParams blp = new android.widget.FrameLayout.LayoutParams(bs, bs);
+        android.widget.FrameLayout.LayoutParams blp = new android.widget.FrameLayout.LayoutParams(
+            android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, dp(14));
         blp.gravity = Gravity.TOP | Gravity.END;
         // ★ 角标压在图标右上角外侧（负 margin 溢出），不再与图标糊在一起
-        blp.topMargin = -dp(6);
-        blp.rightMargin = -dp(5);
+        blp.topMargin = -dp(5);
+        blp.rightMargin = -dp(4);
         wrap.addView(badge, blp);
         return wrap;
     }
