@@ -157,9 +157,14 @@ public class LyricsPanel extends FrameLayout {
 
     private void scrollTo(int index) {
         if (index < 0 || index >= lines.size()) return;
-        TextView target = lines.get(index);
-        // ★ 锚点 0.42：当前行位于视口 42% 高度（对齐 _kLyricScrollAnchor），略偏上。
-        int targetY = (int) (target.getY() + target.getHeight() / 2f - getHeight() * 0.42f);
-        container.animate().translationY(-targetY).setDuration(300).start();
+        // ★ 进入歌词页瞬间容器可能尚未布局（GONE→VISIBLE），getY/getHeight 为 0 会算错位，
+        //   像"调到最后一首"。post 延迟到布局完成后，再锚定当前行到视口 42%。
+        post(() -> {
+            if (index < 0 || index >= lines.size()) return;
+            TextView target = lines.get(index);
+            if (target == null) return;
+            int targetY = (int) (target.getY() + target.getHeight() / 2f - getHeight() * 0.42f);
+            container.animate().translationY(-targetY).setDuration(300).start();
+        });
     }
 }

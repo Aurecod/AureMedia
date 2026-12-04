@@ -100,7 +100,13 @@ public class MusicPlayActivity extends BaseActivity {
         mBinding.root.addView(playerView, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         if (player.hasTrack()) {
-            playerView.setTrack("正在播放", "歌曲");
+            // ★ 初次进入用当前真实音乐（含封面）：否则背景渐变不加载，下一曲才正常（用户反馈）
+            com.fongmi.android.tv.music.model.MusicInfo cur = player.getCurrentMusic();
+            String pic = (cur != null && cur.meta != null && cur.meta.picUrl != null)
+                ? cur.meta.picUrl : null;
+            String title = cur != null ? cur.name : "正在播放";
+            String artist = cur != null ? cur.singer : "歌曲";
+            playerView.setTrack(pic, title, artist);
             playerView.setProgress(player.getPosition(), player.getDuration());
             playerView.setPlaying(player.isPlaying());
             loadLyric();

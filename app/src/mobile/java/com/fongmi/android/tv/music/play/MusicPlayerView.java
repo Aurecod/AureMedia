@@ -59,6 +59,7 @@ public class MusicPlayerView extends FrameLayout {
     private android.graphics.drawable.GradientDrawable badgeBg;
     private View metaRow;
     private View transportRow;
+    private View chromeRow;
     private boolean playing;
     private boolean showingLyrics;
     private boolean dragging;
@@ -203,6 +204,9 @@ public class MusicPlayerView extends FrameLayout {
             // 歌词页铺不透明 playerSurface 背景，避免渐变背景与歌词同色系看不清
             lyricsPanel.setBackgroundColor(show ? MusicTokens.playerSurface() : android.graphics.Color.TRANSPARENT);
         }
+        // ★ 歌词页顶部栏背景统一为 playerSurface（用户反馈"歌词容器背景跟框外不是一个色"）
+        if (chromeRow != null) chromeRow.setBackgroundColor(show
+            ? MusicTokens.playerSurface() : android.graphics.Color.TRANSPARENT);
         if (miniLyrics != null) miniLyrics.setVisibility(show ? GONE : VISIBLE);
         if (metaRow != null) metaRow.setVisibility(show ? GONE : VISIBLE);
         if (transportRow != null) transportRow.setVisibility(show ? GONE : VISIBLE);
@@ -430,6 +434,7 @@ public class MusicPlayerView extends FrameLayout {
         ImageView menu = roundIcon(com.fongmi.android.tv.R.drawable.ic_audio_more, 24);
         menu.setOnClickListener(v -> control.onCoverMenu());
         chrome.addView(menu);
+        chromeRow = chrome;
         column.addView(chrome);
 
         // 封面区（权重 1）—— 封面 + 歌词面板（左滑切歌词页，点击弹封面菜单）
@@ -442,8 +447,9 @@ public class MusicPlayerView extends FrameLayout {
         int compactCover = Math.min(
             Math.round(dm.widthPixels * 0.86f), Math.round(dm.heightPixels * 0.62f));
         compactCover = Math.max(160, Math.min(compactCover, Math.round(dp(360) * 1.12f)));
+        // ★ 封面贴近下方歌词（用户反馈"封面跟下面歌词间隔好大一块空"）：BOTTOM 而非居中
         FrameLayout.LayoutParams coverLp = new FrameLayout.LayoutParams(compactCover, compactCover,
-            Gravity.CENTER);
+            Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         coverWrap.addView(cover, coverLp);
         lyricsPanel = new LyricsPanel(context);
         lyricsPanel.setOnSeek(pos -> control.onSeek(pos));
