@@ -475,8 +475,8 @@ public class MusicPlayerView extends FrameLayout {
         miniLyrics = new MiniLyricsView(context);
         miniLyrics.setInkColor(MusicTokens.playerInk());
         miniLyrics.setOnClickListener(v -> {
-            if (lyricsPanel != null) lyricsPanel.setVisibility(VISIBLE);
-            showingLyrics = true;
+            // ★ 走 showLyrics(true)：进入歌词页时隐藏迷你歌词/歌名/进度控制（用户反馈"歌词页不应再有迷你歌词"）
+            showLyrics(true);
         });
         column.addView(miniLyrics, new LinearLayout.LayoutParams(
             LayoutParams.MATCH_PARENT, dp(84)));
