@@ -46,7 +46,11 @@ public class MusicMeta {
         meta.albumId = json == null ? null : json.get("albumId");
         meta.hash = json == null ? null : str(json.get("hash"));
         meta.strMediaMid = json == null ? null : str(json.get("strMediaMid"));
-        meta.metaId = json == null ? null : json.get("metaId");
+        // ★ metaId 键名对齐栖弦：优先 "id"（MusicMeta.fromJson 用 json['id']，
+        //   见 cyshine lib/core/models/music_info.dart:68），回退 "metaId"。
+        //   音源脚本回传 id 时旧实现读 metaId 恒为 null → 「无法获取歌曲ID」家族。
+        meta.metaId = json == null ? null
+            : json.containsKey("id") ? json.get("id") : json.get("metaId");
         meta.albumMid = json == null ? null : str(json.get("albumMid"));
         meta.copyrightId = json == null ? null : str(json.get("copyrightId"));
         meta.lrcUrl = json == null ? null : str(json.get("lrcUrl"));

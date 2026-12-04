@@ -69,7 +69,8 @@ public class MusicPlayActivity extends BaseActivity {
             public void onTrack(String title, String artist) {
                 MusicInfo m = player.getCurrentMusic();
                 String pic = (m != null && m.meta != null && m.meta.picUrl != null) ? m.meta.picUrl : null;
-                playerView.setTrack(pic, title, artist);
+                String album = (m != null && m.meta != null) ? m.meta.albumName : null;
+                playerView.setTrack(pic, title, artist, album);
                 loadLyric();
             }
             @Override
@@ -106,7 +107,8 @@ public class MusicPlayActivity extends BaseActivity {
                 ? cur.meta.picUrl : null;
             String title = cur != null ? cur.name : "正在播放";
             String artist = cur != null ? cur.singer : "歌曲";
-            playerView.setTrack(pic, title, artist);
+            String album = (cur != null && cur.meta != null) ? cur.meta.albumName : null;
+            playerView.setTrack(pic, title, artist, album);
             playerView.setProgress(player.getPosition(), player.getDuration());
             playerView.setPlaying(player.isPlaying());
             loadLyric();
@@ -121,7 +123,8 @@ public class MusicPlayActivity extends BaseActivity {
         player.setQueueIndex(index);
         MusicPlayback.play(this, music, () -> {
             String pic = (music.meta != null && music.meta.picUrl != null) ? music.meta.picUrl : null;
-            playerView.setTrack(pic, music.name, music.singer);
+            String album = music.meta != null ? music.meta.albumName : null;
+            playerView.setTrack(pic, music.name, music.singer, album);
             loadLyric();
         });
     }

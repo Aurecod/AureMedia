@@ -46,7 +46,10 @@ public class MusicPlayerView extends FrameLayout {
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private TextView titleText;
-    private TextView artistText;
+    /** ★ 封面下专辑名（对齐栖弦 _AlbumMetadata，15sp w500 muted78%）。 */
+    private TextView albumText;
+    /** ★ 顶部栏歌手副题（对齐栖弦 top_chrome_row.dart:70-80，13sp w400 muted78%）。 */
+    private TextView chromeArtist;
     private TextView positionText;
     private TextView durationText;
     private SeekBar seekBar;
@@ -83,9 +86,16 @@ public class MusicPlayerView extends FrameLayout {
     }
 
     public void setTrack(String coverUrl, String title, String artist) {
+        setTrack(coverUrl, title, artist, null);
+    }
+
+    /** ★ album 非空时写入封面下专辑名（对齐栖弦 _AlbumMetadata「未知专辑」兜底）。 */
+    public void setTrack(String coverUrl, String title, String artist, String album) {
         if (titleText != null) titleText.setText(title == null || title.isEmpty() ? "未知歌曲" : title);
         if (chromeTitle != null) chromeTitle.setText(title == null || title.isEmpty() ? "未知歌曲" : title);
-        if (artistText != null) artistText.setText(artist == null || artist.isEmpty() ? "未知歌手" : artist);
+        if (chromeArtist != null) chromeArtist.setText(artist == null || artist.isEmpty() ? "未知歌手" : artist);
+        if (albumText != null) albumText.setText(
+            album == null || album.trim().isEmpty() ? "未知专辑" : album.trim());
         if (cover != null) {
             cover.setCoverUrl(coverUrl);
         // ★ 背景对齐栖弦 ImmersiveBackground：始终从封面取主色做柔和渐变（非纯色）
@@ -240,13 +250,12 @@ public class MusicPlayerView extends FrameLayout {
         });
     }
 
-    /** 更新播放模式图标（顺序/随机/单曲循环/全部循环，对齐栖弦：顺序=列表图标）。 */
+    /** 更新播放模式图标（顺序/随机/单曲循环，对齐栖弦：顺序=列表图标 format_list_numbered）。 */
     public void setMode(MusicPlayer.Mode mode) {
         if (modeIcon == null) return;
         switch (mode) {
             case SHUFFLE: modeIcon.setImageResource(com.fongmi.android.tv.R.drawable.ic_audio_shuffle); break;
             case REPEAT_ONE: modeIcon.setImageResource(com.fongmi.android.tv.R.drawable.ic_audio_repeat_one); break;
-            case REPEAT_ALL: modeIcon.setImageResource(com.fongmi.android.tv.R.drawable.ic_audio_repeat); break;
             default: modeIcon.setImageResource(com.fongmi.android.tv.R.drawable.ic_audio_list); break;
         }
     }
@@ -300,10 +309,23 @@ public class MusicPlayerView extends FrameLayout {
         ImageView back = icon(com.fongmi.android.tv.R.drawable.ic_audio_close, MusicTokens.playerInk(), 30);
         back.setOnClickListener(v -> control.onBack());
         chrome.addView(back);
+        // ★ 车机顶部栏同样歌名 + 歌手副题（对齐栖弦 wide 模式 top_chrome_row）
+        LinearLayout carTitles = new LinearLayout(context);
+        carTitles.setOrientation(LinearLayout.VERTICAL);
         titleText = text("", 20, MusicTokens.playerInk());
         titleText.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
             android.graphics.Typeface.NORMAL));
-        chrome.addView(titleText, new LinearLayout.LayoutParams(0,
+        titleText.setSingleLine(true);
+        titleText.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        carTitles.addView(titleText, new LinearLayout.LayoutParams(
+            LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+        chromeArtist = text("", 13,
+            MusicTokens.withAlpha(MusicTokens.playerMuted(), 0.78f));
+        chromeArtist.setSingleLine(true);
+        chromeArtist.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        carTitles.addView(chromeArtist, new LinearLayout.LayoutParams(
+            LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+        chrome.addView(carTitles, new LinearLayout.LayoutParams(0,
             LayoutParams.WRAP_CONTENT, 1f));
         left.addView(chrome);
 
@@ -324,10 +346,13 @@ public class MusicPlayerView extends FrameLayout {
         attachCoverSwipe(cover);
         left.addView(coverWrap);
 
-        artistText = text("", 16, MusicTokens.withAlpha(MusicTokens.playerInk(), 0.80f));
-        artistText.setGravity(Gravity.CENTER);
-        artistText.setPadding(0, dp(14), 0, dp(6));
-        left.addView(artistText);
+        // ★ 车机布局封面下也放专辑名（对齐栖弦 wide 模式 _AlbumMetadata）
+        albumText = text("", 15, MusicTokens.withAlpha(MusicTokens.playerMuted(), 0.78f));
+        albumText.setGravity(Gravity.CENTER);
+        albumText.setSingleLine(true);
+        albumText.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        albumText.setPadding(0, dp(14), 0, dp(6));
+        left.addView(albumText);
 
         // 右列：歌词 + 控制
         LinearLayout right = new LinearLayout(context);
@@ -386,7 +411,7 @@ public class MusicPlayerView extends FrameLayout {
         // ★ 角标溢出到控件区之外时不被裁剪
         controls.setClipChildren(false);
         // ★ 按钮改用矢量图标（对齐栖弦 Material 图标，替代 Unicode 字形）
-        modeIcon = icon(com.fongmi.android.tv.R.drawable.ic_audio_repeat, MusicTokens.playerInk(), 25);
+        modeIcon = icon(com.fongmi.android.tv.R.drawable.ic_audio_list, MusicTokens.playerInk(), 25);
         modeIcon.setOnClickListener(v -> control.onMode());
         controls.addView(modeIcon);
         ImageView prev = icon(com.fongmi.android.tv.R.drawable.ic_audio_skip_previous, MusicTokens.playerInk(), 38);
@@ -421,11 +446,28 @@ public class MusicPlayerView extends FrameLayout {
         chrome.setOrientation(LinearLayout.HORIZONTAL);
         chrome.setGravity(Gravity.CENTER_VERTICAL);
         chrome.setPadding(dp(4), dp(12), dp(4), dp(4));
-        // ★ 栖弦紧凑顶部栏：标题左对齐 + 右 2 个圆形浅底按钮（睡眠/添加），无返回箭头
-        chromeTitle = text("", 17, MusicTokens.playerInk());
+        // ★ 栖弦紧凑顶部栏（top_chrome_row.dart:32-90）：左侧歌名 18sp w500 + 歌手 13sp w400 muted78%
+        //   两行，右侧 2 个圆形浅底按钮（睡眠/更多），无返回箭头。
+        LinearLayout chromeTitles = new LinearLayout(context);
+        chromeTitles.setOrientation(LinearLayout.VERTICAL);
+        chromeTitle = text("", 18, MusicTokens.playerInk());
         chromeTitle.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
             android.graphics.Typeface.NORMAL));
-        chrome.addView(chromeTitle, new LinearLayout.LayoutParams(0,
+        chromeTitle.setSingleLine(true);
+        chromeTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        chromeTitle.setLineSpacing(0f, 1.05f);
+        chromeTitles.addView(chromeTitle, new LinearLayout.LayoutParams(
+            LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+        chromeArtist = text("", 13,
+            MusicTokens.withAlpha(MusicTokens.playerMuted(), 0.78f));
+        chromeArtist.setTypeface(android.graphics.Typeface.create("sans-serif",
+            Typeface.NORMAL));
+        chromeArtist.setSingleLine(true);
+        chromeArtist.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        chromeArtist.setLineSpacing(0f, 1.05f);
+        chromeTitles.addView(chromeArtist, new LinearLayout.LayoutParams(
+            LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+        chrome.addView(chromeTitles, new LinearLayout.LayoutParams(0,
             LayoutParams.WRAP_CONTENT, 1f));
         // 定时关闭按钮（圆形浅底）
         ImageView timer = roundIcon(com.fongmi.android.tv.R.drawable.ic_audio_timer, 22);
@@ -461,23 +503,21 @@ public class MusicPlayerView extends FrameLayout {
         attachCoverSwipe(coverWrap);
         column.addView(coverWrap);
 
-        // 专辑名 + 歌手（★ 歌名整体上提：对齐栖弦 _compactAlbumContentLift=36px，padding 16→2dp）
+        // ★ 封面下只有专辑名（对齐栖弦 album_cluster.dart:217-241 _AlbumMetadata）：
+        //   歌名/歌手已移到顶部栏（见 chromeTitles），此处不再重复。
         LinearLayout meta = new LinearLayout(context);
         meta.setOrientation(LinearLayout.VERTICAL);
         meta.setGravity(Gravity.CENTER);
         meta.setPadding(0, dp(2), 0, dp(2));
-        // ★ 歌名在封面下（对齐截图：封面 → 歌名 → 迷你歌词 → 进度）
-        titleText = text("", 16, MusicTokens.playerInk());
-        titleText.setGravity(Gravity.CENTER);
-        titleText.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
-            android.graphics.Typeface.NORMAL));
-        meta.addView(titleText);
-        artistText = text("", 14, MusicTokens.withAlpha(MusicTokens.playerInk(), 0.80f));
-        artistText.setGravity(Gravity.CENTER);
-        meta.addView(artistText);
+        albumText = text("", 15, MusicTokens.withAlpha(MusicTokens.playerMuted(), 0.78f));
+        albumText.setGravity(Gravity.CENTER);
+        albumText.setSingleLine(true);
+        albumText.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        albumText.setLineSpacing(0f, 1.15f);
+        meta.addView(albumText);
         metaRow = meta;
-        // ★ 歌名+迷你歌词上移贴住封面（用户反馈"封面位置不变，下面的贴上去"）：
-        //   封面 CENTER 在 coverWrap（权重1）内，meta 用负 topMargin 上移贴近封面底部，消除空隙
+        // ★ 内容上移贴住封面（对齐栖弦 _compactAlbumContentLift=36dp 的意图）：
+        //   封面 CENTER 在 coverWrap（权重1）内，meta 用负 topMargin 贴近封面底部，消除空隙
         column.addView(meta, new LinearLayout.LayoutParams(
             LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         ((LinearLayout.LayoutParams) meta.getLayoutParams()).topMargin = -dp(6);
@@ -544,7 +584,7 @@ public class MusicPlayerView extends FrameLayout {
         // ★ 角标溢出到控件区之外时不被裁剪（queueWithBadge 角标在图标右上角外侧）
         controls.setClipChildren(false);
         // ★ 按钮改用矢量图标（对齐栖弦 Material 图标，替代 Unicode 字形）
-        modeIcon = icon(com.fongmi.android.tv.R.drawable.ic_audio_repeat, MusicTokens.playerInk(), 25);
+        modeIcon = icon(com.fongmi.android.tv.R.drawable.ic_audio_list, MusicTokens.playerInk(), 25);
         modeIcon.setOnClickListener(v -> control.onMode());
         controls.addView(modeIcon);
         ImageView prev = icon(com.fongmi.android.tv.R.drawable.ic_audio_skip_previous, MusicTokens.playerInk(), 38);

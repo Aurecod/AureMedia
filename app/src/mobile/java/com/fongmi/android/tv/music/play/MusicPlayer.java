@@ -38,7 +38,7 @@ import java.util.Map;
  */
 public final class MusicPlayer {
 
-    public enum Mode { SEQUENCE, SHUFFLE, REPEAT_ONE, REPEAT_ALL }
+    public enum Mode { SEQUENCE, SHUFFLE, REPEAT_ONE }
 
     public interface Listener {
         void onPosition(long positionMs, long durationMs);
@@ -387,12 +387,15 @@ public final class MusicPlayer {
         return mode;
     }
 
-    /** 循环切换播放模式：顺序 → 随机 → 单曲循环 → 全部循环 → 顺序。 */
+    /**
+     * 循环切换播放模式：顺序 → 随机 → 单曲循环 → 顺序。
+     * ★ 三态对齐栖弦 PlayerPlaybackMode（player_controller.dart:1624-1631），
+     *   无「全部循环」——顺序模式播完列表回到 0（见 nextIndex）。
+     */
     public Mode cycleMode() {
         switch (mode) {
             case SEQUENCE: mode = Mode.SHUFFLE; break;
             case SHUFFLE: mode = Mode.REPEAT_ONE; break;
-            case REPEAT_ONE: mode = Mode.REPEAT_ALL; break;
             default: mode = Mode.SEQUENCE; break;
         }
         for (Listener l : listeners) l.onModeChanged(mode);
@@ -413,9 +416,9 @@ public final class MusicPlayer {
             return r;
         }
         int next = queueIndex + 1;
-        // ★ REPEAT_ALL（全部循环）：播完列表循环回开头；SEQUENCE（顺序）：播完列表停止（-1）
-        if (mode == Mode.REPEAT_ALL) return next < queue.size() ? next : 0;
-        return next < queue.size() ? next : -1;
+        // ★ 顺序模式播完列表回到 0（对齐栖弦 `_queueIndex+1<len ? +1 : 0`，
+        //   player_controller.dart:1888）；栖弦三态无「全部循环」。
+        return next < queue.size() ? next : 0;
     }
 
     /** 计算上一首队列下标（-1 表示无）。 */
@@ -423,9 +426,9 @@ public final class MusicPlayer {
         if (queue.isEmpty() || queueIndex < 0) return -1;
         if (mode == Mode.REPEAT_ONE) return queueIndex;
         int prev = queueIndex - 1;
-        // ★ REPEAT_ALL（全部循环）：向前越过列表头则回到末尾
-        if (prev < 0) return mode == Mode.REPEAT_ALL ? queue.size() - 1 : -1;
-        return prev;
+        // ★ 越过列表头回到末尾（对齐栖弦 `_queueIndex>0 ? -1 : len-1`，
+        //   player_controller.dart:1866）
+        return prev < 0 ? queue.size() - 1 : prev;
     }
 
     public void play(String url, Map<String, String> headers, String title, String artist) {
