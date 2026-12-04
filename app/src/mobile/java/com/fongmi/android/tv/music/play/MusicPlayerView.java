@@ -461,7 +461,7 @@ public class MusicPlayerView extends FrameLayout {
         chromeArtist = text("", 13,
             MusicTokens.withAlpha(MusicTokens.playerMuted(), 0.78f));
         chromeArtist.setTypeface(android.graphics.Typeface.create("sans-serif",
-            Typeface.NORMAL));
+            android.graphics.Typeface.NORMAL));
         chromeArtist.setSingleLine(true);
         chromeArtist.setEllipsize(android.text.TextUtils.TruncateAt.END);
         chromeArtist.setLineSpacing(0f, 1.05f);
