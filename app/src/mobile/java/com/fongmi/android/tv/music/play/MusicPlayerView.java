@@ -576,8 +576,8 @@ public class MusicPlayerView extends FrameLayout {
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
         bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
         bg.setColor(inkColor);
-        // ★ 1.5dp 背景色描边：与同色图标挖空分隔，数字圆圈清晰可辨
-        bg.setStroke(dp(1.5), MusicTokens.playerSurface());
+        // ★ 背景色描边：与同色图标挖空分隔，数字圆圈清晰可辨（dp() 只收 int，故用 1dp）
+        bg.setStroke(dp(1), MusicTokens.playerSurface());
         badge.setBackground(bg);
         badgeBg = bg;
         android.widget.FrameLayout.LayoutParams blp = new android.widget.FrameLayout.LayoutParams(bs, bs);
