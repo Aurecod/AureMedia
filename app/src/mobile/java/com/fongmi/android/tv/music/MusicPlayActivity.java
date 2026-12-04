@@ -129,13 +129,21 @@ public class MusicPlayActivity extends BaseActivity {
 
     private void loadLyric() {
         MusicInfo music = player.getCurrentMusic();
-        if (music == null || music.source == null) return;
+        if (music == null) {
+            playerView.setLyricError("未获取到当前歌曲信息");
+            return;
+        }
+        if (music.source == null) {
+            playerView.setLyricError("当前歌曲无音源标识，无法拉取歌词");
+            return;
+        }
         // ★ 6 平台歌词统一入口（对齐原版 MusicSdkAggregator.getLyric）
         com.fongmi.android.tv.music.api.MusicLyricApi.getLyric(music,
             new com.fongmi.android.tv.music.api.MusicLyricApi.Callback() {
                 @Override public void onResult(com.fongmi.android.tv.music.model.LyricInfo lyric) {
                     // ★ 歌词回调在 OkHttp 线程，必须切主线程操作 View（否则 render→removeAllViews 在 API 36 NPE）
                     runOnUiThread(() -> {
+                        playerView.setLyricError(null);
                         playerView.setLyric(lyric);
                         currentLyric = lyric;
                         lastBtLineIndex = -1;
@@ -145,6 +153,9 @@ public class MusicPlayActivity extends BaseActivity {
                 @Override public void onError(String message) {
                     runOnUiThread(() -> {
                         playerView.setLyric(new com.fongmi.android.tv.music.model.LyricInfo());
+                        // ★ 失败原因可见（原来静默清空，用户永远不知道歌词为什么没出来）
+                        playerView.setLyricError(message == null || message.isEmpty()
+                            ? "歌词获取失败" : message);
                         currentLyric = new com.fongmi.android.tv.music.model.LyricInfo();
                     });
                 }

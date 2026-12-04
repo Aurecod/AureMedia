@@ -30,6 +30,7 @@ public class LyricsPanel extends FrameLayout {
     private LinearLayout container;
     private LyricInfo lyric = new LyricInfo();
     private int currentIndex = -1;
+    private String errorMsg = null;
     private boolean showTranslation = false;
     private OnSeek onSeek;
     private int inkColor = MusicTokens.playerInk();
@@ -59,6 +60,13 @@ public class LyricsPanel extends FrameLayout {
     public void setLyric(LyricInfo lyric) {
         this.lyric = lyric == null ? new LyricInfo() : lyric;
         this.currentIndex = -1;
+        this.errorMsg = null;
+        render();
+    }
+
+    /** 歌词获取失败原因（空态显示，便于用户/开发定位）。 */
+    public void setLyricError(String message) {
+        this.errorMsg = message;
         render();
     }
 
@@ -77,8 +85,12 @@ public class LyricsPanel extends FrameLayout {
         container.removeAllViews();
         if (lyric == null || lyric.lines.isEmpty()) {
             TextView empty = new TextView(getContext());
-            empty.setText("暂无歌词");
+            // ★ 失败原因可见（对齐用户反馈需求：歌词"一直没对"需能看出为什么）
+            empty.setText(errorMsg == null || errorMsg.trim().isEmpty()
+                ? "暂无歌词" : "暂无歌词\n（" + errorMsg + "）");
             empty.setTextSize(14f);
+            empty.setGravity(Gravity.CENTER);
+            empty.setPadding(ResUtil.dp2px(32), 0, ResUtil.dp2px(32), 0);
             empty.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
             container.addView(empty, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
