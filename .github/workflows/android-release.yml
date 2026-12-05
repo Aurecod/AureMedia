@@ -45,6 +45,11 @@ on:
         required: false
         default: release
         type: string
+      clean_version:
+        description: "build 模式下也使用干净版本号（无 -build 后缀），用于出可安装的正式号包"
+        required: false
+        default: false
+        type: boolean
       sync_cnb:
         description: "Optionally mirror APKs to CNB Release and sync CNB manifests"
         required: false
@@ -101,7 +106,11 @@ jobs:
           if [ "$BUILD_MODE" != "build" ]; then
             BUILD_MODE="release"
           fi
-          if [ "$BUILD_MODE" = "build" ]; then
+          if [ "${{ inputs.clean_version }}" = "true" ]; then
+            # ★ 干净版本号：不加 -build 后缀，APK 名也不带后缀
+            BUILD_SUFFIX=""
+            APK_SUFFIX=""
+          elif [ "$BUILD_MODE" = "build" ]; then
             # ★ 本次构建序号 = 当前 buildSeq + 1（buildSeq 只在构建成功后递增，失败不消耗）
             CUR_SEQ="$(sed -n 's/^[[:space:]]*def buildSeq[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' app/build.gradle | head -1)"
             CUR_SEQ="${CUR_SEQ:-0}"
