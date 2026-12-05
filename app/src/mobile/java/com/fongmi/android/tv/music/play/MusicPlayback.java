@@ -44,8 +44,12 @@ public final class MusicPlayback {
             case "128k": preferred = Quality.K128; break;
             default: break;
         }
-        if (preferred == null) return music.meta == null || music.meta.bestQuality() == null
-            ? Quality.K128 : music.meta.bestQuality();
+        // ★ music 可能为 null（本地/异常路径），bestQuality 已空安全
+        if (preferred == null) {
+            Quality best = music == null || music.meta == null
+                ? null : music.meta.bestQuality();
+            return best == null ? Quality.K128 : best;
+        }
         return preferred;
     }
 

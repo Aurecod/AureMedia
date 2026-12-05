@@ -64,7 +64,10 @@ public class MusicMeta {
     }
 
     public List<QualityOption> sortedQualitys() {
-        List<QualityOption> list = new ArrayList<>(qualitys);
+        // ★ qualitys 可能为 null（Apple Music / 本地歌曲手工构造 meta 时不填），
+        //   new ArrayList<>(null) 会 NPE → 下载/播放崩溃
+        List<QualityOption> list = new ArrayList<>(
+            qualitys == null ? new ArrayList<QualityOption>() : qualitys);
         list.sort((a, b) -> Integer.compare(
             a.type == null ? 99 : a.type.rank(),
             b.type == null ? 99 : b.type.rank()));
@@ -73,6 +76,8 @@ public class MusicMeta {
 
     public Quality bestQuality() {
         List<QualityOption> sorted = sortedQualitys();
-        return sorted.isEmpty() ? Quality.K128 : sorted.get(0).type;
+        if (sorted.isEmpty()) return Quality.K128;
+        Quality first = sorted.get(0) == null ? null : sorted.get(0).type;
+        return first == null ? Quality.K128 : first;
     }
 }
