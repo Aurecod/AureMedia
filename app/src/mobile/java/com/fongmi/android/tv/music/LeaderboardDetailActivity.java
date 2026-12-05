@@ -128,7 +128,10 @@ public class LeaderboardDetailActivity extends BaseActivity {
         chrome.setGravity(Gravity.CENTER_VERTICAL);
         // ★ 避状态栏（EdgeToEdge）
         chrome.setPadding(dp(4), statusBar() + dp(12), dp(16), dp(4));
-        TextView back = text("‹", 30, Color.WHITE);
+        ImageView back = new ImageView(this);
+        back.setImageResource(com.fongmi.android.tv.R.drawable.ic_action_back);
+        back.setColorFilter(Color.WHITE);
+        back.setScaleType(ImageView.ScaleType.CENTER);
         back.setPadding(dp(12), 0, dp(12), 0);
         back.setOnClickListener(v -> finish());
         chrome.addView(back);

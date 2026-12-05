@@ -79,7 +79,7 @@ public class SettingsPage {
         "调试模式与日志控制台"
     };
     // 概览页图标 glyph（用简单字形近似 MaterialSymbols）
-    private static final String[] SECTION_ICONS = {"☁", "▶", "📁", "🎨", "ⓘ", "🐞"};
+    private static final String[] SECTION_ICONS = {"ic_git_cloud_upload", "ic_audio_play", "ic_folder", "ic_action_edit", "ic_control_info", "ic_action_lab"};
 
     private int currentSection = -1; // -1 = 概览页
     private FrameLayout root;
@@ -139,9 +139,9 @@ public class SettingsPage {
             // 配置卡片（真实导出/导入待 P1，先去假成功 toast）
             addSectionHeader(col, "配置");
             LinearLayout cfgCard = card();
-            cfgCard.addView(actionRow("⬆", "导出配置", "包含设置和音源", "▸",
+            cfgCard.addView(actionRow("ic_git_cloud_upload", "导出配置", "包含设置和音源", "▸",
                 () -> host.toast("导出配置功能待完善")));
-            cfgCard.addView(actionRow("⬇", "导入配置", "从 JSON 文件恢复", "▸",
+            cfgCard.addView(actionRow("ic_tmdb_download", "导入配置", "从 JSON 文件恢复", "▸",
                 () -> host.toast("导入配置功能待完善")));
             col.addView(cfgCard, cardLp());
             addGap(col, 32);
@@ -285,6 +285,12 @@ public class SettingsPage {
     }
 
     /** 行：左图标 + 标题(左，weight) + value(右) + chevron。onTap 可空。 */
+    /** ★ 图标名 → drawable 资源 id（未知回退 ic_action_more_vert）。 */
+    private int iconRes(String name) {
+        int id = getResources().getIdentifier(name, "drawable", getPackageName());
+        return id > 0 ? id : com.fongmi.android.tv.R.drawable.ic_action_more_vert;
+    }
+
     private View actionRow(String icon, String title, String value, String chevron, Runnable onTap) {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -292,13 +298,21 @@ public class SettingsPage {
         row.setPadding(px(16), px(13), px(16), px(13));
         row.setMinimumHeight(px(56));
         row.setBackground(ripple());
-        // 图标
-        TextView ic = new TextView(context);
-        ic.setText(icon);
-        ic.setTextSize(18f);
-        ic.setTextColor(MusicTokens.PRIMARY);
-        ic.setGravity(Gravity.CENTER);
-        row.addView(ic, new LinearLayout.LayoutParams(px(24), ViewGroup.LayoutParams.WRAP_CONTENT));
+        // 图标（★ ic_* → 矢量图；否则退化 emoji）
+        if (icon != null && icon.startsWith("ic_")) {
+            ImageView iv = new ImageView(context);
+            iv.setImageResource(iconRes(icon));
+            iv.setColorFilter(MusicTokens.PRIMARY);
+            iv.setScaleType(ImageView.ScaleType.CENTER);
+            row.addView(iv, new LinearLayout.LayoutParams(px(24), px(24)));
+        } else {
+            TextView ic = new TextView(context);
+            ic.setText(icon);
+            ic.setTextSize(18f);
+            ic.setTextColor(MusicTokens.PRIMARY);
+            ic.setGravity(Gravity.CENTER);
+            row.addView(ic, new LinearLayout.LayoutParams(px(24), ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
         // 标题（weight）
         TextView t = new TextView(context);
         t.setText(title);
@@ -323,11 +337,12 @@ public class SettingsPage {
             row.addView(v, vLp);
         }
         if (chevron != null) {
-            TextView c = new TextView(context);
-            c.setText(chevron);
-            c.setTextSize(14f);
-            c.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
-            row.addView(c);
+            // ★ 统一矢量 chevron（原来是 ▸ 文本字形）
+            ImageView c = new ImageView(context);
+            c.setImageResource(com.fongmi.android.tv.R.drawable.ic_chevron_right);
+            c.setColorFilter(MusicTokens.ON_SURFACE_VARIANT);
+            c.setScaleType(ImageView.ScaleType.CENTER);
+            row.addView(c, new LinearLayout.LayoutParams(px(18), px(18)));
         }
         if (onTap != null) {
             row.setOnClickListener(v -> onTap.run());
@@ -351,12 +366,20 @@ public class SettingsPage {
         row.setPadding(px(16), px(13), px(16), px(13));
         row.setMinimumHeight(px(56));
         row.setBackground(ripple());
-        TextView ic = new TextView(context);
-        ic.setText(icon);
-        ic.setTextSize(18f);
-        ic.setTextColor(MusicTokens.PRIMARY);
-        ic.setGravity(Gravity.CENTER);
-        row.addView(ic, new LinearLayout.LayoutParams(px(24), ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (icon != null && icon.startsWith("ic_")) {
+            ImageView iv = new ImageView(context);
+            iv.setImageResource(iconRes(icon));
+            iv.setColorFilter(MusicTokens.PRIMARY);
+            iv.setScaleType(ImageView.ScaleType.CENTER);
+            row.addView(iv, new LinearLayout.LayoutParams(px(24), px(24)));
+        } else {
+            TextView ic = new TextView(context);
+            ic.setText(icon);
+            ic.setTextSize(18f);
+            ic.setTextColor(MusicTokens.PRIMARY);
+            ic.setGravity(Gravity.CENTER);
+            row.addView(ic, new LinearLayout.LayoutParams(px(24), ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
         TextView t = new TextView(context);
         t.setText(title);
         t.setTextSize(15f);
@@ -475,7 +498,7 @@ public class SettingsPage {
                 prefs.edit().putBoolean("source_file_picker", b).apply(); onChanged.run();
             }));
         // ★ Apple Music（对齐栖弦 v1.1.4：卡密 + 服务选择）
-        card.addView(actionRowAt("🍎", "Apple Music", appleMusicSummary(), "▸", row ->
+        card.addView(actionRowAt("ic_audio_note", "Apple Music", appleMusicSummary(), "▸", row ->
             showAppleMusicSheet()));
         // WebDAV 同步（6 态副标题，对齐原版 _webDavSubtitle）
         card.addView(actionRow("☁", "WebDAV 同步", webDavSubtitle(), "▸", () -> host.openWebDav()));
@@ -499,7 +522,7 @@ public class SettingsPage {
         addSectionHeader(col, null);
         LinearLayout card = card();
         // 搜索源管理（多选 6 平台）
-        card.addView(actionRow("🔍", "搜索源管理", searchSourcesSummary(), "▸", () ->
+        card.addView(actionRow("ic_search", "搜索源管理", searchSourcesSummary(), "▸", () ->
             host.showMultiSelect("搜索源管理", searchSourceNames(), searchSourceFlags(),
                 flags -> {
                     int n = 0; for (int f : flags) n += f;
@@ -539,7 +562,7 @@ public class SettingsPage {
                 host.toast("在线播放音质已设为 " + QUALITY_LABELS[i]);
             })));
         // 均衡器
-        card.addView(actionRow("🎚", "均衡器", equalizerSummary(), "▸", () -> host.openEqualizer()));
+        card.addView(actionRow("ic_action_setting", "均衡器", equalizerSummary(), "▸", () -> host.openEqualizer()));
         // 定时关闭音乐
         card.addView(actionRowAt("⏱", "定时关闭音乐", sleepLabel(), "▸", row -> host.showMenuAt(row,"定时关闭音乐", new String[]{"未开启", "10 分钟", "30 分钟", "60 分钟"}, sleepIndex(), i -> {
                 int[] mins = {0, 10, 30, 60};
@@ -591,7 +614,7 @@ public class SettingsPage {
         // 下载卡片
         addSectionHeader(col, "下载");
         LinearLayout dlCard = card();
-        dlCard.addView(actionRowAt("⬇", "批量下载音质", qualityName(prefs.getString("download_quality", "highest")), "▸", row ->
+        dlCard.addView(actionRowAt("ic_tmdb_download", "批量下载音质", qualityName(prefs.getString("download_quality", "highest")), "▸", row ->
             host.showMenuAt(row, "批量下载音质", qualityNames(), qualityIndex(prefs.getString("download_quality", "highest")), i -> {
                 prefs.edit().putString("download_quality", QUALITY_CODES[i]).apply(); onChanged.run();
             })));
@@ -718,7 +741,7 @@ public class SettingsPage {
             prefs.getBoolean("car_display", false), b -> { prefs.edit().putBoolean("car_display", b).apply(); onChanged.run(); }));
         // 车机界面大小（仅 car_display 开启时显示，原版条件行）
         if (prefs.getBoolean("car_display", false)) {
-            card2.addView(actionRowAt("🔍", "车机界面大小", carDisplaySizeName(), "▸", row ->
+            card2.addView(actionRowAt("ic_search", "车机界面大小", carDisplaySizeName(), "▸", row ->
                 host.showMenuAt(row, "车机界面大小", new String[]{"紧凑", "标准", "更大"},
                     carDisplaySizeIndex(), i -> {
                         prefs.edit().putFloat("car_display_size", new float[]{0.85f, 1.0f, 1.25f}[i]).apply();

@@ -6,6 +6,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -162,11 +163,10 @@ public class SongsPage {
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         // 定位当前歌曲 FAB（右下）
-        TextView locate = new TextView(context);
-        locate.setText("◎");
-        locate.setTextSize(22f);
-        locate.setTextColor(0xFFFFFFFF);
-        locate.setGravity(Gravity.CENTER);
+        ImageView locate = new ImageView(context);
+        locate.setImageResource(com.fongmi.android.tv.R.drawable.ic_audio_locate);
+        locate.setColorFilter(0xFFFFFFFF);
+        locate.setScaleType(ImageView.ScaleType.CENTER);
         locate.setBackground(rounded(MusicTokens.PRIMARY, 28));
         locate.setClickable(true);
         locate.setOnClickListener(v -> locateCurrent());

@@ -2,6 +2,7 @@ package com.fongmi.android.tv.music;
 
 import android.os.Bundle;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -55,16 +56,16 @@ public class EqualizerActivity extends BaseActivity {
 
         // 卡1：启用 + 声音预设
         LinearLayout card = card();
-        card.addView(row("🎚", "启用均衡器", enabledSwitch()));
+        card.addView(row("ic_action_setting", "启用均衡器", enabledSwitch()));
         card.addView(divider());
         card.addView(menuRow("🎛", "声音预设", presetValue = value(store.summary()), () -> showPresetMenu()));
         root.addView(card, cardLp());
 
         // 卡2：增益调节
         LinearLayout gainCard = card();
-        gainCard.addView(row("🔉", "输入增益", value(String.valueOf(store.inputGain()))));
+        gainCard.addView(row("ic_audio_note", "输入增益", value(String.valueOf(store.inputGain()))));
         gainCard.addView(divider());
-        gainCard.addView(row("🔊", "输出增益", value(String.valueOf(store.outputGain()))));
+        gainCard.addView(row("ic_audio_play", "输出增益", value(String.valueOf(store.outputGain()))));
         root.addView(gainCard, cardLp());
 
         // 卡3：滤波频段
@@ -147,17 +148,35 @@ public class EqualizerActivity extends BaseActivity {
         return tv;
     }
 
+    private int iconRes(String name) {
+        int id = getResources().getIdentifier(name, "drawable", getPackageName());
+        return id > 0 ? id : com.fongmi.android.tv.R.drawable.ic_action_more_vert;
+    }
+
     private View row(String icon, String label, View trailing) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(dp(56));
         row.setPadding(dp(16), dp(10), dp(16), dp(10));
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.HORIZONTAL);
+        texts.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        if (icon != null && icon.startsWith("ic_")) {
+            ImageView iv = new ImageView(this);
+            iv.setImageResource(iconRes(icon));
+            iv.setColorFilter(MusicTokens.PRIMARY);
+            iv.setScaleType(ImageView.ScaleType.CENTER);
+            texts.addView(iv, new LinearLayout.LayoutParams(dp(24), dp(24)));
+        }
         TextView lv = new TextView(this);
-        lv.setText(icon + "  " + label);
+        lv.setText(label);
         lv.setTextSize(15);
         lv.setTextColor(MusicTokens.ON_SURFACE);
-        row.addView(lv, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams lvp = new LinearLayout.LayoutParams(0, -2, 1f);
+        lvp.leftMargin = dp(12);
+        texts.addView(lv, lvp);
+        row.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
         row.addView(trailing, new LinearLayout.LayoutParams(-2, -2));
         return row;
     }
@@ -169,11 +188,24 @@ public class EqualizerActivity extends BaseActivity {
         row.setMinimumHeight(dp(56));
         row.setPadding(dp(16), dp(10), dp(16), dp(10));
         row.setOnClickListener(v -> onTap.run());
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.HORIZONTAL);
+        texts.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        if (icon != null && icon.startsWith("ic_")) {
+            ImageView iv = new ImageView(this);
+            iv.setImageResource(iconRes(icon));
+            iv.setColorFilter(MusicTokens.PRIMARY);
+            iv.setScaleType(ImageView.ScaleType.CENTER);
+            texts.addView(iv, new LinearLayout.LayoutParams(dp(24), dp(24)));
+        }
         TextView lv = new TextView(this);
-        lv.setText(icon + "  " + label);
+        lv.setText(label);
         lv.setTextSize(15);
         lv.setTextColor(MusicTokens.ON_SURFACE);
-        row.addView(lv, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams lvp = new LinearLayout.LayoutParams(0, -2, 1f);
+        lvp.leftMargin = dp(12);
+        texts.addView(lv, lvp);
+        row.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
         row.addView(value, new LinearLayout.LayoutParams(-2, -2));
         return row;
     }

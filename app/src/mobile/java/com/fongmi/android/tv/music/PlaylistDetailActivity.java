@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -63,9 +64,11 @@ public class PlaylistDetailActivity extends BaseActivity {
         header.setGravity(android.view.Gravity.CENTER_VERTICAL);
         header.setPadding(ResUtil.dp2px(8), statusBar() + ResUtil.dp2px(8),
             ResUtil.dp2px(16), ResUtil.dp2px(8));
-        TextView back = new TextView(this);
-        back.setText("‹");
-        back.setTextSize(30f);
+        ImageView back = new ImageView(this);
+        back.setText("");
+        back.setImageResource(com.fongmi.android.tv.R.drawable.ic_action_back);
+        back.setColorFilter(MusicTokens.ON_SURFACE);
+        back.setScaleType(ImageView.ScaleType.CENTER);
         back.setTextColor(MusicTokens.ON_SURFACE);
         back.setPadding(ResUtil.dp2px(12), 0, ResUtil.dp2px(12), 0);
         back.setOnClickListener(v -> finish());

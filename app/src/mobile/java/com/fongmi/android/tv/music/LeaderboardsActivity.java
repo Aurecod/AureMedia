@@ -7,6 +7,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -59,9 +60,11 @@ public class LeaderboardsActivity extends BaseActivity {
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        TextView back = new TextView(this);
-        back.setText("‹");
-        back.setTextSize(28f);
+        ImageView back = new ImageView(this);
+        back.setText("");
+        back.setImageResource(com.fongmi.android.tv.R.drawable.ic_action_back);
+        back.setColorFilter(MusicTokens.ON_SURFACE);
+        back.setScaleType(ImageView.ScaleType.CENTER);
         back.setTextColor(0xFFF5F5F7);
         back.setPadding(dp(4), 0, dp(12), 0);
         back.setOnClickListener(v -> finish());

@@ -13,6 +13,7 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.CompoundButton;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -62,9 +63,11 @@ public class WebDavSyncActivity extends Activity {
         // 标题 + 返回
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back = new TextView(this);
-        back.setText("‹");
-        back.setTextSize(26f);
+        ImageView back = new ImageView(this);
+        back.setText("");
+        back.setImageResource(com.fongmi.android.tv.R.drawable.ic_action_back);
+        back.setColorFilter(MusicTokens.ON_SURFACE);
+        back.setScaleType(ImageView.ScaleType.CENTER);
         back.setTextColor(Color.WHITE);
         back.setPadding(dp(8), 0, dp(8), 0);
         back.setOnClickListener(v -> finish());
