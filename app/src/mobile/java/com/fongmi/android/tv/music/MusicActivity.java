@@ -31,7 +31,6 @@ import com.fongmi.android.tv.music.ui.MiniPlayerBar;
 import com.fongmi.android.tv.music.ui.FloatingNavBar;
 import com.fongmi.android.tv.music.ui.LeaderboardCatalog;
 import com.fongmi.android.tv.music.ui.MusicTokens;
-import com.fongmi.android.tv.music.ui.SearchPage;
 import com.fongmi.android.tv.music.ui.SettingsPage;
 import com.fongmi.android.tv.music.ui.SongsPage;
 import com.fongmi.android.tv.ui.base.BaseActivity;
@@ -57,6 +56,8 @@ public class MusicActivity extends BaseActivity {
     private SideNavController sideNav;
     private FloatingNavBar navBar;
     private MiniPlayerBar miniPlayer;
+    /** ★ 发现页（内联搜索，返回键需先清搜索）。 */
+    private DiscoveryPage discoveryPage;
     private android.widget.LinearLayout navTopTabs;
     private android.widget.TextView[] navTopLabels;
     private FrameLayout contentContainer;
@@ -66,7 +67,6 @@ public class MusicActivity extends BaseActivity {
     private MusicSourceStore store;
     private int currentTab = 0;
     /** ★ 是否正在展示搜索结果页（返回键需回发现页，而不是退桌面）。 */
-    private boolean searching = false;
     // 存储权限请求回调（设置页）
     private Runnable pendingAudioGranted, pendingAudioDenied;
 
@@ -203,7 +203,6 @@ public class MusicActivity extends BaseActivity {
 
     private void switchTab(int index) {
         currentTab = index;
-        searching = false;
         navBar.setSelected(index);
         // ★ native 模式：顶部标签栏选中态（主色 + 加粗）
         if (navTopLabels != null) {
@@ -221,7 +220,8 @@ public class MusicActivity extends BaseActivity {
             wrap.setOrientation(LinearLayout.VERTICAL);
             wrap.setBackgroundColor(MusicTokens.SURFACE);
 
-            DiscoveryPage page = new DiscoveryPage(this, this::openBoard, this::showSearch);
+            discoveryPage = new DiscoveryPage(this, this::openBoard, null, this::playMusic);
+            DiscoveryPage page = discoveryPage;
             wrap.addView(page.build(), new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
             contentContainer.addView(wrap, new FrameLayout.LayoutParams(
@@ -291,11 +291,9 @@ public class MusicActivity extends BaseActivity {
         if (currentTab == 2 && activeSettingsPage != null && activeSettingsPage.handleBack()) {
             return;
         }
-        // ★ 搜索结果页：返回键回发现页（对齐栖弦，不退出 App）
-        if (searching) {
-            searching = false;
-            switchTab(0);
-            return;
+        // ★ 搜索态：返回键先清搜索回发现（栖弦清空就地回发现），不退出 App
+        if (currentTab == 0 && discoveryPage != null && discoveryPage.handleBack()) {
+                return;
         }
         // ★ 双击返回退桌面（对齐栖弦 app_shell.dart:469-476）：
         //   2s 内再按一次 → 退到桌面；否则 Toast 提示
@@ -576,25 +574,6 @@ public class MusicActivity extends BaseActivity {
                 }
             }).start();
         }
-    }
-
-    private void showSearch(String keyword) {
-        searching = true;
-        SearchPage page = new SearchPage(this, music -> {
-            // 搜索结果点歌 → 解析播放
-            playMusic(music);
-        }, keyword);
-        contentContainer.removeAllViews();
-        View content = page.build();
-        contentContainer.addView(content, new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        // ★ 搜索后转场到结果页（栖弦：搜索提交后才有转场，300ms 减速淡入上移）
-        content.setAlpha(0f);
-        content.setTranslationY(dp(18));
-        content.animate().alpha(1f).translationY(0f)
-            .setDuration(300)
-            .setInterpolator(new android.view.animation.PathInterpolator(0.05f, 0.7f, 0.1f, 1f))
-            .start();
     }
 
     private void showDownload() {

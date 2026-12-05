@@ -67,6 +67,9 @@ public class SearchPage {
         this(context, onPlay, null);
     }
 
+    /** ★ embedded=true：不画自己的标题/输入框/历史（由发现页顶栏驱动）。 */
+    private boolean embedded = false;
+
     public SearchPage(Context context, OnPlay onPlay, String initialKeyword) {
         this.context = context;
         this.onPlay = onPlay;
@@ -74,6 +77,30 @@ public class SearchPage {
         // 默认搜索平台（对齐设置页 default_search_source；all 回退 wy）
         String d = com.fongmi.android.tv.music.store.MusicSettings.get(context).defaultSearchSource();
         this.currentSource = ("all".equals(d) || d == null || d.isEmpty()) ? "wy" : d;
+    }
+
+    public SearchPage(Context context, OnPlay onPlay, String initialKeyword, boolean embedded) {
+        this(context, onPlay, initialKeyword);
+        this.embedded = embedded;
+    }
+
+    /** ★ 外部（发现页）清空搜索。 */
+    public void clearExternal() {
+        if (input != null) input.setText("");
+        results.clear();
+        page = 1;
+        hasMore = false;
+        if (list != null) list.getAdapter().notifyDataSetChanged();
+        if (statusText != null) statusText.setText("");
+    }
+
+    /** ★ 外部（发现页）提交搜索。 */
+    public void searchExternal(String keyword) {
+        if (input != null) {
+            input.setText(keyword);
+            input.setSelection(keyword.length());
+        }
+        search(keyword);
     }
 
     public View build() {
@@ -91,7 +118,7 @@ public class SearchPage {
             android.graphics.Typeface.NORMAL));
         platformLabel.setGravity(Gravity.CENTER);
 
-        // 标题
+        // 标题（embedded 模式由发现页顶栏承担）
         LinearLayout header = new LinearLayout(context);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -106,7 +133,7 @@ public class SearchPage {
             android.graphics.Typeface.NORMAL));
         header.addView(title, new LinearLayout.LayoutParams(0,
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        root.addView(header);
+        if (!embedded) root.addView(header);
 
         // 搜索框行：平台菜单（左）+ 搜索输入框（右）
         LinearLayout inputRow = new LinearLayout(context);
@@ -167,7 +194,7 @@ public class SearchPage {
             0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         inputLp.setMargins(ResUtil.dp2px(8), 0, 0, 0);
         inputRow.addView(input, inputLp);
-        root.addView(inputRow);
+        if (!embedded) root.addView(inputRow);
 
         // 分类 tab（全部/艺人/歌曲/歌单/专辑，选中胶囊）
         LinearLayout tabRow = new LinearLayout(context);
@@ -194,12 +221,14 @@ public class SearchPage {
         root.addView(tabRow);
 
         // ★ 搜索历史（空输入时展示，可单条删除 / 清空）
-        historyHost = new LinearLayout(context);
-        historyHost.setOrientation(LinearLayout.VERTICAL);
-        historyHost.setPadding(ResUtil.dp2px(16), ResUtil.dp2px(6), ResUtil.dp2px(16), ResUtil.dp2px(6));
-        root.addView(historyHost, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        renderHistory();
+        if (!embedded) {
+            historyHost = new LinearLayout(context);
+            historyHost.setOrientation(LinearLayout.VERTICAL);
+            historyHost.setPadding(ResUtil.dp2px(16), ResUtil.dp2px(6), ResUtil.dp2px(16), ResUtil.dp2px(6));
+            root.addView(historyHost, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            renderHistory();
+        }
 
         // 状态行
         statusText = new TextView(context);

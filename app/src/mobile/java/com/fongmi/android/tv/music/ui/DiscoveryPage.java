@@ -15,6 +15,7 @@ import android.widget.TextView;
 
 import com.fongmi.android.tv.music.api.FeaturedPlaylistApi;
 import com.fongmi.android.tv.music.LeaderboardsActivity;
+import com.fongmi.android.tv.music.model.MusicInfo;
 import com.fongmi.android.tv.music.model.MusicSource;
 import com.fongmi.android.tv.music.model.PlaylistSummary;
 import com.fongmi.android.tv.music.ui.LeaderboardCatalog;
@@ -41,6 +42,13 @@ public class DiscoveryPage {
     public interface OnSearch { void onSearch(String keyword); }
 
     private final OnSearch onSearch;
+    /** ★ 内联搜索结果（栖弦 SearchPage 即发现页）。 */
+    private SearchPage embeddedSearch;
+    private LinearLayout searchHost;
+    private boolean searching = false;
+    /** 结果页点歌回调（由宿主提供）。 */
+    public interface OnPlayMusic { void onPlay(MusicInfo music); }
+    private final OnPlayMusic onPlayMusic;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private String currentSource = "wy";
     private LinearLayout chipRow;
@@ -48,6 +56,7 @@ public class DiscoveryPage {
     private LinearLayout playlistGrid;
     private TextView playlistHeader;
     private ScrollView scroll;
+    private android.widget.EditText searchBar;
     private LinearLayout leftCol;
     private LinearLayout rightCol;
     private float leftH;
@@ -86,9 +95,41 @@ public class DiscoveryPage {
     private static final String[] CATEGORY_ICONS = {"✦", "🔥", "✚", "♥", "↗"};
 
     public DiscoveryPage(Context context, OnBoardTap onBoardTap, OnSearch onSearch) {
+        this(context, onBoardTap, onSearch, null);
+    }
+
+    public DiscoveryPage(Context context, OnBoardTap onBoardTap, OnSearch onSearch,
+                         OnPlayMusic onPlayMusic) {
         this.context = context;
         this.onBoardTap = onBoardTap;
         this.onSearch = onSearch;
+        this.onPlayMusic = onPlayMusic;
+    }
+
+    /** ★ 返回键：搜索态先清搜索回发现（对齐栖弦清空就地回发现）。 */
+    public boolean handleBack() {
+        if (!searching) return false;
+        clearSearch();
+        return true;
+    }
+
+    private void clearSearch() {
+        searching = false;
+        if (embeddedSearch != null) embeddedSearch.clearExternal();
+        if (searchHost != null) searchHost.setVisibility(GONE);
+        if (scroll != null) scroll.setVisibility(VISIBLE);
+        if (categoryFab != null) categoryFab.setVisibility(VISIBLE);
+        if (searchBar != null) searchBar.setText("");
+    }
+
+    private void runSearch(String keyword) {
+        if (keyword == null || keyword.trim().isEmpty()) { clearSearch(); return; }
+        searching = true;
+        if (scroll != null) scroll.setVisibility(GONE);
+        if (categoryFab != null) categoryFab.setVisibility(GONE);
+        if (searchHost != null) searchHost.setVisibility(VISIBLE);
+        if (embeddedSearch != null) embeddedSearch.searchExternal(keyword.trim());
+        if (onSearch != null) onSearch.onSearch(keyword.trim());
     }
 
     public View build() {
@@ -140,7 +181,7 @@ public class DiscoveryPage {
         if (platformOnLeft()) toolbar.addView(platformBtn);
 
         // ★ 搜索框：真输入，提交后才转场到结果页（对齐栖弦，不是点击即跳页）
-        android.widget.EditText searchBar = new android.widget.EditText(context);
+        searchBar = new android.widget.EditText(context);
         searchBar.setHint("搜索歌曲、艺人、歌单、专辑");
         searchBar.setTextColor(MusicTokens.ON_SURFACE);
         searchBar.setHintTextColor(0xB0AEAEB2);
@@ -152,8 +193,7 @@ public class DiscoveryPage {
         searchBar.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
         searchBar.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) {
-                String kw = v.getText().toString().trim();
-                if (onSearch != null && !kw.isEmpty()) onSearch.onSearch(kw);
+                runSearch(v.getText().toString());
                 return true;
             }
             return false;
@@ -263,6 +303,19 @@ public class DiscoveryPage {
         wrapper.addView(toolbar, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.TOP));
+        // ★ 内联搜索结果区（搜索态显示，发现内容隐藏）
+        searchHost = new LinearLayout(context);
+        searchHost.setOrientation(LinearLayout.VERTICAL);
+        searchHost.setVisibility(GONE);
+        int topInset = statusBarHeight() + dp(10) + dp(52) + dp(4) + dp(2);
+        searchHost.setPadding(0, topInset, 0, 0);
+        embeddedSearch = new SearchPage(context, music -> {
+            if (onPlayMusic != null) onPlayMusic.onPlay(music);
+        }, null, true);
+        searchHost.addView(embeddedSearch.build(), new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        wrapper.addView(searchHost, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         FrameLayout.LayoutParams fabLp = new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.END | Gravity.BOTTOM);
