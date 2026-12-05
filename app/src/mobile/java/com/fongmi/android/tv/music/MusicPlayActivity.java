@@ -93,6 +93,7 @@ public class MusicPlayActivity extends BaseActivity {
             public void onModeChanged(MusicPlayer.Mode mode) { updateMode(); }
         };
         player.addListener(playerListener);
+        try {
         playerView = new MusicPlayerView(this, new MusicPlayerView.Control() {
             @Override public void onBack() { finish(); }
             @Override public void onTogglePlay() { if (player.hasTrack()) player.toggle(); }
@@ -104,6 +105,14 @@ public class MusicPlayActivity extends BaseActivity {
             @Override public void onSleepTimer() { showSleepSheet(); }
             @Override public void onCoverMenu() { showCoverSheet(); }
         });
+        } catch (Throwable e) {
+            // ★ 构建失败兜底：记录堆栈（开调试日志时可查），不让进程直接崩
+            android.util.Log.e("AureMedia", "build player view failed", e);
+            com.fongmi.android.tv.music.MusicDiag.playbackError(
+                "build player view failed: " + e);
+            com.fongmi.android.tv.utils.Notify.show("播放器加载失败");
+            return;
+        }
         mBinding.root.removeAllViews();
         mBinding.root.addView(playerView, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));

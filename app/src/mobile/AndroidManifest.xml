@@ -27,7 +27,15 @@
 
     <application>
 
-        <activity
+            <!-- ★ 媒体键接收器（耳机线控/蓝牙按键/锁屏控制） -->
+        <receiver
+            android:name="com.fongmi.android.tv.music.play.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+    <activity
             android:name=".ui.activity.MediaActivity"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
             android:exported="true"

@@ -150,7 +150,11 @@ public final class MusicPlayer {
         });
         // 蓝牙歌词 MediaSessionCompat（androidx.media，推 android.media.metadata.LYRICS）
         try {
-            mediaSession = new android.support.v4.media.session.MediaSessionCompat(App.get(), "AureMediaMusic");
+            // ★ 传入 MediaButtonReceiver，否则系统找不到唯一媒体键接收器（日志实测警告），
+            //   耳机线控 / 蓝牙按键 / 锁屏控制都会失效
+            mediaSession = new android.support.v4.media.session.MediaSessionCompat(
+                App.get(), "AureMediaMusic",
+                new android.content.ComponentName(App.get(), MediaButtonReceiver.class));
             mediaSession.setActive(true);
         } catch (Throwable ignored) { }
         setupMediaNotification();

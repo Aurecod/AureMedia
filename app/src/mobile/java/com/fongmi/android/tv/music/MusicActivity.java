@@ -264,19 +264,21 @@ public class MusicActivity extends BaseActivity {
     }
 
     /**
-     * ★ 打开播放页（对齐栖弦 artworkFlight 封面 Hero）：
-     * 迷你条封面与播放页封面共享元素，转场 350ms containerTransform 曲线。
+     * ★ 打开播放页。
+     *
+     * 注意：**不要用共享元素转场**（makeSceneTransitionAnimation + "player_cover"）。
+     * 播放页封面在 ViewPager2 里，启动时尚未布局/可能为空，共享元素在部分机型
+     * （实测 realme RMX3823 / Android 16）会直接崩溃。改用普通淡入转场。
      */
     private void openPlayer() {
         Intent intent = new Intent(this, MusicPlayActivity.class);
         try {
-            android.app.ActivityOptions opts = android.app.ActivityOptions
-                .makeSceneTransitionAnimation(this,
-                    miniPlayer == null ? null : miniPlayer.getCoverView(),
-                    "player_cover");
-            startActivity(intent, opts.toBundle());
-        } catch (Throwable e) {
             startActivity(intent);
+            overridePendingTransition(com.fongmi.android.tv.R.anim.fade_in,
+                com.fongmi.android.tv.R.anim.fade_out);
+        } catch (Throwable e) {
+            com.fongmi.android.tv.music.MusicDiag.playbackError(
+                "open player failed: " + e);
         }
     }
 

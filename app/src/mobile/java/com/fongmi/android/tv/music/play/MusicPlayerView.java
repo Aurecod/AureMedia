@@ -687,9 +687,10 @@ public class MusicPlayerView extends FrameLayout {
         int compactCover = Math.min(
             Math.round(dm.widthPixels * 0.86f), Math.round(dm.heightPixels * 0.62f));
         compactCover = Math.max(160, Math.min(compactCover, Math.round(dp(360) * 1.12f)));
-        FrameLayout.LayoutParams coverLp = new FrameLayout.LayoutParams(
-            compactCover, compactCover, Gravity.CENTER);
-        coverWrap.addView(cover, coverLp);
+        // ★ cover 由 PagerAdapter 挂到封面页（不能先挂 coverWrap，否则
+        //   addView 会抛 IllegalStateException: already has a parent）
+        cover.setLayoutParams(new FrameLayout.LayoutParams(compactCover, compactCover,
+            Gravity.CENTER));
 
         lyricsPanel = new LyricsPanel(context);
         lyricsPanel.setOnSeek(pos -> control.onSeek(pos));
