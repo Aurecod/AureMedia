@@ -533,8 +533,8 @@ public class MusicPlayActivity extends BaseActivity {
         com.fongmi.android.tv.music.ui.CoverActionsSheet.show(this, music, isLoading(),
             new com.fongmi.android.tv.music.ui.CoverActionsSheet.Callback() {
                 @Override public void onAddToPlaylist() { showAddToPlaylist(music); }
-                @Override public void onDownload() {
-                    com.fongmi.android.tv.music.download.MusicDownloader.download(music);
+                @Override public void onDownload(com.fongmi.android.tv.music.model.Quality q) {
+                    com.fongmi.android.tv.music.download.MusicDownloader.download(music, q);
                 }
                 @Override public void onQuality(com.fongmi.android.tv.music.model.Quality q) {
                     // ★ 保留进度重播（对齐栖弦 switchQuality）

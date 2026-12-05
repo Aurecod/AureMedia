@@ -45,7 +45,7 @@ public final class CoverActionsSheet {
     public interface Callback {
         void onAddToPlaylist();
 
-        void onDownload();
+        void onDownload(Quality quality);
 
         void onQuality(Quality quality);
 
@@ -154,8 +154,15 @@ public final class CoverActionsSheet {
         group1.addView(actionRow(ctx, "添加到歌单", canAdd, missingReason, null,
             () -> { dialog.dismiss(); if (cb != null) cb.onAddToPlaylist(); }));
 
+        // ★ 下载前先选音质（对齐栖弦 showQualityPickerSheet(asSheet)）
+        final List<Quality> dlQualities = availableQualities(music);
         group1.addView(actionRow(ctx, "下载歌曲", canDownload, missingReason, null,
-            () -> { dialog.dismiss(); if (cb != null) cb.onDownload(); }));
+            () -> {
+                dialog.dismiss();
+                showQualityPicker(ctx, dlQualities, qualityLabel(music), q -> {
+                    if (cb != null) cb.onDownload(q);
+                });
+            }));
 
         // 播放音质：右侧当前值；禁用原因「加载中」/「暂无其他音质」
         String currentQuality = qualityLabel(music);

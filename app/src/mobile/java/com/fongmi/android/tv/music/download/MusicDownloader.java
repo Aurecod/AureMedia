@@ -103,6 +103,11 @@ public final class MusicDownloader {
      * 下载一首歌。成功/失败都会写下载历史并 toast。
      */
     public static void download(MusicInfo song) {
+        download(song, null);
+    }
+
+    /** ★ 指定音质下载（对齐栖弦 quality_picker_sheet 选档后下载）。 */
+    public static void download(MusicInfo song, Quality wanted) {
         MusicSettings ms = MusicSettings.get(App.get());
         MusicSourceStore store = new MusicSourceStore(App.get());
         MusicSourceRecord source = null;
@@ -123,7 +128,7 @@ public final class MusicDownloader {
             return;
         }
         setMusic(song);
-        final Quality quality = qualityFor(ms);
+        final Quality quality = wanted != null ? wanted : qualityFor(ms);
         // ★ 音质候选：首选 + 依次降级（脚本常只支持部分档位，单一档位会
         //   「没有返回播放地址」；对齐栖弦逐档回退）
         final List<Quality> qualityList = new java.util.ArrayList<>();
