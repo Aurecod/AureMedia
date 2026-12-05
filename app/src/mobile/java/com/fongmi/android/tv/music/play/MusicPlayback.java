@@ -213,7 +213,27 @@ public final class MusicPlayback {
         if (first != Quality.K320 && first != Quality.FLAC && first != Quality.HIRES) {
             first = Quality.K320;
         }
+        // ★ 设备缺少 ALAC 解码器时（日志实测 audio/alac Unsupported），
+        //   无损/Hi-Res 必然失败 → 直接用 320K(AAC)，避免"播放失败"来回重试
+        if (first != Quality.K320 && !deviceSupportsAlac()) {
+            first = Quality.K320;
+        }
         appleMusicAttempt(ctx, music, first, onStarted);
+    }
+
+    /** ★ 设备是否具备 ALAC 解码能力（Apple Music 无损/Hi-Res 依赖）。 */
+    private static boolean deviceSupportsAlac() {
+        try {
+            android.media.MediaCodecList list = new android.media.MediaCodecList(
+                android.media.MediaCodecList.ALL_CODECS);
+            for (android.media.MediaCodecInfo info : list.getCodecInfos()) {
+                if (info.isEncoder()) continue;
+                for (String type : info.getSupportedTypes()) {
+                    if ("audio/alac".equalsIgnoreCase(type)) return true;
+                }
+            }
+        } catch (Throwable ignored) { }
+        return false;
     }
 
     private static void appleMusicAttempt(Context ctx, MusicInfo music, Quality quality,
@@ -234,6 +254,10 @@ public final class MusicPlayback {
                     if (quality == Quality.HIRES) next = Quality.FLAC;
                     else if (quality == Quality.FLAC) next = Quality.K320;
                     else next = null;
+                    // 无 ALAC 解码器时不再尝试无损档
+                    if (next != null && next != Quality.K320 && !deviceSupportsAlac()) {
+                        next = Quality.K320;
+                    }
                     if (next != null) {
                         appleMusicAttempt(ctx, music, next, onStarted);
                         return;
