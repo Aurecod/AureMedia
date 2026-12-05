@@ -34,7 +34,7 @@ public class PlaylistDetailActivity extends BaseActivity {
     private final List<PlaylistStore.Track> tracks = new ArrayList<>();
     private RecyclerView list;
     /** ★ 折叠头（对齐栖弦 expanding_header_search / immersive_playlist_chrome）。 */
-    private View collapseHost;
+    private LinearLayout collapseHost;
     private TextView summaryView;
     private int collapseRange;
 
@@ -141,7 +141,9 @@ public class PlaylistDetailActivity extends BaseActivity {
         list.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override public void onScrolled(RecyclerView rv, int dx, int dy) {
                 if (collapseHost == null || collapseRange <= 0) return;
-                int off = computeVerticalScrollOffset();
+                LinearLayoutManager lm = (LinearLayoutManager) rv.getLayoutManager();
+                if (lm == null) return;
+                int off = lm.findFirstVisibleItemPosition() * ResUtil.dp2px(56);
                 float p = Math.min(1f, off / (float) collapseRange);
                 collapseHost.setAlpha(1f - p);
                 collapseHost.setTranslationY(-collapseRange * p * 0.35f);
