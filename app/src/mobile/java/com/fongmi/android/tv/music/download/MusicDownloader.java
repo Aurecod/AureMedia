@@ -126,7 +126,7 @@ public final class MusicDownloader {
         final Quality quality = qualityFor(ms);
         // ★ 音质候选：首选 + 依次降级（脚本常只支持部分档位，单一档位会
         //   「没有返回播放地址」；对齐栖弦逐档回退）
-        final List<Quality> qualityList = new ArrayList<>();
+        final List<Quality> qualityList = new java.util.ArrayList<>();
         {
             int start = quality == null ? Quality.RANK.size() - 1 : Math.max(0, quality.rank());
             for (int i = start; i < Quality.RANK.size(); i++) {
