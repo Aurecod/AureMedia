@@ -187,6 +187,14 @@ public class PlaylistDetailActivity extends BaseActivity {
         mBinding.root.removeAllViews();
         mBinding.root.addView(root, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // ★ 迷你播放条（对齐栖弦：歌单页起播后常驻底部）
+        com.fongmi.android.tv.music.ui.MiniPlayerBar mini =
+            new com.fongmi.android.tv.music.ui.MiniPlayerBar(this,
+                () -> startActivity(new Intent(this, MusicPlayActivity.class)));
+        FrameLayout.LayoutParams miniLp = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ResUtil.dp2px(50), android.view.Gravity.BOTTOM);
+        miniLp.bottomMargin = ResUtil.dp2px(16);
+        mBinding.root.addView(mini, miniLp);
     }
 
     private void refresh() {

@@ -212,6 +212,14 @@ public class LeaderboardDetailActivity extends BaseActivity {
         mBinding.root.removeAllViews();
         mBinding.root.addView(scroll, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // ★ 迷你播放条（对齐栖弦：榜单页起播后常驻底部）
+        com.fongmi.android.tv.music.ui.MiniPlayerBar mini =
+            new com.fongmi.android.tv.music.ui.MiniPlayerBar(this,
+                () -> startActivity(new Intent(this, MusicPlayActivity.class)));
+        FrameLayout.LayoutParams miniLp = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(50), Gravity.BOTTOM);
+        miniLp.bottomMargin = dp(16);
+        mBinding.root.addView(mini, miniLp);
 
         search.addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}

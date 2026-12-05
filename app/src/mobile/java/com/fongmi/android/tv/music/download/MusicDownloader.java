@@ -124,6 +124,18 @@ public final class MusicDownloader {
         }
         setMusic(song);
         final Quality quality = qualityFor(ms);
+        // ★ 音质候选：首选 + 依次降级（脚本常只支持部分档位，单一档位会
+        //   「没有返回播放地址」；对齐栖弦逐档回退）
+        final List<Quality> qualityList = new ArrayList<>();
+        {
+            int start = quality == null ? Quality.RANK.size() - 1 : Math.max(0, quality.rank());
+            for (int i = start; i < Quality.RANK.size(); i++) {
+                Quality q = Quality.RANK.get(i);
+                if (song.source != null && source.qualitiesFor(song.source).contains(q)
+                    && !qualityList.contains(q)) qualityList.add(q);
+            }
+            if (qualityList.isEmpty()) qualityList.add(quality == null ? Quality.K128 : quality);
+        }
         final MusicSourceRecord src = source;
         new Thread(() -> {
             DownloadStore.Entry entry = new DownloadStore.Entry();
@@ -136,12 +148,24 @@ public final class MusicDownloader {
             entry.createdAt = System.currentTimeMillis();
             entry.status = "downloading";
             DownloadStore.get(App.get()).add(entry);
-            new MusicSourceManager().resolveWithSource(src.runtimeKey(), src.script,
-                song, quality, new MusicSourceManager.Callback<Map<String, Object>>() {
+            final int[] qi = {0};
+            final MusicSourceManager mgr = new MusicSourceManager();
+            mgr.resolveWithSource(src.runtimeKey(), src.script,
+                song, qualityList.get(0), new MusicSourceManager.Callback<Map<String, Object>>() {
                     @Override
                     public void onResult(Map<String, Object> value) {
                         String url = value.get("url") == null ? "" : String.valueOf(value.get("url"));
-                        if (url.isEmpty()) { fail(entry, "音源没有返回下载地址"); return; }
+                        if (url.isEmpty()) {
+                            // ★ 该档无地址 → 降级到下一档重试（对齐栖弦逐档回退）
+                            qi[0]++;
+                            if (qi[0] < qualityList.size()) {
+                                mgr.resolveWithSource(src.runtimeKey(), src.script, song,
+                                    qualityList.get(qi[0]), this);
+                                return;
+                            }
+                            fail(entry, "音源没有返回下载地址（已尝试 " + qualityList.size() + " 档）");
+                            return;
+                        }
                         try {
                             File out = targetDir();
                             String name = fileNameFor(MusicSettings.get(App.get()), song, extOf(url));
@@ -166,6 +190,12 @@ public final class MusicDownloader {
 
                     @Override
                     public void onError(String code, String message) {
+                        qi[0]++;
+                        if (qi[0] < qualityList.size()) {
+                            mgr.resolveWithSource(src.runtimeKey(), src.script, song,
+                                qualityList.get(qi[0]), this);
+                            return;
+                        }
                         fail(entry, message);
                     }
                 });
