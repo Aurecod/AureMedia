@@ -238,6 +238,10 @@ public class MusicPlayerView extends FrameLayout {
         @Override
         public PagerVH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             FrameLayout page = new FrameLayout(parent.getContext());
+            // ★ ViewPager2 强制要求页面 fill：不设 MATCH_PARENT 会抛
+            //   IllegalStateException: Pages must fill the whole ViewPager2
+            page.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             if (viewType == 0) {
                 page.addView(cover, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
