@@ -420,6 +420,112 @@ public class MusicPlayActivity extends BaseActivity {
         sleepRunnable = null;
     }
 
+    /** ★ 播放器外观设置（对齐栖弦 player_appearance_settings）：主题模式 / 方形封面 / 歌词模糊 / 迷你歌词。 */
+    private void showAppearanceSheet() {
+        android.app.Dialog dialog = new android.app.Dialog(this,
+            android.R.style.Theme_Translucent_NoTitleBar);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        android.graphics.drawable.GradientDrawable bg =
+            new android.graphics.drawable.GradientDrawable();
+        bg.setColor(MusicTokens.SURFACE_CONTAINER);
+        bg.setCornerRadii(new float[]{dp(28), dp(28), dp(28), dp(28), 0, 0, 0, 0});
+        root.setBackground(bg);
+        root.setPadding(dp(20), dp(14), dp(20), dp(16));
+
+        TextView title = new TextView(this);
+        title.setText("播放器外观");
+        title.setTextSize(20f);
+        title.setTextColor(MusicTokens.ON_SURFACE);
+        title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+            android.graphics.Typeface.BOLD));
+        root.addView(title, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        final android.content.SharedPreferences prefs =
+            getSharedPreferences("music_prefs", MODE_PRIVATE);
+
+        // 主题模式
+        LinearLayout themeRow = new LinearLayout(this);
+        themeRow.setOrientation(LinearLayout.HORIZONTAL);
+        themeRow.setGravity(Gravity.CENTER_VERTICAL);
+        themeRow.setPadding(0, dp(16), 0, dp(10));
+        TextView themeLabel = new TextView(this);
+        themeLabel.setText("主题模式");
+        themeLabel.setTextSize(15f);
+        themeLabel.setTextColor(MusicTokens.ON_SURFACE);
+        themeRow.addView(themeLabel, new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView themeValue = new TextView(this);
+        String mode = prefs.getString("theme_mode", "system");
+        themeValue.setText("system".equals(mode) ? "跟随系统" : "light".equals(mode) ? "浅色" : "深色");
+        themeValue.setTextSize(14f);
+        themeValue.setTextColor(MusicTokens.PRIMARY);
+        themeRow.addView(themeValue);
+        root.addView(themeRow, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        themeRow.setOnClickListener(v -> {
+            String[] labels = {"跟随系统", "浅色", "深色"};
+            String[] codes = {"system", "light", "dark"};
+            int cur = "system".equals(mode) ? 0 : "light".equals(mode) ? 1 : 2;
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("主题模式")
+                .setSingleChoiceItems(labels, cur, (d, w) -> {
+                    prefs.edit().putString("theme_mode", codes[w]).apply();
+                    com.fongmi.android.tv.music.ui.MusicTokens.applyThemeMode(codes[w]);
+                    d.dismiss();
+                    dialog.dismiss();
+                    com.fongmi.android.tv.utils.Notify.show("主题模式：" + labels[w]);
+                })
+                .show();
+        });
+
+        // 方形封面
+        addAppearanceSwitch(root, "方形专辑封面", "square_album_cover", false, prefs);
+        // 关闭歌词模糊
+        addAppearanceSwitch(root, "关闭歌词视图模糊", "lyric_view_blur_disabled", false, prefs);
+        // 迷你歌词
+        addAppearanceSwitch(root, "迷你歌词", "mini_lyrics", true, prefs);
+
+        dialog.setContentView(root);
+        android.view.Window w = dialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
+                android.graphics.Color.TRANSPARENT));
+            w.setGravity(Gravity.BOTTOM);
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        dialog.show();
+    }
+
+    private void addAppearanceSwitch(LinearLayout root, String label, String key,
+                                     boolean def, android.content.SharedPreferences prefs) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(10), 0, dp(10));
+        TextView t = new TextView(this);
+        t.setText(label);
+        t.setTextSize(15f);
+        t.setTextColor(MusicTokens.ON_SURFACE);
+        row.addView(t, new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        android.widget.Switch sw = new android.widget.Switch(this);
+        sw.setChecked(prefs.getBoolean(key, def));
+        row.addView(sw);
+        row.setOnClickListener(v -> {
+            boolean next = !sw.isChecked();
+            sw.setChecked(next);
+            prefs.edit().putBoolean(key, next).apply();
+            if ("mini_lyrics".equals(key) && playerView != null) {
+                playerView.setMiniLyricsEnabled(next);
+            }
+        });
+        root.addView(row, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
     private void showCoverSheet() {
         final MusicInfo music = player.getCurrentMusic();
         if (music == null) return;
@@ -445,9 +551,7 @@ public class MusicPlayActivity extends BaseActivity {
                                 "已切换音质");
                         });
                 }
-                @Override public void onAppearance() {
-                    com.fongmi.android.tv.utils.Notify.show("播放器外观设置待完善");
-                }
+                @Override public void onAppearance() { showAppearanceSheet(); }
                 @Override public void onMiniLyrics(boolean enabled) {
                     com.fongmi.android.tv.music.store.MusicSettings.get(
                         MusicPlayActivity.this).raw().edit().putBoolean("mini_lyrics", enabled);

@@ -199,6 +199,12 @@ public final class CoverActionsSheet {
             0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         miniRow.addView(sw, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        // ★ 整行可点切换（原来只有小开关能点，用户反馈"开关显示要修"）
+        miniRow.setOnClickListener(v -> {
+            boolean next = !sw.isChecked();
+            sw.setChecked(next);
+            if (cb != null) cb.onMiniLyrics(next);
+        });
         miniRow.setPadding(dp(ctx, 4), dp(ctx, 14), dp(ctx, 4), dp(ctx, 14));
         group2.addView(miniRow, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -335,6 +341,14 @@ public final class CoverActionsSheet {
                 }
             }
         } catch (Throwable ignored) { }
+        if (out.isEmpty()) {
+            // ★ 搜索结果常不带 qualitys：回退到「在线播放音质」可选项，
+            //   否则「播放音质」永远灰着（用户反馈无法切换）
+            out.add(Quality.HIRES);
+            out.add(Quality.FLAC);
+            out.add(Quality.K320);
+            out.add(Quality.K128);
+        }
         return out;
     }
 

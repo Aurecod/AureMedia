@@ -37,7 +37,9 @@ public final class MusicSourceManager {
         void onError(String code, String message);
     }
 
-    private static final long RESOLVE_TIMEOUT_MS = 2000;
+    // ★ 解析超时 2s 太短：音源脚本要联网取播放地址（部分平台 3-8s），
+        //   实测下载/播放大量「音源解析超时」。放宽到 15s，仍保留兜底。
+        private static final long RESOLVE_TIMEOUT_MS = 15000;
     private static final long LOAD_TIMEOUT_MS = 12000;
 
     private final MusicSourceRuntimeBridge bridge;
