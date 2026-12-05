@@ -199,6 +199,11 @@ public class MusicPlayerView extends FrameLayout {
         if (miniLyrics != null) miniLyrics.setLyricError(message);
     }
 
+    /** ★ 歌词加载中态（对齐栖弦「歌词加载中」+ graphic_eq）。 */
+    public void setLyricLoading(boolean loading) {
+        if (lyricsPanel != null) lyricsPanel.setLoading(loading);
+    }
+
     /** 切换封面/歌词视图。 */
     public void toggleLyrics() {
         showLyrics(!showingLyrics);

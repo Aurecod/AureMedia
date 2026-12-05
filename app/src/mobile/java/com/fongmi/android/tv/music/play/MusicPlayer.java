@@ -370,6 +370,24 @@ public final class MusicPlayer {
         for (Listener l : listeners) l.onQueueChanged();
     }
 
+    /**
+     * ★ 从队列移除指定下标（对齐栖弦 removeQueueEntry）。
+     * 移除当前曲之前的项时 queueIndex 前移，移除当前曲本身则改播相邻项。
+     */
+    public void removeQueueEntry(int index) {
+        if (index < 0 || index >= queue.size()) return;
+        boolean removedCurrent = index == queueIndex;
+        queue.remove(index);
+        if (queue.isEmpty()) {
+            queueIndex = -1;
+        } else if (index < queueIndex) {
+            queueIndex--;
+        } else if (removedCurrent) {
+            queueIndex = Math.min(queueIndex, queue.size() - 1);
+        }
+        for (Listener l : listeners) l.onQueueChanged();
+    }
+
     public List<com.fongmi.android.tv.music.model.MusicInfo> getQueue() {
         return queue;
     }

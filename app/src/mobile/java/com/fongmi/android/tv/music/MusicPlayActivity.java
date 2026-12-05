@@ -138,11 +138,15 @@ public class MusicPlayActivity extends BaseActivity {
 
     private void loadLyric() {
         MusicInfo music = player.getCurrentMusic();
+        // ★ 进入加载态（对齐栖弦「歌词加载中」）
+        playerView.setLyricLoading(true);
         if (music == null) {
+            playerView.setLyricLoading(false);
             playerView.setLyricError("未获取到当前歌曲信息");
             return;
         }
         if (music.source == null) {
+            playerView.setLyricLoading(false);
             playerView.setLyricError("当前歌曲无音源标识，无法拉取歌词");
             return;
         }
@@ -152,6 +156,7 @@ public class MusicPlayActivity extends BaseActivity {
                 @Override public void onResult(com.fongmi.android.tv.music.model.LyricInfo lyric) {
                     // ★ 歌词回调在 OkHttp 线程，必须切主线程操作 View（否则 render→removeAllViews 在 API 36 NPE）
                     runOnUiThread(() -> {
+                        playerView.setLyricLoading(false);
                         playerView.setLyricError(null);
                         playerView.setLyric(lyric);
                         currentLyric = lyric;
@@ -161,6 +166,7 @@ public class MusicPlayActivity extends BaseActivity {
                 }
                 @Override public void onError(String message) {
                     runOnUiThread(() -> {
+                        playerView.setLyricLoading(false);
                         playerView.setLyric(new com.fongmi.android.tv.music.model.LyricInfo());
                         // ★ 失败原因可见（原来静默清空，用户永远不知道歌词为什么没出来）
                         playerView.setLyricError(message == null || message.isEmpty()
@@ -192,54 +198,15 @@ public class MusicPlayActivity extends BaseActivity {
     }
 
     private void showQueueSheet() {
-        List<MusicInfo> q = player.getQueue();
-        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this);
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(20), dp(12), dp(20), dp(12));
-        TextView title = new TextView(this);
-        title.setText("播放列表 · 共 " + q.size() + " 首");
-        title.setTextColor(MusicTokens.ON_SURFACE);
-        title.setTextSize(16);
-        title.setPadding(0, 0, 0, dp(8));
-        col.addView(title);
-        if (q.isEmpty()) {
-            TextView empty = new TextView(this);
-            empty.setText("当前没有可显示的播放列表");
-            empty.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
-            empty.setPadding(0, dp(16), 0, dp(16));
-            col.addView(empty);
-        } else {
-            // ★ 可滚动选歌：歌曲行包进 ScrollView（固定高度，超出滚动）
-            android.widget.ScrollView scroll = new android.widget.ScrollView(this);
-            LinearLayout rows = new LinearLayout(this);
-            rows.setOrientation(LinearLayout.VERTICAL);
-            for (int i = 0; i < q.size(); i++) {
-                MusicInfo m = q.get(i);
-                TextView row = new TextView(this);
-                row.setText((i == player.getQueueIndex() ? "▶ " : "  ") + (i + 1) + ". "
-                    + (m.name == null ? "" : m.name)
-                    + (m.singer == null || m.singer.isEmpty() ? "" : "  —  " + m.singer));
-                row.setTextColor(i == player.getQueueIndex() ? MusicTokens.PRIMARY : MusicTokens.withAlpha(MusicTokens.ON_SURFACE, 0.83f));
-                row.setTextSize(14);
-                row.setPadding(dp(4), dp(10), dp(4), dp(10));
-                final int fi = i;
-                row.setOnClickListener(v -> { playQueueItem(fi); });
-                rows.addView(row);
-            }
-            scroll.addView(rows);
-            col.addView(scroll, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(380)));
-        }
-        b.setView(col);
-        b.setNegativeButton("关闭", null);
-        final android.app.AlertDialog dlg = b.create();
-        dlg.show();
-        // ★ 背景随主题：AlertDialog 默认背景由系统主题决定，这里覆盖为 token 表面色
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setColor(MusicTokens.SURFACE_HIGH);
-        bg.setCornerRadius(dp(16));
-        if (dlg.getWindow() != null) dlg.getWindow().setBackgroundDrawable(bg);
+        // ★ 自绘底部 Sheet（对齐栖弦 PlaybackQueueSheet）：卡片行 + 封面 + 左滑移除 + 播放条动画
+        com.fongmi.android.tv.music.ui.QueueSheet.show(this, player,
+            new com.fongmi.android.tv.music.ui.QueueSheet.Callback() {
+                @Override public void onSelect(int index) { playQueueItem(index); }
+                @Override public void onRemove(int index) {
+                    player.removeQueueEntry(index);
+                    com.fongmi.android.tv.utils.Notify.show("已从播放列表移除");
+                }
+            });
     }
 
     private void showSleepSheet() {
