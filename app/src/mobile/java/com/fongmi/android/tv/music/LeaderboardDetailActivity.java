@@ -435,10 +435,24 @@ public class LeaderboardDetailActivity extends BaseActivity {
     private void playTrack(MusicInfo music) {
         // ★ 统一走 MusicPlayback 回退链（质量降级 × 多源，对齐原版 useFirstAvailable），
         // 避免排行榜详情页单源单质量失败即报「获取不到歌曲ID」。
+        // ★ 整单入队 + 播选中那首（对齐栖弦 playFromPlaylistQueue(entry, queue)）；
+        //   只起播，不跳播放页。
+        java.util.List<com.fongmi.android.tv.music.model.MusicInfo> list = currentList();
+        int idx = list.indexOf(music);
+        if (idx >= 0 && list.size() > 1) {
+            com.fongmi.android.tv.music.play.MusicPlayer.get().setQueue(
+                new java.util.ArrayList<>(list), idx);
+        }
         statusText.setText("正在解析「" + music.name + "」…");
         // ★ 只起播，不跳播放页（对齐栖弦：迷你条显示，留在当前页）
         com.fongmi.android.tv.music.play.MusicPlayback.play(this, music, () ->
             runOnUiThread(() -> statusText.setText("")));
+    }
+
+    /** ★ 当前展示（过滤后）的歌曲列表。 */
+    private java.util.List<com.fongmi.android.tv.music.model.MusicInfo> currentList() {
+        return new java.util.ArrayList<>(
+            filtered.isEmpty() ? tracks : filtered);
     }
 
     private Map<String, String> headersFor(MusicSource source) {

@@ -343,7 +343,13 @@ public class PlaylistDetailActivity extends BaseActivity {
                 //   走 MusicPlayback 音源解析链；本地文件（dataUri）才直接播。
                 if (tr.source != null && !tr.source.isEmpty()) {
                     com.fongmi.android.tv.music.model.MusicInfo music = trackToMusicInfo(tr);
-                    // ★ 只起播，不跳播放页（对齐栖弦：迷你条显示，留在当前页）
+                    // ★ 整单入队 + 播选中那首（对齐栖弦 playFromPlaylistQueue(entry, queue)）；
+                    //   只起播不跳页（栖弦：迷你条显示，留在当前页）
+                    java.util.List<com.fongmi.android.tv.music.model.MusicInfo> list =
+                        new java.util.ArrayList<>();
+                    for (PlaylistStore.Track t : tracks) list.add(trackToMusicInfo(t));
+                    int idx = position < list.size() ? position : 0;
+                    MusicPlayer.get().setQueue(list, idx);
                     com.fongmi.android.tv.music.play.MusicPlayback.play(
                         PlaylistDetailActivity.this, music, null);
                 } else {
