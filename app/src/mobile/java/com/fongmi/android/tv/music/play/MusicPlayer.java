@@ -371,8 +371,12 @@ public final class MusicPlayer {
     }
 
     /**
-     * ★ 从队列移除指定下标（对齐栖弦 removeQueueEntry）。
-     * 移除当前曲之前的项时 queueIndex 前移，移除当前曲本身则改播相邻项。
+     * ★ 从队列移除指定下标（对齐栖弦 removeQueueEntry，
+     * player_controller.dart:1289-1331）。
+     *
+     * - 移除非当前曲：queueIndex 前移，继续播放不变
+     * - 移除当前曲：切到下一首可播项；队列空则停止播放（queueIndex=-1）
+     * - 暂停时移除当前曲：只换 index，不自动开播（保持暂停）
      */
     public void removeQueueEntry(int index) {
         if (index < 0 || index >= queue.size()) return;
@@ -380,10 +384,13 @@ public final class MusicPlayer {
         queue.remove(index);
         if (queue.isEmpty()) {
             queueIndex = -1;
+            // 移除最后一首 → 停止播放（对齐栖弦 _stopRemovedTrack）
+            try { player.stop(); } catch (Throwable ignored) { }
         } else if (index < queueIndex) {
             queueIndex--;
         } else if (removedCurrent) {
-            queueIndex = Math.min(queueIndex, queue.size() - 1);
+            // 切到下一首（越界回 0）；是否真正开播由调用方按原播放态决定
+            queueIndex = queueIndex >= queue.size() ? 0 : queueIndex;
         }
         for (Listener l : listeners) l.onQueueChanged();
     }

@@ -182,7 +182,7 @@ public final class QueueSheet {
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             int bottom = insets.getSystemWindowInsetBottom();
             v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(),
-                dp(ctx, 12) + bottom);
+                dp(12) + bottom);
             return insets;
         });
         root.requestApplyInsets();

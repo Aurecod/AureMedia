@@ -208,8 +208,24 @@ public class MusicPlayActivity extends BaseActivity {
             new com.fongmi.android.tv.music.ui.QueueSheet.Callback() {
                 @Override public void onSelect(int index) { playQueueItem(index); }
                 @Override public void onRemove(int index) {
+                    boolean removingCurrent = index == player.getQueueIndex();
+                    boolean wasPlaying = player.isPlaying();
                     player.removeQueueEntry(index);
-                    com.fongmi.android.tv.utils.Notify.show("已从播放列表移除");
+                    if (removingCurrent) {
+                        int next = player.getQueueIndex();
+                        if (next < 0) {
+                            // 队列已空，已停止播放
+                            com.fongmi.android.tv.utils.Notify.show("已从播放列表移除");
+                        } else if (wasPlaying) {
+                            // 移除当前曲且原本在播 → 切到下一首
+                            playQueueItem(next);
+                        } else {
+                            // 暂停时保持暂停，只换当前曲
+                            com.fongmi.android.tv.utils.Notify.show("已从播放列表移除");
+                        }
+                    } else {
+                        com.fongmi.android.tv.utils.Notify.show("已从播放列表移除");
+                    }
                 }
             });
     }
