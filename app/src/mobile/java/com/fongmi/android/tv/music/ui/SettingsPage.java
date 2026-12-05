@@ -1033,12 +1033,9 @@ public class SettingsPage {
     }
 
     // ================= 辅助：value / index =================
+    /** ★ 统一版本源：与视频版块/关于弹窗/崩溃日志一致（AppVersion.displayName）。 */
     private String versionLabel() {
-        try {
-            android.content.pm.PackageInfo pi = context.getPackageManager()
-                .getPackageInfo(context.getPackageName(), 0);
-            return "AureMedia " + pi.versionName;
-        } catch (Throwable e) { return "AureMedia"; }
+        return "AureMedia " + com.fongmi.android.tv.utils.AppVersion.displayName();
     }
 
     private String sourceSummary() {

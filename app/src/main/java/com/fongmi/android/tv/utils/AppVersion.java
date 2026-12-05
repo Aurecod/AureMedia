@@ -36,15 +36,19 @@ public final class AppVersion {
     }
 
     /**
-     * ★ 关于页显示名：版本 + build 计数以上角标加在 build 上（如 {@code 1.0.9-build⁺²}）。
-     * 上角标只加在 build 标识上，不改主版本号。
+     * ★ 关于页显示名：统一版本源（视频/音乐/崩溃日志都走这里）。
+     *
+     * - 正式版（如 {@code 1.0.13-正式版}）等非 build 后缀 → 原样显示，不再追加 build⁺N
+     * - {@code X.Y.Z} 或 {@code X.Y.Z-build-N} + buildSeq>0 → {@code X.Y.Z-build⁺N}
+     * - buildSeq=0（刚发过正式版）→ 原样
      */
     public static String displayName() {
         String base = fullName();
         if (base.isEmpty()) return base;
+        // 只有 "-build" / "-build-N" 结尾才需要附上标计数；-正式版 等后缀保持原样
+        if (!base.matches("(?i)-build(?:-[0-9]+)?$")) return base;
         int seq = buildSeq();
         if (seq <= 0) return base;
-        // 去掉 -build-N / -build 后缀，统一还原为 versionBase-build 再附上标计数
         String cleaned = base.replaceFirst("(?i)-build(?:-[0-9]+)?$", "");
         return cleaned + "-build" + superscript(seq);
     }
