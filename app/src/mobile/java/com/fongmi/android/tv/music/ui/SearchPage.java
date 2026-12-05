@@ -360,7 +360,13 @@ public class SearchPage {
         if (chipHost == null) return;
         chipHost.removeAllViews();
         if (enabledSources == null) {
-            enabledSources = com.fongmi.android.tv.music.store.MusicSettings.get(context).searchSources();
+            java.util.List<String> codes = new ArrayList<>();
+            for (String c : com.fongmi.android.tv.music.store.MusicSettings.get(context).searchSources()) {
+                if (!"am".equals(c)) codes.add(c);
+            }
+            // ★ Apple Music 始终可选（内置平台，需卡密）
+            codes.add("am");
+            enabledSources = codes.toArray(new String[0]);
         }
         String[] all = new String[enabledSources.length + 1];
         all[0] = "all";
@@ -399,6 +405,9 @@ public class SearchPage {
             case "tx": return 0xFF31C27C;
             case "kg": return 0xFF00A1FF;
             case "kw": return 0xFF1C9CE6;
+            case "mg": return 0xFFFF2D55;
+            case "qs": return 0xFF00E0C6;
+            case "am": return 0xFFFA2D48;
             default:   return 0xFFC20C0C;
         }
     }
@@ -408,6 +417,9 @@ public class SearchPage {
             case "tx": return "QQ";
             case "kg": return "酷狗";
             case "kw": return "酷我";
+            case "mg": return "咪咕";
+            case "qs": return "汽水";
+            case "am": return "Apple";
             default: return "网易";
         }
     }
@@ -431,6 +443,60 @@ public class SearchPage {
         load(keyword.trim(), true);
     }
 
+    /** ★ Apple Music 搜索类型：分类 tab → type。 */
+    private String appleType() {
+        if (currentSource == null || !"am".equals(currentSource)) return "song";
+        switch (currentCategory) {
+            case 1: return "artist";
+            case 4: return "album";
+            default: return "song";
+        }
+    }
+
+    /** 当前是否在展示专辑/艺人（目录）结果——点击行进详情而非播放。 */
+    private boolean isCatalogMode() {
+        return "am".equals(currentSource) && (currentCategory == 1 || currentCategory == 4);
+    }
+
+    /** ★ 专辑/艺人详情：列出曲目，点曲起播（不跳播放页）。 */
+    private void showCatalogDialog(MusicInfo item) {
+        final boolean artist = currentCategory == 1;
+        statusText.setText("正在加载「" + item.name + "」…");
+        com.fongmi.android.tv.music.api.AppleMusicApi.detail(context, item.id, artist,
+            new com.fongmi.android.tv.music.api.AppleMusicApi.DetailCallback() {
+                @Override public void onResult(String name, String cover, String creator,
+                                               List<MusicInfo> tracks, int total) {
+                    statusText.setText("");
+                    if (tracks.isEmpty()) {
+                        com.fongmi.android.tv.utils.Notify.show("「" + name + "」没有可显示的曲目");
+                        return;
+                    }
+                    String[] labels = new String[tracks.size()];
+                    for (int i = 0; i < tracks.size(); i++) {
+                        MusicInfo t = tracks.get(i);
+                        String s = (i + 1) + ". " + t.name;
+                        if (t.singer != null && !t.singer.trim().isEmpty()) s += " — " + t.singer.trim();
+                        labels[i] = s;
+                    }
+                    new android.app.AlertDialog.Builder(context)
+                        .setTitle(name + " · " + tracks.size() + " 首")
+                        .setItems(labels, (d, w) -> {
+                            MusicInfo t = tracks.get(w);
+                            // ★ 整单入队 + 播当前首，不跳播放页
+                            com.fongmi.android.tv.music.play.MusicPlayer.get().setQueue(new ArrayList<>(tracks), w);
+                            com.fongmi.android.tv.music.play.MusicPlayback.play(
+                                context, t, null);
+                        })
+                        .setNegativeButton("关闭", null)
+                        .show();
+                }
+                @Override public void onError(String message) {
+                    statusText.setText("");
+                    com.fongmi.android.tv.utils.Notify.show(message);
+                }
+            });
+    }
+
     private void load(String keyword, boolean reset) {
         if (loading) return;
         loading = true;
@@ -438,7 +504,7 @@ public class SearchPage {
         // ★ Apple Music 走独立客户端（卡密 + ikun/聆澜）
         if ("am".equals(currentSource)) {
             com.fongmi.android.tv.music.api.AppleMusicApi.search(
-                context, "song", keyword, page, 30,
+                context, appleType(), keyword, page, 30,
                 new com.fongmi.android.tv.music.api.AppleMusicApi.Callback() {
                     @Override public void onResult(List<MusicInfo> songs, int total, boolean more) {
                         loading = false;
@@ -597,7 +663,11 @@ public class SearchPage {
             row.addView(badge);
 
             row.setOnClickListener(v -> {
-                if (onPlay != null) onPlay.onPlay(music);
+                if (isCatalogMode()) {
+                    showCatalogDialog(music);
+                } else if (onPlay != null) {
+                    onPlay.onPlay(music);
+                }
             });
             // ★ 长按 → 音质选择（对齐栖弦 quality_picker_sheet）；
             //   无其他音质时退化为直接下载

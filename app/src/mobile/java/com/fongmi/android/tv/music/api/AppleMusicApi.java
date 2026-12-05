@@ -342,6 +342,86 @@ public final class AppleMusicApi {
         });
     }
 
+    // ---------------- 专辑 / 艺人详情 ----------------
+
+    public interface DetailCallback {
+        void onResult(String name, String coverUrl, String creator,
+                      List<MusicInfo> tracks, int trackCount);
+        void onError(String message);
+    }
+
+    /** artist=false → /music/album；artist=true → /music/artist（view=songs）。 */
+    public static void detail(Context ctx, String id, boolean artist, DetailCallback cb) {
+        AppleMusicService service = AppleMusicCardStore.get(ctx).service();
+        String card = AppleMusicCardStore.get(ctx).card(service);
+        if (service.needsCard() && (card == null || card.isEmpty())) {
+            cb.onError(AppleMusicCardStore.requiredMessage(service));
+            return;
+        }
+        if (!id.matches("\\d+")) { cb.onError("Apple Music ID 无效"); return; }
+        switch (service) {
+            case IKUN: ikunDetail(card, id, artist, cb); break;
+            case CERU: ceruDetail(card, id, artist, cb); break;
+            default: cb.onError("公开目录暂不支持详情，请在设置中导入 Apple Music 卡密"); break;
+        }
+    }
+
+    private static void ikunDetail(String card, String id, boolean artist,
+                                   DetailCallback cb) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("source", "am");
+        body.put("musicId", id);
+        body.put("page", 1);
+        body.put("limit", 100);
+        if (artist) body.put("view", "songs");
+        ikunPost(artist ? "/music/artist" : "/music/album", body, card,
+            new JsonCallback() {
+                @Override public void onJson(JSONObject result) {
+                    JSONObject info = result.optJSONObject("info");
+                    List<MusicInfo> tracks = parseSongs(
+                        result.optJSONArray("data") != null
+                            ? result.optJSONArray("data") : new JSONArray(), false);
+                    String name = info == null ? "" : text(info, "name");
+                    if (name.isEmpty()) {
+                        name = "Apple Music " + (artist ? "艺人" : "专辑");
+                    }
+                    String cover = info == null ? "" : text(info, "coverUrl", "cover");
+                    String creator = info == null ? "" : text(info, "artistName", "artist");
+                    int total = result.optInt("total", tracks.size());
+                    cb.onResult(name, cover, creator, tracks, total);
+                }
+                @Override public void onError(String message) { cb.onError(message); }
+            });
+    }
+
+    private static void ceruDetail(String card, String id, boolean artist,
+                                   DetailCallback cb) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("source", "am");
+        body.put("musicId", id);
+        body.put("page", 1);
+        body.put("limit", 100);
+        if (artist) body.put("view", "songs");
+        ceruPost(artist ? "/api/music/artist" : "/api/music/album", body, card,
+            new JsonCallback() {
+                @Override public void onJson(JSONObject result) {
+                    JSONObject info = result.optJSONObject("info");
+                    JSONArray rows = result.optJSONArray("data");
+                    if (rows == null) rows = result.optJSONArray("songs");
+                    List<MusicInfo> tracks = parseSongs(rows != null ? rows : new JSONArray(), false);
+                    String name = info == null ? "" : text(info, "name");
+                    if (name.isEmpty()) {
+                        name = "Apple Music " + (artist ? "艺人" : "专辑");
+                    }
+                    String cover = info == null ? "" : text(info, "coverUrl", "cover");
+                    String creator = info == null ? "" : text(info, "artistName", "artist");
+                    int total = result.optInt("total", tracks.size());
+                    cb.onResult(name, cover, creator, tracks, total);
+                }
+                @Override public void onError(String message) { cb.onError(message); }
+            });
+    }
+
     // ---------------- 卡密校验 ----------------
 
     public static void validateCard(Context ctx, AppleMusicService service, String card,
