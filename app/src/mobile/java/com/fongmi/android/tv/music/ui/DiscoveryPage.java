@@ -38,7 +38,9 @@ public class DiscoveryPage {
     private static final String[] PLATFORM_LABELS = {"网易云", "QQ", "酷狗", "酷我", "咪咕", "汽水"};
     private final Context context;
     private final OnBoardTap onBoardTap;
-    private final Runnable onSearch;
+    public interface OnSearch { void onSearch(String keyword); }
+
+    private final OnSearch onSearch;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private String currentSource = "wy";
     private LinearLayout chipRow;
@@ -83,7 +85,7 @@ public class DiscoveryPage {
     };
     private static final String[] CATEGORY_ICONS = {"✦", "🔥", "✚", "♥", "↗"};
 
-    public DiscoveryPage(Context context, OnBoardTap onBoardTap, Runnable onSearch) {
+    public DiscoveryPage(Context context, OnBoardTap onBoardTap, OnSearch onSearch) {
         this.context = context;
         this.onBoardTap = onBoardTap;
         this.onSearch = onSearch;
@@ -137,21 +139,25 @@ public class DiscoveryPage {
         // ★ 平台按钮位置（platform_button_on_left）：右侧模式先占位，待搜索框之后插入
         if (platformOnLeft()) toolbar.addView(platformBtn);
 
-        // 搜索框（点击进入搜索页）
-        LinearLayout searchBar = new LinearLayout(context);
-        searchBar.setOrientation(LinearLayout.HORIZONTAL);
-        searchBar.setGravity(Gravity.CENTER_VERTICAL);
+        // ★ 搜索框：真输入，提交后才转场到结果页（对齐栖弦，不是点击即跳页）
+        android.widget.EditText searchBar = new android.widget.EditText(context);
+        searchBar.setHint("搜索歌曲、艺人、歌单、专辑");
+        searchBar.setTextColor(MusicTokens.ON_SURFACE);
+        searchBar.setHintTextColor(0xB0AEAEB2);
+        searchBar.setTextSize(13f);
+        searchBar.setSingleLine(true);
         searchBar.setBackground(rounded(MusicTokens.SURFACE_HIGH, 18));
         searchBar.setPadding(dp(12), 0, dp(6), 0);
         searchBar.setMinimumHeight(dp(52));
-        TextView searchIcon = text("🔍", 15, MusicTokens.ON_SURFACE_VARIANT, 400);
-        searchBar.addView(searchIcon);
-        View gap3 = new View(context);
-        searchBar.addView(gap3, new LinearLayout.LayoutParams(dp(8), 1));
-        TextView searchHint = text("搜索歌曲、艺人、歌单、专辑", 13, 0xB0AEAEB2, 500);
-        searchBar.addView(searchHint, new LinearLayout.LayoutParams(0,
-            ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        searchBar.setOnClickListener(v -> { if (onSearch != null) onSearch.run(); });
+        searchBar.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        searchBar.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) {
+                String kw = v.getText().toString().trim();
+                if (onSearch != null && !kw.isEmpty()) onSearch.onSearch(kw);
+                return true;
+            }
+            return false;
+        });
         LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(
             0, dp(52), 1f);
         searchLp.setMargins(dp(10), 0, 0, 0);

@@ -61,9 +61,17 @@ public class SearchPage {
     private LinearLayout chipHost;
     private String[] enabledSources = null;
 
+    /** ★ 从发现页提交搜索后带入的关键字（空 = 不自动搜）。 */
+    private final String initialKeyword;
+
     public SearchPage(Context context, OnPlay onPlay) {
+        this(context, onPlay, null);
+    }
+
+    public SearchPage(Context context, OnPlay onPlay, String initialKeyword) {
         this.context = context;
         this.onPlay = onPlay;
+        this.initialKeyword = initialKeyword;
         // 默认搜索平台（对齐设置页 default_search_source；all 回退 wy）
         String d = com.fongmi.android.tv.music.store.MusicSettings.get(context).defaultSearchSource();
         this.currentSource = ("all".equals(d) || d == null || d.isEmpty()) ? "wy" : d;
@@ -232,6 +240,12 @@ public class SearchPage {
         root.addView(list, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
+        // ★ 带着关键字进来 → 直接出结果（栖弦：搜索后才转场到结果页）
+        if (initialKeyword != null && !initialKeyword.trim().isEmpty()) {
+            input.setText(initialKeyword.trim());
+            input.setSelection(initialKeyword.trim().length());
+            search(initialKeyword.trim());
+        }
         return root;
     }
 
