@@ -254,7 +254,7 @@ public class LyricsPanel extends FrameLayout {
 
     // ---------------- 适配器 ----------------
 
-    private final class LineAdapter extends RecyclerView.Adapter<LineAdapter.VH> {
+    private final class LineAdapter extends RecyclerView.Adapter<VH> {
         private final List<LyricInfo.LyricLine> rows = new ArrayList<>();
         private final List<Boolean> transFlags = new ArrayList<>();
 

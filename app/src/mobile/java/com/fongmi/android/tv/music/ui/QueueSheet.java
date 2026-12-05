@@ -262,7 +262,7 @@ public final class QueueSheet {
 
     // ---------------- 适配器 ----------------
 
-    private static final class QueueAdapter extends RecyclerView.Adapter<QueueAdapter.VH> {
+    private static final class QueueAdapter extends RecyclerView.Adapter<VH> {
         private final Context ctx;
         private final List<MusicInfo> data;
         private final Callback cb;
