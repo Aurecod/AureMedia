@@ -89,7 +89,7 @@ public final class CoverActionsSheet {
         bg.setCornerRadii(new float[]{
             dp(ctx, 28), dp(ctx, 28), dp(ctx, 28), dp(ctx, 28), 0, 0, 0, 0});
         root.setBackground(bg);
-        root.setPadding(0, 0, 0, dp(ctx, 12) + navBarHeight(ctx));
+        root.setPadding(0, 0, 0, dp(ctx, 12));
 
         root.addView(handleRow(ctx));
 
@@ -218,6 +218,14 @@ public final class CoverActionsSheet {
         ft.setPadding(dp(ctx, 20), dp(ctx, 14), dp(ctx, 20), dp(ctx, 6));
         root.addView(ft, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        // ★ 用真实 WindowInsets 避让导航栏（硬编码易重复留白）
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            int bottom = insets.getSystemWindowInsetBottom();
+            v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(),
+                dp(ctx, 12) + bottom);
+            return insets;
+        });
+        root.requestApplyInsets();
         return root;
     }
 
@@ -348,11 +356,6 @@ public final class CoverActionsSheet {
         }
     }
 
-    /** ★ 导航栏高度（EdgeToEdge 下底部 Sheet 需避让）。 */
-    private static int navBarHeight(Context ctx) {
-        int id = ctx.getResources().getIdentifier("navigation_bar_height", "dimen", "android");
-        return id > 0 ? ctx.getResources().getDimensionPixelSize(id) : 0;
-    }
 
     private static int dp(Context ctx, float value) {
         return (int) android.util.TypedValue.applyDimension(

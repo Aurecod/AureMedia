@@ -56,11 +56,6 @@ public final class QueueSheet {
     private QueueSheet() {}
 
     /** dp(float) —— ResUtil.dp2px 只收 int，这里支持小数 dp（2.6dp 播放条等）。 */
-    /** ★ 导航栏高度（EdgeToEdge 下底部 Sheet 需避让）。 */
-    private static int navBarHeight(Context ctx) {
-        int id = ctx.getResources().getIdentifier("navigation_bar_height", "dimen", "android");
-        return id > 0 ? ctx.getResources().getDimensionPixelSize(id) : 0;
-    }
 
     private static int dp(float value) {
         return (int) android.util.TypedValue.applyDimension(
@@ -108,7 +103,7 @@ public final class QueueSheet {
             dp(28), dp(28), dp(28), dp(28),
             0, 0, 0, 0});
         root.setBackground(bg);
-        root.setPadding(0, 0, 0, dp(12) + navBarHeight(root.getContext()));
+        root.setPadding(0, 0, 0, dp(12));
 
         // drag handle（栖弦 prism.SheetDragHandle）
         LinearLayout handleRow = new LinearLayout(ctx);
@@ -183,6 +178,14 @@ public final class QueueSheet {
             });
             attachSwipe(list, cb);
         }
+        // ★ 用真实 WindowInsets 避让导航栏（硬编码易重复留白）
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            int bottom = insets.getSystemWindowInsetBottom();
+            v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(),
+                dp(ctx, 12) + bottom);
+            return insets;
+        });
+        root.requestApplyInsets();
         root.setOnClickListener(v -> dialog.dismiss());
         return root;
     }

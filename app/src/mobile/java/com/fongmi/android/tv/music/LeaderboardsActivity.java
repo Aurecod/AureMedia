@@ -52,7 +52,8 @@ public class LeaderboardsActivity extends BaseActivity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(MusicTokens.SURFACE);
-        root.setPadding(ResUtil.dp2px(14), dp(12), ResUtil.dp2px(14), 0);
+        // ★ 避状态栏（EdgeToEdge）
+        root.setPadding(ResUtil.dp2px(14), statusBar() + dp(12), ResUtil.dp2px(14), 0);
 
         // 顶栏：返回 + 标题
         LinearLayout top = new LinearLayout(this);
@@ -235,6 +236,12 @@ public class LeaderboardsActivity extends BaseActivity {
         if (widthDp >= 720) return 4;
         if (widthDp >= 500) return 3;
         return 2;
+    }
+
+    /** ★ 状态栏高度（EdgeToEdge 下需手动避让）。 */
+    private int statusBar() {
+        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        return id > 0 ? getResources().getDimensionPixelSize(id) : 0;
     }
 
     private int dp(int v) {

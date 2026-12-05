@@ -126,7 +126,8 @@ public class LeaderboardDetailActivity extends BaseActivity {
         LinearLayout chrome = new LinearLayout(this);
         chrome.setOrientation(LinearLayout.HORIZONTAL);
         chrome.setGravity(Gravity.CENTER_VERTICAL);
-        chrome.setPadding(dp(4), dp(12), dp(16), dp(4));
+        // ★ 避状态栏（EdgeToEdge）
+        chrome.setPadding(dp(4), statusBar() + dp(12), dp(16), dp(4));
         TextView back = text("‹", 30, Color.WHITE);
         back.setPadding(dp(12), 0, dp(12), 0);
         back.setOnClickListener(v -> finish());
@@ -489,6 +490,12 @@ public class LeaderboardDetailActivity extends BaseActivity {
         tv.setGravity(Gravity.CENTER);
         tv.setBackground(rounded(bgColor, 24));
         return tv;
+    }
+
+    /** ★ 状态栏高度（EdgeToEdge 下需手动避让）。 */
+    private int statusBar() {
+        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        return id > 0 ? getResources().getDimensionPixelSize(id) : 0;
     }
 
     private int dp(int v) {
