@@ -19,8 +19,14 @@ def releaseTag = (System.getenv('WEBHTV_RELEASE_TAG') ?: '').replace('\\', '\\\\
 def apkSuffix = (System.getenv('WEBHTV_APK_SUFFIX') ?: '').replace('"', '').replace('\\', '')
 def buildSuffix = (System.getenv('WEBHTV_BUILD_SUFFIX') ?: '').replace('"', '').replace('\\', '')
 def versionBase = "1.0.15"
-// ★ build 计数：同版本每次 build +1（CI build 模式递增写回）。关于页以 build⁺N 上标显示。
-def buildSeq = 6
+// ★ build 计数：正式版发布后从 0 起，每次 build +1（CI build 模式成功后写回）。
+//   关于页以 build⁺N 上标显示（N 从 1 起，对齐用户规则）。
+def buildSeq = 0
+// ★ 用户规则（2026-12-06）：正式版 = versionBase-正式版（如 1.0.15-正式版）；
+//   之后每次 build = (versionBase+1)-build⁺N（如 1.0.16-build⁺¹）。build 的主号由 CI
+//   用 WEBHTV_BUILD_VERSION 覆盖为 versionBase+1；本地/正式版用 versionBase。
+def buildVersion = (System.getenv('WEBHTV_BUILD_VERSION') ?: versionBase).replace('"', '').replace('\\', '')
+def buildCode = (System.getenv('WEBHTV_BUILD_CODE') ?: '10015').replace('"', '').replace('\\', '').toInteger()
 def gitRevision = 'unavailable'
 def gitState = 'unavailable'
 def mpvSourceLock = new groovy.json.JsonSlurper().parse(rootProject.file('third_party/mpv-native-lock.json'))
@@ -43,8 +49,8 @@ android {
         applicationId "com.auremedia.app"
         minSdk libs.versions.minSdk.get().toInteger()
         targetSdk libs.versions.targetSdk.get().toInteger()
-        versionCode 10015
-        versionName versionBase + (buildSuffix ? "-$buildSuffix" : "")
+        versionCode buildCode
+        versionName buildVersion + (buildSuffix ? "-$buildSuffix" : "")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField "String", "BUILD_TIME", "\"${buildTime}\""
         buildConfigField "String", "BUILD_SEQ", "\"${buildSeq}\""
