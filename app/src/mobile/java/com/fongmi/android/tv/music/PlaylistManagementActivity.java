@@ -8,6 +8,7 @@ import android.widget.FrameLayout;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.databinding.ActivityMusicPlayBinding;
+import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.music.store.PlaylistStore;
 import com.fongmi.android.tv.music.ui.PlaylistPage;
 import com.fongmi.android.tv.ui.base.BaseActivity;

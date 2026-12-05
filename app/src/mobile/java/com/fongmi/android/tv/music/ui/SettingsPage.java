@@ -517,7 +517,7 @@ public class SettingsPage {
     private void pickScanDir() {
         try {
             android.content.Intent i = new android.content.Intent(
-                android.provider.Settings.ACTION_OPEN_DOCUMENT_TREE);
+                android.content.Intent.ACTION_OPEN_DOCUMENT_TREE);
             i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
                 | android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
             ((android.app.Activity) context).startActivityForResult(i, 9101);
