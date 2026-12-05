@@ -260,13 +260,37 @@ public class MusicActivity extends BaseActivity {
         }
     }
 
+    /** ★ 双击返回退桌面窗口（对齐栖弦 _doubleBackExitWindow）。 */
+    private static final long DOUBLE_BACK_WINDOW_MS = 2000L;
+    private long lastBackMs = 0L;
+    private android.widget.Toast doubleBackToast;
+
     @Override
     public void onBackPressed() {
         // 设置页子页时：系统返回键回概览，不退出
         if (currentTab == 2 && activeSettingsPage != null && activeSettingsPage.handleBack()) {
             return;
         }
-        super.onBackPressed();
+        // ★ 双击返回退桌面（对齐栖弦 app_shell.dart:469-476）：
+        //   2s 内再按一次 → 退到桌面；否则 Toast 提示
+        long now = System.currentTimeMillis();
+        if (now - lastBackMs < DOUBLE_BACK_WINDOW_MS) {
+            if (doubleBackToast != null) doubleBackToast.cancel();
+            lastBackMs = 0L;
+            super.onBackPressed();
+            return;
+        }
+        lastBackMs = now;
+        if (doubleBackToast != null) doubleBackToast.cancel();
+        doubleBackToast = android.widget.Toast.makeText(
+            this, "再次点击返回键切换到桌面", android.widget.Toast.LENGTH_SHORT);
+        doubleBackToast.show();
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            if (doubleBackToast != null) {
+                doubleBackToast.cancel();
+                doubleBackToast = null;
+            }
+        }, DOUBLE_BACK_WINDOW_MS);
     }
 
     /** SettingsPage 宿主实现（子页跳转 / 菜单 / toast）。 */

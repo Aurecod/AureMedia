@@ -63,6 +63,7 @@ public class MusicPlayActivity extends BaseActivity {
             }
             @Override
             public void onState(boolean playing, boolean loading, boolean ended) {
+                loadingState = loading;
                 playerView.setPlaying(playing);
             }
             @Override
@@ -115,6 +116,10 @@ public class MusicPlayActivity extends BaseActivity {
         }
         mBinding.root.post(poller);
     }
+
+    private boolean loadingState = false;
+
+    private boolean isLoading() { return loadingState; }
 
     private void playQueueItem(int index) {
         List<MusicInfo> q = player.getQueue();
@@ -232,16 +237,41 @@ public class MusicPlayActivity extends BaseActivity {
     }
 
     private void showCoverSheet() {
-        MusicInfo music = player.getCurrentMusic();
+        final MusicInfo music = player.getCurrentMusic();
         if (music == null) return;
-        String[] ops = {"添加到歌单", "下载歌曲"};
-        new android.app.AlertDialog.Builder(this)
-            .setTitle("歌曲选项 · " + (music.name == null ? "" : music.name))
-            .setItems(ops, (d, w) -> {
-                if (w == 0) { showAddToPlaylist(music); }
-                if (w == 1) { com.fongmi.android.tv.music.download.MusicDownloader.download(music); }
-            })
-            .show();
+        // ★ 自绘 Sheet（对齐栖弦 PlayerCoverActionsSheet）：3 项 + 禁用原因 + 外观/迷你歌词 + footer
+        com.fongmi.android.tv.music.ui.CoverActionsSheet.show(this, music, isLoading(),
+            new com.fongmi.android.tv.music.ui.CoverActionsSheet.Callback() {
+                @Override public void onAddToPlaylist() { showAddToPlaylist(music); }
+                @Override public void onDownload() {
+                    com.fongmi.android.tv.music.download.MusicDownloader.download(music);
+                }
+                @Override public void onQuality(com.fongmi.android.tv.music.model.Quality q) {
+                    // ★ 保留进度重播（对齐栖弦 switchQuality）
+                    long pos = player.getPosition();
+                    com.fongmi.android.tv.music.play.MusicPlayback.playWithQuality(
+                        MusicPlayActivity.this, music, q, () -> {
+                            String pic = music.meta != null && music.meta.picUrl != null
+                                ? music.meta.picUrl : null;
+                            String album = music.meta != null ? music.meta.albumName : null;
+                            playerView.setTrack(pic, music.name, music.singer, album);
+                            player.seekTo(pos);
+                            loadLyric();
+                            com.fongmi.android.tv.utils.Notify.show(
+                                "已切换音质");
+                        });
+                }
+                @Override public void onAppearance() {
+                    com.fongmi.android.tv.utils.Notify.show("播放器外观设置待完善");
+                }
+                @Override public void onMiniLyrics(boolean enabled) {
+                    com.fongmi.android.tv.music.store.MusicSettings.get(
+                        MusicPlayActivity.this).raw().edit().putBoolean("mini_lyrics", enabled);
+                    playerView.setMiniLyricsEnabled(enabled);
+                    com.fongmi.android.tv.utils.Notify.show(
+                        enabled ? "已开启迷你歌词" : "已关闭迷你歌词");
+                }
+            });
     }
 
     /** ★ 添加到歌单：列出本地歌单 + 新建（对齐 CyShineMusic PlaylistStore.addTrack）。 */

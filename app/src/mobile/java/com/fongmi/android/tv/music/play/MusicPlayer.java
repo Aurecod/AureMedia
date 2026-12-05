@@ -537,6 +537,12 @@ public final class MusicPlayer {
         this.retryCallback = callback;
     }
 
+    /**
+     * ★ 连续换源失败预算（对齐栖弦 _maxConsecutiveSourceFailureSkips = 10，
+     * player_controller.dart:51）：连续 10 首仍无法播放则暂停。
+     */
+    private static final int MAX_CONSECUTIVE_SOURCE_FAILURE_SKIPS = 10;
+
     private void handlePlaybackFailure(String msg, boolean network) {
         consecutiveFailures++;
         lastErrorMsg = msg;
@@ -544,8 +550,12 @@ public final class MusicPlayer {
         com.fongmi.android.tv.music.MusicDiag.playbackError(full);
         for (Listener l : listeners) l.onError(msg);
         if (network) {
-            // 网络错误：停留本曲，15s 重试 + 网络恢复续播（对齐 _scheduleNetworkResume）
-            String netMsg = "网络不可用，请检查网络后重试";
+            // ★ 网络错误：停留本曲，15s 重试 + 网络恢复续播（对齐 _scheduleNetworkResume）。
+            //   自动播放场景下用「恢复后将自动继续播放」，避免提示反复打扰
+            //   （对齐栖弦 player_controller.dart:787-789）。
+            String netMsg = autoPlayOnNetworkWait
+                ? "网络不可用，恢复后将自动继续播放"
+                : "网络不可用，请检查网络后重试";
             lastErrorMsg = netMsg;
             for (Listener l : listeners) l.onError(netMsg);
             networkWait = true;
@@ -553,14 +563,27 @@ public final class MusicPlayer {
             startNetworkMonitoring();
             return;
         }
-        // 非网络错误：连续失败 ≤3 次内重新解析（换源/降质），否则停止并提示
-        if (consecutiveFailures <= 3 && retryCallback != null) {
+        // ★ 连续换源失败达预算 → 暂停（对齐栖弦「连续切换 10 首歌曲仍无法播放，已暂停」）
+        if (consecutiveFailures >= MAX_CONSECUTIVE_SOURCE_FAILURE_SKIPS) {
+            stopNetworkMonitoring();
+            String limit = "连续切换 " + MAX_CONSECUTIVE_SOURCE_FAILURE_SKIPS
+                + " 首歌曲仍无法播放，已暂停";
+            lastErrorMsg = limit;
+            for (Listener l : listeners) l.onError(limit);
+            pause();
+            return;
+        }
+        // 非网络错误：预算内重新解析（换源/降质），否则停止并提示
+        if (retryCallback != null) {
             retryCallback.run();
         } else {
             stopNetworkMonitoring();
             com.fongmi.android.tv.utils.Notify.show(msg + "（已重试 " + consecutiveFailures + " 次）");
         }
     }
+
+    /** ★ 是否在等网络恢复期间自动续播（决定网络提示文案）。 */
+    private boolean autoPlayOnNetworkWait = true;
 
     private void retryPlayback() {
         networkWait = false;

@@ -32,6 +32,9 @@ public final class MusicPlayback {
      * 解析并播放一首歌（启用音源中找支持该平台的，逐质量降级 + 逐音源降级）。
      */
     private static Quality qualityFor(Context ctx, MusicInfo music) {
+        // ★ 封面菜单手动选过音质 → 优先用该覆盖（对齐栖弦 per-track quality）
+        Quality override = music == null ? null : qualityOverride(music.id);
+        if (override != null) return override;
         String q = com.fongmi.android.tv.music.store.MusicSettings.get(ctx).playQuality();
         Quality preferred = null;
         switch (q == null ? "highest" : q) {
@@ -51,6 +54,28 @@ public final class MusicPlayback {
         MusicPlayer.get().resetFailureBudget();
         playInternal(ctx, music, onStarted);
     }
+
+    /**
+     * ★ 指定音质播放（对齐栖弦 switchQuality：封面菜单「播放音质」选中后保留进度重播）。
+     * 覆盖按歌曲 id 记录，后续自动重试沿用同一音质。
+     */
+    public static void playWithQuality(Context ctx, MusicInfo music, Quality quality,
+                                       OnStarted onStarted) {
+        if (music == null || quality == null) return;
+        if (music.id != null && !music.id.isEmpty()) {
+            sQualityOverrides.put(music.id, quality);
+        }
+        MusicPlayer.get().resetFailureBudget();
+        playInternal(ctx, music, onStarted);
+    }
+
+    /** 某首歌已选定的音质（无覆盖返回 null）。 */
+    public static Quality qualityOverride(String musicId) {
+        return musicId == null ? null : sQualityOverrides.get(musicId);
+    }
+
+    private static final java.util.Map<String, Quality> sQualityOverrides =
+        new java.util.concurrent.ConcurrentHashMap<>();
 
     /** 自动重试：重新解析当前曲目（不重置预算，供 MusicPlayer 错误恢复回调）。 */
     public static void retry(Context ctx) {

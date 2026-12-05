@@ -204,6 +204,17 @@ public class MusicPlayerView extends FrameLayout {
         if (lyricsPanel != null) lyricsPanel.setLoading(loading);
     }
 
+    /** ★ 迷你歌词显隐（对齐栖弦 showMiniLyrics，封面页三行歌词）。 */
+    public void setMiniLyricsEnabled(boolean enabled) {
+        if (miniLyrics != null) {
+            miniLyrics.setVisibility(enabled && !showingLyrics ? VISIBLE : GONE);
+        }
+    }
+
+    private boolean miniLyricsEnabled() {
+        return com.fongmi.android.tv.music.store.MusicSettings.get(context).miniLyrics();
+    }
+
     /** 切换封面/歌词视图。 */
     public void toggleLyrics() {
         showLyrics(!showingLyrics);
@@ -223,7 +234,8 @@ public class MusicPlayerView extends FrameLayout {
         // 歌词页顶部栏背景统一为 playerSurface
         if (chromeRow != null) chromeRow.setBackgroundColor(show
             ? MusicTokens.playerSurface() : android.graphics.Color.TRANSPARENT);
-        if (miniLyrics != null) miniLyrics.setVisibility(show ? GONE : VISIBLE);
+        if (miniLyrics != null) miniLyrics.setVisibility(
+            show || !miniLyricsEnabled() ? GONE : VISIBLE);
         if (metaRow != null) metaRow.setVisibility(show ? GONE : VISIBLE);
         if (transportRow != null) transportRow.setVisibility(show ? GONE : VISIBLE);
     }

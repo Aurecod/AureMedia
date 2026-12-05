@@ -46,6 +46,8 @@ public final class MusicSettings {
     public int lyricFontSize() { return p.getInt("lyric_font_size", 28); }
     /** 歌词粗细（原版 100-1000 步 100 默认 200）。 */
     public int lyricFontWeight() { return p.getInt("lyric_font_weight", 200); }
+    /** ★ 迷你歌词开关（对齐栖弦 showMiniLyrics，封面页显示三行歌词）。 */
+    public boolean miniLyrics() { return p.getBoolean("mini_lyrics", true); }
 
     // ---- 搜索 ----
     public String defaultSearchSource() { return p.getString("default_search_source", "all"); }
