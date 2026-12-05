@@ -129,6 +129,21 @@ public class PlaylistDetailActivity extends BaseActivity {
         shuffle.setPadding(ResUtil.dp2px(16), ResUtil.dp2px(8), ResUtil.dp2px(16), ResUtil.dp2px(8));
         shuffle.setOnClickListener(v -> playAll(true));
         inner.addView(shuffle);
+        // ★ 批量下载（对齐栖弦 playlist_batch_download_bar）
+        TextView downloadAll = new TextView(this);
+        downloadAll.setText("下载");
+        downloadAll.setTextSize(13f);
+        downloadAll.setTextColor(MusicTokens.PRIMARY);
+        GradientDrawable dabg = new GradientDrawable();
+        dabg.setColor(MusicTokens.SURFACE_HIGH);
+        dabg.setCornerRadius(ResUtil.dp2px(999));
+        downloadAll.setBackground(dabg);
+        downloadAll.setPadding(ResUtil.dp2px(16), ResUtil.dp2px(8),
+            ResUtil.dp2px(16), ResUtil.dp2px(8));
+        downloadAll.setOnClickListener(v -> downloadAll());
+        View dgap = new View(this);
+        inner.addView(dgap, new LinearLayout.LayoutParams(ResUtil.dp2px(8), 1));
+        inner.addView(downloadAll);
         collapseHost.addView(inner, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(collapseHost, new LinearLayout.LayoutParams(
@@ -152,6 +167,22 @@ public class PlaylistDetailActivity extends BaseActivity {
         });
         root.addView(list, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // ★ 宽屏（sw600dp / 横屏）：左列头部+摘要，右列曲目（对齐栖弦 playlist_wide_layout）
+        if (isWide()) {
+            root.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout left = new LinearLayout(this);
+            left.setOrientation(LinearLayout.VERTICAL);
+            left.setLayoutParams(new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.MATCH_PARENT, 0.42f));
+            left.addView(header, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            left.addView(collapseHost, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            root.addView(left);
+            root.addView(list, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.MATCH_PARENT, 0.58f));
+        }
 
         mBinding.root.removeAllViews();
         mBinding.root.addView(root, new FrameLayout.LayoutParams(
@@ -187,6 +218,26 @@ public class PlaylistDetailActivity extends BaseActivity {
         MusicPlayer.get().setQueue(queue, 0);
         // ★ 只起播，不跳播放页（对齐栖弦）
         com.fongmi.android.tv.music.play.MusicPlayback.play(this, queue.get(0), null);
+    }
+
+    /** ★ 宽屏判定（sw600dp / 横屏，对齐栖弦 wide 布局）。 */
+    private boolean isWide() {
+        return getResources().getDisplayMetrics().widthPixels
+            > getResources().getDisplayMetrics().density * 600;
+    }
+
+    /** ★ 下载整单（逐首走 MusicDownloader，含 AM 内置客户端）。 */
+    private void downloadAll() {
+        if (tracks.isEmpty()) {
+            com.fongmi.android.tv.utils.Notify.show("歌单还是空的");
+            return;
+        }
+        int n = 0;
+        for (PlaylistStore.Track t : tracks) {
+            com.fongmi.android.tv.music.download.MusicDownloader.download(trackToMusicInfo(t));
+            n++;
+        }
+        com.fongmi.android.tv.utils.Notify.show("已加入下载队列 " + n + " 首");
     }
 
     private int statusBar() {

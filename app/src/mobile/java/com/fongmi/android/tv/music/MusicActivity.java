@@ -280,6 +280,16 @@ public class MusicActivity extends BaseActivity {
         }
     }
 
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        // ★ SAF 目录选择结果转给设置页
+        if (activeSettingsPage != null
+            && activeSettingsPage.handleActivityResult(requestCode, resultCode, data)) {
+            return;
+        }
+    }
+
     /** ★ 双击返回退桌面窗口（对齐栖弦 _doubleBackExitWindow）。 */
     private static final long DOUBLE_BACK_WINDOW_MS = 2000L;
     private long lastBackMs = 0L;

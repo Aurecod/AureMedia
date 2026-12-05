@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.music.store;
 
 import android.content.Context;
+import android.content.Context;
 import android.content.SharedPreferences;
 
 import com.fongmi.android.tv.music.model.AppleMusicService;
@@ -18,6 +19,7 @@ import com.fongmi.android.tv.music.model.AppleMusicService;
 public final class AppleMusicCardStore {
 
     private static final String PREFS = "music_prefs";
+    /** ★ 卡密加密后的存储 key（CryptoPrefs 内部再分表）。 */
     private static final String KEY_SERVICE = "apple_music_service";
     private static final String KEY_IKUN = "apple_music_ikun_card";
     private static final String KEY_CERU = "apple_music_ceru_card";
@@ -26,9 +28,11 @@ public final class AppleMusicCardStore {
 
     private static volatile AppleMusicCardStore instance;
     private final SharedPreferences prefs;
+    private final Context context;
 
     private AppleMusicCardStore(Context context) {
-        prefs = context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        this.context = context.getApplicationContext();
+        prefs = this.context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
     public static AppleMusicCardStore get(Context context) {
@@ -52,12 +56,14 @@ public final class AppleMusicCardStore {
     public String card(AppleMusicService service) {
         String k = key(service);
         if (k == null) return null;
-        String card = prefs.getString(k, null);
+        // ★ 优先读加密存储，回退旧明文（首次自动迁移）
+        String card = CryptoPrefs.get(context, k, prefs.getString(k, null));
         if (card != null) card = card.trim();
         if (card != null && !card.isEmpty()) return card;
         // 聆澜旧 key 兼容
         if (service == AppleMusicService.CERU) {
-            String legacy = prefs.getString(KEY_CERU_LEGACY, null);
+            String legacy = CryptoPrefs.get(context, KEY_CERU_LEGACY,
+                prefs.getString(KEY_CERU_LEGACY, null));
             if (legacy != null) legacy = legacy.trim();
             if (legacy != null && !legacy.isEmpty()) return legacy;
         }
@@ -75,10 +81,15 @@ public final class AppleMusicCardStore {
         if (k == null) return;
         String card = value == null ? "" : value.trim();
         if (card.isEmpty()) {
+            CryptoPrefs.remove(context, k);
             prefs.edit().remove(k).apply();
-            if (service == AppleMusicService.CERU) prefs.edit().remove(KEY_CERU_LEGACY).apply();
+            if (service == AppleMusicService.CERU) {
+                CryptoPrefs.remove(context, KEY_CERU_LEGACY);
+                prefs.edit().remove(KEY_CERU_LEGACY).apply();
+            }
         } else {
-            prefs.edit().putString(k, card).apply();
+            CryptoPrefs.put(context, k, card);
+            prefs.edit().remove(k).apply();
         }
     }
 

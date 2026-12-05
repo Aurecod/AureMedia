@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.music.play;
 
 import android.content.Context;
+import androidx.annotation.NonNull;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.BitmapShader;
@@ -65,6 +66,8 @@ public class MusicPlayerView extends FrameLayout {
     private View transportRow;
     private View chromeRow;
     private FrameLayout coverWrap;
+    /** ★ 封面/歌词分页（对齐栖弦 PageView）。 */
+    private androidx.viewpager2.widget.ViewPager2 pager;
     /** ★ 空播放态（对齐栖弦 _EmptyPlayer）。 */
     private LinearLayout emptyHost;
     /** 竖屏内容列（空播放态时隐藏）。 */
@@ -82,7 +85,10 @@ public class MusicPlayerView extends FrameLayout {
         super(context);
         this.context = context;
         this.control = control;
-        boolean carPad = com.fongmi.android.tv.music.store.MusicSettings.get(context).carPadMode();
+        // ★ 宽屏（sw600dp / 横屏）或车机模式 → 左右分栏（对齐栖弦 CarDisplayLayout.wideOf）
+        boolean carPad = com.fongmi.android.tv.music.store.MusicSettings.get(context).carPadMode()
+            || getResources().getDisplayMetrics().widthPixels
+                > getResources().getDisplayMetrics().density * 600;
         if (carPad) buildCarRow(); else buildColumn();
     }
 
@@ -216,6 +222,84 @@ public class MusicPlayerView extends FrameLayout {
         if (lyricsPanel != null) lyricsPanel.setLoading(loading);
     }
 
+    /** ★ 分页行（封面页/歌词页容器）。 */
+    private static final class PagerVH extends androidx.recyclerview.widget.RecyclerView.ViewHolder {
+        PagerVH(View v) { super(v); }
+    }
+
+    /** ★ 封面页/歌词页两页适配器（对齐栖弦 PageView）。 */
+    private final class PagerAdapter extends androidx.recyclerview.widget.RecyclerView.Adapter<PagerVH> {
+        @Override public int getItemCount() { return 2; }
+
+        @Override
+        public void onBindViewHolder(PagerVH h, int position) { }
+
+        @NonNull
+        @Override
+        public PagerVH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            FrameLayout page = new FrameLayout(parent.getContext());
+            if (viewType == 0) {
+                page.addView(cover, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            } else {
+                page.addView(lyricsPanel, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            }
+            return new PagerVH(page);
+        }
+
+        @Override
+        public int getItemViewType(int position) { return position; }
+
+
+    }
+
+    /** ★ 下拉关闭（仅竖向；横向翻页由 ViewPager2 处理）。 */
+    private void attachPullToDismiss(View v) {
+        final float slop = android.view.ViewConfiguration.get(context).getScaledTouchSlop();
+        final float[] downY = {0f};
+        final boolean[] pulling = {false};
+        v.setOnTouchListener((view, ev) -> {
+            switch (ev.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    downY[0] = ev.getY();
+                    pulling[0] = false;
+                    return false;
+                case android.view.MotionEvent.ACTION_MOVE:
+                    float dy = ev.getY() - downY[0];
+                    if (!pulling[0] && dy > slop) pulling[0] = true;
+                    if (pulling[0]) {
+                        float max = getHeight() * 0.5f;
+                        float d = Math.min(dy, max);
+                        setTranslationY(d * 0.92f);
+                        setAlpha(1f - 0.35f * (d / max));
+                        return true;
+                    }
+                    return false;
+                case android.view.MotionEvent.ACTION_UP:
+                    if (pulling[0]) {
+                        float dy2 = ev.getY() - downY[0];
+                        float threshold = Math.max(dp(120), getHeight() * 0.22f);
+                        pulling[0] = false;
+                        if (dy2 > threshold) {
+                            animate().translationY(getHeight()).alpha(0f)
+                                .setDuration(220)
+                                .setInterpolator(new android.view.animation.PathInterpolator(0.3f, 0f, 0.8f, 0.15f))
+                                .withEndAction(() -> { if (control != null) control.onBack(); })
+                                .start();
+                        } else {
+                            animate().translationY(0f).alpha(1f).setDuration(300)
+                                .setInterpolator(new android.view.animation.PathInterpolator(0.05f, 0.7f, 0.1f, 1f))
+                                .start();
+                        }
+                        return true;
+                    }
+                    return false;
+            }
+            return false;
+        });
+    }
+
     /** ★ 顶部栏歌名/歌手换曲动画（对齐栖弦 TrackChangeSwitcher）。 */
     private void animateTrackChange() {
         android.view.animation.PathInterpolator curve =
@@ -254,17 +338,28 @@ public class MusicPlayerView extends FrameLayout {
      *  切到歌词页时隐藏封面下三行迷你歌词/歌名/进度控制，让歌词面板覆盖整个下方。
      *  背景保持透明（沿用页面流光背景），不再铺 playerSurface 色块（用户反馈"背景框好丑"）。 */
     private void showLyrics(boolean show) {
+        if (pager != null) {
+            // ★ 真 PageView 翻页（跟手 + 500ms emphasized）
+            pager.setCurrentItem(show ? 1 : 0, true);
+            showingLyrics = show;
+            applyLyricsChrome(show, false);
+            return;
+        }
         showingLyrics = show;
         if (cover != null) cover.setVisibility(show ? GONE : VISIBLE);
         if (lyricsPanel != null) lyricsPanel.setVisibility(show ? VISIBLE : GONE);
-        // ★ coverWrap / chromeRow 一律透明：歌词直接浮在页面背景上，无色块边界
+        applyLyricsChrome(show, true);
+    }
+
+    /** ★ 歌词页显隐的附带效果（背景透明、迷你歌词/歌名/进度隐藏、切换动效）。 */
+    private void applyLyricsChrome(boolean show, boolean animate) {
         if (coverWrap != null) coverWrap.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         if (chromeRow != null) chromeRow.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         if (miniLyrics != null) miniLyrics.setVisibility(
             show || !miniLyricsEnabled() ? GONE : VISIBLE);
         if (metaRow != null) metaRow.setVisibility(show ? GONE : VISIBLE);
         if (transportRow != null) transportRow.setVisibility(show ? GONE : VISIBLE);
-        // ★ 切换动效（对齐栖弦 PageView：500ms emphasized，封面左移出/歌词右移入）
+        if (!animate) return;
         android.view.animation.PathInterpolator curve =
             new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f);
         if (cover != null && !show) {
@@ -397,6 +492,7 @@ public class MusicPlayerView extends FrameLayout {
             LayoutParams.MATCH_PARENT, 0.45f);
         row.addView(left, leftLp);
 
+        pager = null; // ★ 车机/宽屏用左右分栏，不走 pager
         LinearLayout chrome = new LinearLayout(context);
         chrome.setOrientation(LinearLayout.HORIZONTAL);
         chrome.setGravity(Gravity.CENTER_VERTICAL);
@@ -581,30 +677,39 @@ public class MusicPlayerView extends FrameLayout {
         attachCoverSwipe(chrome);
         column.addView(chrome);
 
-        // 封面区（权重 1）—— 封面 + 歌词面板（左滑切歌词页，点击弹封面菜单）
+        // ★ 封面区（权重 1）= ViewPager2 两页（对齐栖弦 PageView：封面页 ⇄ 歌词页，可跟手翻页）
         coverWrap = new FrameLayout(context);
         coverWrap.setLayoutParams(new LinearLayout.LayoutParams(
             LayoutParams.MATCH_PARENT, 0, 1f));
         cover = new CoverView(context);
-        // ★ 共享元素转场名（对齐栖弦 artworkFlight）
         cover.setTransitionName("player_cover");
-        // ★ 封面响应式（对齐栖弦 min(w×0.86, h×0.62) clamp(160, 360×1.12)）
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
         int compactCover = Math.min(
             Math.round(dm.widthPixels * 0.86f), Math.round(dm.heightPixels * 0.62f));
         compactCover = Math.max(160, Math.min(compactCover, Math.round(dp(360) * 1.12f)));
-        // ★ 封面恢复改之前位置（用户反馈 build-69 的 BOTTOM 让封面掉下来）：改回 CENTER
-        FrameLayout.LayoutParams coverLp = new FrameLayout.LayoutParams(compactCover, compactCover,
-            Gravity.CENTER);
+        FrameLayout.LayoutParams coverLp = new FrameLayout.LayoutParams(
+            compactCover, compactCover, Gravity.CENTER);
         coverWrap.addView(cover, coverLp);
+
         lyricsPanel = new LyricsPanel(context);
         lyricsPanel.setOnSeek(pos -> control.onSeek(pos));
-        lyricsPanel.setVisibility(GONE);
-        coverWrap.addView(lyricsPanel, new LayoutParams(
-            LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-        // ★ 手势挂 coverWrap（全屏）而非 cover（居中 300dp）：用户滑动封面页任意区域都切歌词
-        attachCoverSwipe(coverWrap);
-        column.addView(coverWrap);
+
+        pager = new androidx.viewpager2.widget.ViewPager2(context);
+        pager.setId(View.generateViewId());
+        pager.setOrientation(androidx.viewpager2.widget.ViewPager2.ORIENTATION_HORIZONTAL);
+        pager.setAdapter(new PagerAdapter());
+        // 翻页时同步显隐（歌词页隐藏迷你歌词/歌名/进度）
+        pager.registerOnPageChangeCallback(new androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
+            @Override public void onPageSelected(int position) {
+                showingLyrics = position == 1;
+                applyLyricsChrome(showingLyrics, false);
+            }
+        });
+        // 下拉关闭手势挂 pager（横向翻页交给 ViewPager2）
+        attachPullToDismiss(pager);
+        LinearLayout.LayoutParams pagerLp = new LinearLayout.LayoutParams(
+            LayoutParams.MATCH_PARENT, 0, 1f);
+        column.addView(pager, pagerLp);
 
         // ★ 封面下只有专辑名（对齐栖弦 album_cluster.dart:217-241 _AlbumMetadata）：
         //   歌名/歌手已移到顶部栏（见 chromeTitles），此处不再重复。

@@ -487,6 +487,61 @@ public class SettingsPage {
             .show();
     }
 
+    private String appIconName() {
+        switch (prefs.getString("app_icon", "default")) {
+            case "classic": return "经典";
+            case "minimal": return "简约";
+            case "colorful": return "彩色";
+            default: return "默认";
+        }
+    }
+
+    private int appIconIndex() {
+        switch (prefs.getString("app_icon", "default")) {
+            case "classic": return 1;
+            case "minimal": return 2;
+            case "colorful": return 3;
+            default: return 0;
+        }
+    }
+
+    private String scanDirName() {
+        String uri = prefs.getString("music_scan_tree_uri", "");
+        if (uri == null || uri.isEmpty()) return "全部音乐";
+        int p = uri.lastIndexOf('%');
+        String tail = p > 0 ? uri.substring(p + 1) : uri;
+        return tail.length() > 18 ? tail.substring(0, 18) + "…" : tail;
+    }
+
+    /** ★ SAF 目录选择（ACTION_OPEN_DOCUMENT_TREE），授权后持久化 URI。 */
+    private void pickScanDir() {
+        try {
+            android.content.Intent i = new android.content.Intent(
+                android.provider.Settings.ACTION_OPEN_DOCUMENT_TREE);
+            i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            ((android.app.Activity) context).startActivityForResult(i, 9101);
+        } catch (Throwable e) {
+            host.toast("无法打开目录选择器");
+        }
+    }
+
+    /** 供宿主 Activity 转发 onActivityResult 回调用。 */
+    public boolean handleActivityResult(int requestCode, int resultCode,
+                                        android.content.Intent data) {
+        if (requestCode != 9101 || data == null || data.getData() == null) return false;
+        android.net.Uri uri = data.getData();
+        try {
+            context.getContentResolver().takePersistableUriPermission(uri,
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        } catch (Throwable ignored) { }
+        prefs.edit().putString("music_scan_tree_uri", uri.toString()).apply();
+        onChanged.run();
+        host.toast("音乐扫描目录已更新");
+        return true;
+    }
+
     private void buildNetwork(LinearLayout col) {
         addSectionHeader(col, null);
         LinearLayout card = card();
@@ -614,6 +669,8 @@ public class SettingsPage {
         // 下载卡片
         addSectionHeader(col, "下载");
         LinearLayout dlCard = card();
+        // ★ 存储目录（SAF，对齐栖弦 directory_picker_tile）
+        dlCard.addView(actionRowAt("ic_folder", "音乐扫描目录", scanDirName(), "▸", row -> pickScanDir()));
         dlCard.addView(actionRowAt("ic_tmdb_download", "批量下载音质", qualityName(prefs.getString("download_quality", "highest")), "▸", row ->
             host.showMenuAt(row, "批量下载音质", qualityNames(), qualityIndex(prefs.getString("download_quality", "highest")), i -> {
                 prefs.edit().putString("download_quality", QUALITY_CODES[i]).apply(); onChanged.run();
@@ -700,8 +757,16 @@ public class SettingsPage {
         card.addView(actionRowAt("🌗", "主题模式", themeModeName(), "▸", row -> host.showMenuAt(row,"主题模式", new String[]{"跟随系统", "浅色", "深色"}, themeModeIndex(), i -> {
                 prefs.edit().putString("theme_mode", new String[]{"system", "light", "dark"}[i]).apply(); onChanged.run();
             })));
+        // ★ 应用图标（对齐栖弦 app_icon_sheet）
+        card.addView(actionRowAt("ic_action_edit", "应用图标", appIconName(), "▸", row ->
+            host.showMenuAt(row, "应用图标", new String[]{"默认", "经典", "简约", "彩色"},
+                appIconIndex(), i -> {
+                    prefs.edit().putString("app_icon", new String[]{"default", "classic", "minimal", "colorful"}[i]).apply();
+                    onChanged.run();
+                    host.toast("应用图标已切换为 " + new String[]{"默认", "经典", "简约", "彩色"}[i]);
+                })));
         // 动态配色
-        card.addView(switchRow("🎨", "动态配色",
+        card.addView(switchRow("ic_action_edit", "动态配色",
             prefs.getBoolean("dynamic_color", false), b -> { prefs.edit().putBoolean("dynamic_color", b).apply(); onChanged.run(); }));
         col.addView(card, cardLp());
         // 主题色彩区块（原版 theme_color_settings：色板行 + 配色风格 + 恢复默认）

@@ -3,6 +3,7 @@ package com.fongmi.android.tv.music.ui;
 import android.content.Context;
 import android.content.Intent;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -25,6 +26,7 @@ public class DownloadPage {
     private final Context context;
     private final List<DownloadStore.Entry> entries = new ArrayList<>();
     private RecyclerView list;
+    private LinearLayout emptyHost;
 
     public DownloadPage(Context context) {
         this.context = context;
@@ -55,6 +57,32 @@ public class DownloadPage {
         root.addView(list, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
+        // ★ 空态（对齐栖弦 download_history_page 空态）
+        emptyHost = new LinearLayout(context);
+        emptyHost.setOrientation(LinearLayout.VERTICAL);
+        emptyHost.setGravity(Gravity.CENTER);
+        emptyHost.setPadding(ResUtil.dp2px(32), ResUtil.dp2px(24),
+            ResUtil.dp2px(32), ResUtil.dp2px(24));
+        emptyHost.setVisibility(View.GONE);
+        TextView et = new TextView(context);
+        et.setText("还没有下载记录");
+        et.setTextSize(16f);
+        et.setTextColor(MusicTokens.ON_SURFACE);
+        et.setGravity(Gravity.CENTER);
+        emptyHost.addView(et, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView es = new TextView(context);
+        es.setText("在歌曲菜单里选择「下载歌曲」后会出现在这里");
+        es.setTextSize(13f);
+        es.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
+        es.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.topMargin = ResUtil.dp2px(8);
+        emptyHost.addView(es, slp);
+        root.addView(emptyHost, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
         refresh();
         return root;
     }
@@ -63,6 +91,9 @@ public class DownloadPage {
         entries.clear();
         entries.addAll(DownloadStore.get(context).load());
         if (list != null) list.getAdapter().notifyDataSetChanged();
+        boolean empty = entries.isEmpty();
+        if (list != null) list.setVisibility(empty ? View.GONE : View.VISIBLE);
+        if (emptyHost != null) emptyHost.setVisibility(empty ? View.VISIBLE : View.GONE);
     }
 
     private int statusBar() {
