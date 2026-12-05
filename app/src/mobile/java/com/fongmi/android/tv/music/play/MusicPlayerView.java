@@ -359,6 +359,8 @@ public class MusicPlayerView extends FrameLayout {
         LinearLayout chrome = new LinearLayout(context);
         chrome.setOrientation(LinearLayout.HORIZONTAL);
         chrome.setGravity(Gravity.CENTER_VERTICAL);
+        // ★ 避状态栏
+        chrome.setPadding(0, statusBarHeight(), 0, 0);
         ImageView back = icon(com.fongmi.android.tv.R.drawable.ic_audio_close, MusicTokens.playerInk(), 30);
         back.setOnClickListener(v -> control.onBack());
         chrome.addView(back);
@@ -500,7 +502,8 @@ public class MusicPlayerView extends FrameLayout {
         LinearLayout chrome = new LinearLayout(context);
         chrome.setOrientation(LinearLayout.HORIZONTAL);
         chrome.setGravity(Gravity.CENTER_VERTICAL);
-        chrome.setPadding(dp(4), dp(12), dp(4), dp(4));
+        // ★ 避状态栏（BaseActivity 用 EdgeToEdge，内容画在状态栏下）
+        chrome.setPadding(dp(4), statusBarHeight() + dp(12), dp(4), dp(4));
         // ★ 栖弦紧凑顶部栏（top_chrome_row.dart:32-90）：左侧歌名 18sp w500 + 歌手 13sp w400 muted78%
         //   两行，右侧 2 个圆形浅底按钮（睡眠/更多），无返回箭头。
         LinearLayout chromeTitles = new LinearLayout(context);
@@ -753,6 +756,12 @@ public class MusicPlayerView extends FrameLayout {
 
     private int dp(int v) {
         return ResUtil.dp2px(v);
+    }
+
+    /** ★ 状态栏高度（BaseActivity 用 EdgeToEdge，内容画在状态栏下需手动避让）。 */
+    private int statusBarHeight() {
+        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        return id > 0 ? getResources().getDimensionPixelSize(id) : 0;
     }
 
     private static String format(long ms) {

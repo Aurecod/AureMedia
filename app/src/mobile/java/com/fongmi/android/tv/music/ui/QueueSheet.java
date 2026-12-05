@@ -56,6 +56,12 @@ public final class QueueSheet {
     private QueueSheet() {}
 
     /** dp(float) —— ResUtil.dp2px 只收 int，这里支持小数 dp（2.6dp 播放条等）。 */
+    /** ★ 导航栏高度（EdgeToEdge 下底部 Sheet 需避让）。 */
+    private static int navBarHeight(Context ctx) {
+        int id = ctx.getResources().getIdentifier("navigation_bar_height", "dimen", "android");
+        return id > 0 ? ctx.getResources().getDimensionPixelSize(id) : 0;
+    }
+
     private static int dp(float value) {
         return (int) android.util.TypedValue.applyDimension(
             android.util.TypedValue.COMPLEX_UNIT_DIP, value,
@@ -102,7 +108,7 @@ public final class QueueSheet {
             dp(28), dp(28), dp(28), dp(28),
             0, 0, 0, 0});
         root.setBackground(bg);
-        root.setPadding(0, 0, 0, dp(12));
+        root.setPadding(0, 0, 0, dp(12) + navBarHeight(root.getContext()));
 
         // drag handle（栖弦 prism.SheetDragHandle）
         LinearLayout handleRow = new LinearLayout(ctx);

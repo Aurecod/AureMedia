@@ -51,7 +51,7 @@ public class PlaylistManagementActivity extends BaseActivity {
             Intent intent = new Intent(this, PlaylistDetailActivity.class);
             intent.putExtra("playlistId", playlist.id);
             startActivity(intent);
-        });
+        }, false); // ★ 收藏区块已避让状态栏，本页不再重复留白
         root.addView(page.build(), new android.widget.LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         mBinding.root.removeAllViews();

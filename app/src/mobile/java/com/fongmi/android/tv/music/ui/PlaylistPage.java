@@ -32,9 +32,17 @@ public class PlaylistPage {
     private final List<PlaylistStore.Playlist> playlists = new ArrayList<>();
     private RecyclerView list;
 
+    /** ★ topInset=false：本页被叠在其它已避让状态栏的区块之下时不再重复留白。 */
+    private boolean topInset = true;
+
     public PlaylistPage(Context context, OnOpen onOpen) {
         this.context = context;
         this.onOpen = onOpen;
+    }
+
+    public PlaylistPage(Context context, OnOpen onOpen, boolean topInset) {
+        this(context, onOpen);
+        this.topInset = topInset;
     }
 
     public View build() {
@@ -45,7 +53,8 @@ public class PlaylistPage {
         LinearLayout header = new LinearLayout(context);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(ResUtil.dp2px(16), statusBar() + ResUtil.dp2px(MusicTokens.HEADER_EXTRA_TOP),
+        header.setPadding(ResUtil.dp2px(16),
+            (topInset ? statusBar() : 0) + ResUtil.dp2px(MusicTokens.HEADER_EXTRA_TOP),
             ResUtil.dp2px(16), ResUtil.dp2px(8));
         TextView title = new TextView(context);
         title.setText("播放列表");

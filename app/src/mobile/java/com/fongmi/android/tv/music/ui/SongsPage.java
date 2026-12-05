@@ -200,7 +200,7 @@ public class SongsPage {
         FrameLayout.LayoutParams bblp = new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM);
-        bblp.setMargins(ResUtil.dp2px(16), 0, ResUtil.dp2px(16), dp(16));
+        bblp.setMargins(ResUtil.dp2px(16), 0, ResUtil.dp2px(16), dp(16) + navBarHeight());
         root.addView(batchBar, bblp);
 
         scan();
@@ -209,6 +209,12 @@ public class SongsPage {
 
     private int dp(int v) {
         return (int) (getDensity() * v);
+    }
+
+    /** ★ 导航栏高度（EdgeToEdge 下底部内容需避让）。 */
+    private int navBarHeight() {
+        int id = context.getResources().getIdentifier("navigation_bar_height", "dimen", "android");
+        return id > 0 ? context.getResources().getDimensionPixelSize(id) : 0;
     }
 
     private float getDensity() {

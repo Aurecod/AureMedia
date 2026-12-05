@@ -36,7 +36,8 @@ public class FavoritePlaylistPage {
     public View build() {
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
-        column.setPadding(dp(16), dp(10), dp(16), 0);
+        // ★ 避状态栏（EdgeToEdge 下内容画在状态栏下）；本区块是歌单管理页首个可见内容
+        column.setPadding(dp(16), statusBarHeight() + dp(MusicTokens.HEADER_EXTRA_TOP), dp(16), 0);
 
         TextView title = new TextView(context);
         title.setText("收藏的歌单");
@@ -79,5 +80,11 @@ public class FavoritePlaylistPage {
 
     private int dp(int v) {
         return ResUtil.dp2px(v);
+    }
+
+    /** ★ 状态栏高度（EdgeToEdge 下需手动避让）。 */
+    private int statusBarHeight() {
+        int id = context.getResources().getIdentifier("status_bar_height", "dimen", "android");
+        return id > 0 ? context.getResources().getDimensionPixelSize(id) : 0;
     }
 }

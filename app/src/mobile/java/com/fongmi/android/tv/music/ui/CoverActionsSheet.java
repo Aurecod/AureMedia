@@ -89,7 +89,7 @@ public final class CoverActionsSheet {
         bg.setCornerRadii(new float[]{
             dp(ctx, 28), dp(ctx, 28), dp(ctx, 28), dp(ctx, 28), 0, 0, 0, 0});
         root.setBackground(bg);
-        root.setPadding(0, 0, 0, dp(ctx, 12));
+        root.setPadding(0, 0, 0, dp(ctx, 12) + navBarHeight(ctx));
 
         root.addView(handleRow(ctx));
 
@@ -346,6 +346,12 @@ public final class CoverActionsSheet {
             case K128: return "128K";
             default: return q.getCode();
         }
+    }
+
+    /** ★ 导航栏高度（EdgeToEdge 下底部 Sheet 需避让）。 */
+    private static int navBarHeight(Context ctx) {
+        int id = ctx.getResources().getIdentifier("navigation_bar_height", "dimen", "android");
+        return id > 0 ? ctx.getResources().getDimensionPixelSize(id) : 0;
     }
 
     private static int dp(Context ctx, float value) {
