@@ -114,6 +114,11 @@ public final class MusicDownloader {
             if (source != null) break;
         }
         if (source == null) {
+            // ★ Apple Music 不走音源脚本，用内置客户端
+            if (song.source == MusicSource.AM) {
+                downloadAppleMusic(song, qualityFor(ms));
+                return;
+            }
             Notify.show("请先在设置页导入并启用支持" + song.source.getLabel() + "的音源");
             return;
         }
@@ -165,6 +170,53 @@ public final class MusicDownloader {
                     }
                 });
         }).start();
+    }
+
+    /** ★ Apple Music 下载：内置客户端取地址后落盘（扩展名按音质）。 */
+    private static void downloadAppleMusic(MusicInfo song, Quality quality) {
+        final Quality q = quality == null ? Quality.FLAC : quality;
+        DownloadStore.Entry entry = new DownloadStore.Entry();
+        entry.id = UUID.randomUUID().toString();
+        entry.musicId = song.id;
+        entry.name = song.name;
+        entry.singer = song.singer;
+        entry.source = "am";
+        entry.quality = String.valueOf(q.name());
+        entry.createdAt = System.currentTimeMillis();
+        entry.status = "downloading";
+        DownloadStore.get(App.get()).add(entry);
+        MusicSourceStore store = new MusicSourceStore(App.get());
+        setMusic(song);
+        com.fongmi.android.tv.music.api.AppleMusicApi.getMedia(App.get(), song, q,
+            new com.fongmi.android.tv.music.api.AppleMusicApi.MediaCallback() {
+                @Override
+                public void onResult(String url, String adamId, String key, String codec) {
+                    try {
+                        File out = targetDir();
+                        String ext = "aac".equalsIgnoreCase(codec) ? "m4a" : q.extension();
+                        String name = fileNameFor(MusicSettings.get(App.get()), song, ext);
+                        File file = new File(out, name);
+                        int n = 1;
+                        while (file.exists()) {
+                            int dot = name.lastIndexOf('.');
+                            name = (dot > 0 ? name.substring(0, dot) : name) + "(" + (n++) + ")"
+                                + (dot > 0 ? name.substring(dot) : "");
+                            file = new File(out, name);
+                        }
+                        int len = save(url, headers(), file);
+                        entry.status = "completed";
+                        entry.savedPath = file.getAbsolutePath();
+                        entry.sizeBytes = len;
+                        DownloadStore.get(App.get()).update(entry.id, entry);
+                        Notify.show("已下载到 " + file.getName());
+                    } catch (Exception e) {
+                        fail(entry, e.getMessage() == null ? "下载失败" : e.getMessage());
+                    }
+                }
+
+                @Override
+                public void onError(String message) { fail(entry, message); }
+            });
     }
 
     private static void fail(DownloadStore.Entry entry, String message) {

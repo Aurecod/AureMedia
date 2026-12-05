@@ -64,6 +64,10 @@ public class MusicPlayerView extends FrameLayout {
     private View transportRow;
     private View chromeRow;
     private FrameLayout coverWrap;
+    /** ★ 空播放态（对齐栖弦 _EmptyPlayer）。 */
+    private LinearLayout emptyHost;
+    /** 竖屏内容列（空播放态时隐藏）。 */
+    private LinearLayout column;
     private boolean playing;
     private boolean showingLyrics;
     private boolean dragging;
@@ -493,7 +497,7 @@ public class MusicPlayerView extends FrameLayout {
     private void buildColumn() {
         setBackgroundColor(MusicTokens.playerSurface());
 
-        LinearLayout column = new LinearLayout(context);
+        column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
         column.setPadding(dp(8), dp(8), dp(8), dp(14));
         addView(column, new LayoutParams(
@@ -669,6 +673,36 @@ public class MusicPlayerView extends FrameLayout {
 
         transportRow = transport;
         column.addView(transport);
+
+        // ★ 空播放态：没有正在播放的歌曲（对齐栖弦 _EmptyPlayer）
+        emptyHost = new LinearLayout(context);
+        emptyHost.setOrientation(LinearLayout.VERTICAL);
+        emptyHost.setGravity(Gravity.CENTER);
+        emptyHost.setPadding(dp(28), dp(28), dp(28), dp(28));
+        emptyHost.setVisibility(GONE);
+        ImageView note = new ImageView(context);
+        note.setImageResource(com.fongmi.android.tv.R.drawable.ic_audio_note);
+        note.setColorFilter(MusicTokens.ON_SURFACE_VARIANT);
+        emptyHost.addView(note, new LinearLayout.LayoutParams(dp(56), dp(56)));
+        TextView emptyText = new TextView(context);
+        emptyText.setText("没有正在播放的歌曲哦");
+        emptyText.setTextSize(18);
+        emptyText.setTextColor(MusicTokens.ON_SURFACE);
+        emptyText.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+            android.graphics.Typeface.NORMAL));
+        emptyText.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams etlp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        etlp.topMargin = dp(14);
+        emptyHost.addView(emptyText, etlp);
+        addView(emptyHost, new LayoutParams(
+            LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+    }
+
+    /** ★ 空播放态显隐（无当前曲目时调用）。 */
+    public void showEmptyState(boolean empty) {
+        if (emptyHost != null) emptyHost.setVisibility(empty ? VISIBLE : GONE);
+        if (column != null) column.setVisibility(empty ? GONE : VISIBLE);
     }
 
     /** ★ 圆形浅底图标按钮（对齐栖弦顶部栏：半透明白底圆形 + 前景色图标）。 */

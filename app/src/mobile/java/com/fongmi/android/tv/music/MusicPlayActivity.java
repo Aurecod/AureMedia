@@ -82,7 +82,12 @@ public class MusicPlayActivity extends BaseActivity {
                     message == null || message.isEmpty() ? "播放失败" : message);
             }
             @Override
-            public void onQueueChanged() { }
+            public void onQueueChanged() {
+                // ★ 队列空（移除最后一首）→ 空播放态
+                if (playerView != null) {
+                    playerView.showEmptyState(!player.hasTrack());
+                }
+            }
             @Override
             public void onModeChanged(MusicPlayer.Mode mode) { updateMode(); }
         };
@@ -114,6 +119,8 @@ public class MusicPlayActivity extends BaseActivity {
             playerView.setPlaying(player.isPlaying());
             loadLyric();
         }
+        // ★ 初次进入若无曲目 → 空播放态
+        playerView.showEmptyState(!player.hasTrack());
         mBinding.root.post(poller);
     }
 
@@ -230,14 +237,165 @@ public class MusicPlayActivity extends BaseActivity {
             });
     }
 
+    /** ★ 睡眠定时 Sheet（对齐栖弦 player_sleep_timer_sheet）：
+     *  说明 + 胶囊预设 + 自定义 1-180 分钟 + 开启/重新计时 + 取消定时。 */
     private void showSleepSheet() {
-        String[] presets = {"5 分钟", "10 分钟", "15 分钟", "30 分钟", "45 分钟", "60 分钟", "90 分钟"};
-        final int[] minutes = {5, 10, 15, 30, 45, 60, 90};
-        new android.app.AlertDialog.Builder(this)
-            .setTitle("定时关闭")
-            .setItems(presets, (d, w) -> scheduleSleep(minutes[w]))
-            .setNeutralButton("取消定时", (d, w) -> cancelSleep())
-            .show();
+        android.app.Dialog dialog = new android.app.Dialog(this,
+            android.R.style.Theme_Translucent_NoTitleBar);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        android.graphics.drawable.GradientDrawable bg =
+            new android.graphics.drawable.GradientDrawable();
+        bg.setColor(MusicTokens.SURFACE_CONTAINER);
+        bg.setCornerRadii(new float[]{dp(28), dp(28), dp(28), dp(28), 0, 0, 0, 0});
+        root.setBackground(bg);
+        root.setPadding(dp(20), dp(14), dp(20), dp(16));
+
+        TextView title = new TextView(this);
+        title.setText("定时关闭音乐");
+        title.setTextSize(20f);
+        title.setTextColor(MusicTokens.ON_SURFACE);
+        title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+            android.graphics.Typeface.BOLD));
+        root.addView(title, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        TextView desc = new TextView(this);
+        desc.setText("到时暂停播放，手动暂停不会停止计时。");
+        desc.setTextSize(12f);
+        desc.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dlp.topMargin = dp(6);
+        root.addView(desc, dlp);
+
+        // 预设胶囊（两行自适应）
+        LinearLayout chips = new LinearLayout(this);
+        chips.setOrientation(LinearLayout.VERTICAL);
+        int[] presets = {5, 10, 15, 30, 45, 60, 90};
+        for (int i = 0; i < presets.length; i += 3) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int j = i; j < Math.min(i + 3, presets.length); j++) {
+                final int minutes = presets[j];
+                TextView chip = new TextView(this);
+                chip.setText(minutes + " 分钟");
+                chip.setTextSize(13f);
+                chip.setTextColor(MusicTokens.ON_SURFACE);
+                android.graphics.drawable.GradientDrawable cbg =
+                    new android.graphics.drawable.GradientDrawable();
+                cbg.setColor(MusicTokens.SURFACE_HIGH);
+                cbg.setCornerRadius(dp(999));
+                chip.setBackground(cbg);
+                chip.setGravity(Gravity.CENTER);
+                chip.setPadding(dp(16), dp(8), dp(16), dp(8));
+                chip.setOnClickListener(v -> {
+                    scheduleSleep(minutes);
+                    dialog.dismiss();
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                lp.setMargins(0, 0, dp(8), dp(8));
+                row.addView(chip, lp);
+            }
+            chips.addView(row, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        root.addView(chips, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // 自定义 1-180
+        LinearLayout custom = new LinearLayout(this);
+        custom.setOrientation(LinearLayout.HORIZONTAL);
+        custom.setGravity(Gravity.CENTER_VERTICAL);
+        TextView cl = new TextView(this);
+        cl.setText("自定义");
+        cl.setTextSize(13f);
+        cl.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
+        custom.addView(cl, new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        final android.widget.EditText input = new android.widget.EditText(this);
+        input.setHint("1-180");
+        input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        input.setSingleLine(true);
+        input.setTextSize(14f);
+        input.setTextColor(MusicTokens.ON_SURFACE);
+        android.graphics.drawable.GradientDrawable ibg =
+            new android.graphics.drawable.GradientDrawable();
+        ibg.setColor(MusicTokens.SURFACE_HIGH);
+        ibg.setCornerRadius(dp(12));
+        input.setBackground(ibg);
+        input.setPadding(dp(12), dp(8), dp(12), dp(8));
+        custom.addView(input, new LinearLayout.LayoutParams(dp(96),
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView unit = new TextView(this);
+        unit.setText("分钟");
+        unit.setTextSize(13f);
+        unit.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
+        custom.addView(unit, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clp.topMargin = dp(4);
+        root.addView(custom, clp);
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        TextView start = new TextView(this);
+        start.setText(sleepRunnable == null ? "开启定时" : "重新计时");
+        start.setTextSize(14f);
+        start.setTextColor(MusicTokens.ON_PRIMARY);
+        android.graphics.drawable.GradientDrawable sbg =
+            new android.graphics.drawable.GradientDrawable();
+        sbg.setColor(MusicTokens.PRIMARY);
+        sbg.setCornerRadius(dp(999));
+        start.setBackground(sbg);
+        start.setGravity(Gravity.CENTER);
+        start.setPadding(dp(18), dp(10), dp(18), dp(10));
+        start.setOnClickListener(v -> {
+            String raw = input.getText().toString().trim();
+            int minutes;
+            try { minutes = Integer.parseInt(raw); }
+            catch (Exception e) { minutes = 0; }
+            if (minutes < 1 || minutes > 180) {
+                com.fongmi.android.tv.utils.Notify.show("请输入 1–180 之间的分钟数");
+                return;
+            }
+            scheduleSleep(minutes);
+            dialog.dismiss();
+        });
+        actions.addView(start, new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView cancel = new TextView(this);
+        cancel.setText("取消定时");
+        cancel.setTextSize(14f);
+        cancel.setTextColor(MusicTokens.PRIMARY);
+        android.graphics.drawable.GradientDrawable cbg2 =
+            new android.graphics.drawable.GradientDrawable();
+        cbg2.setColor(MusicTokens.SURFACE_HIGH);
+        cbg2.setCornerRadius(dp(999));
+        cancel.setBackground(cbg2);
+        cancel.setGravity(Gravity.CENTER);
+        cancel.setPadding(dp(18), dp(10), dp(18), dp(10));
+        cancel.setOnClickListener(v -> { cancelSleep(); dialog.dismiss(); });
+        LinearLayout.LayoutParams clp2 = new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        clp2.leftMargin = dp(12);
+        actions.addView(cancel, clp2);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        alp.topMargin = dp(16);
+        root.addView(actions, alp);
+
+        dialog.setContentView(root);
+        android.view.Window w = dialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(android.graphics.Color.TRANSPARENT);
+            w.setGravity(Gravity.BOTTOM);
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        dialog.show();
     }
 
     private void scheduleSleep(int minutes) {

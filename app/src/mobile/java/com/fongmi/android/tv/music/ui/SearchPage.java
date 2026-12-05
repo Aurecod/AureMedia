@@ -19,7 +19,6 @@ import android.widget.TextView;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.fongmi.android.tv.music.api.NeteaseSearchApi;
 import com.fongmi.android.tv.music.model.MusicInfo;
 import com.fongmi.android.tv.utils.ResUtil;
 
@@ -58,7 +57,6 @@ public class SearchPage {
     private static final int HISTORY_MAX = 20;
     private LinearLayout historyHost;
     /** ★ 来源筛选 chips（对齐栖弦 source_filter_chips）。 */
-    private LinearLayout chipHost;
     private String[] enabledSources = null;
 
     /** ★ 从发现页提交搜索后带入的关键字（空 = 不自动搜）。 */
@@ -194,14 +192,6 @@ public class SearchPage {
         }
         root.addView(tabRow);
 
-        // ★ 来源筛选 chips（全部 + 已启用平台；对齐栖弦 source_filter_chips）
-        chipHost = new LinearLayout(context);
-        chipHost.setOrientation(LinearLayout.HORIZONTAL);
-        chipHost.setPadding(ResUtil.dp2px(12), ResUtil.dp2px(2), ResUtil.dp2px(12), ResUtil.dp2px(4));
-        root.addView(chipHost, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        renderChips();
-
         // ★ 搜索历史（空输入时展示，可单条删除 / 清空）
         historyHost = new LinearLayout(context);
         historyHost.setOrientation(LinearLayout.VERTICAL);
@@ -249,7 +239,17 @@ public class SearchPage {
         return root;
     }
 
+    private void host_toast(String message) {
+        com.fongmi.android.tv.utils.Notify.show(message);
+    }
+
     private void selectCategory(int index) {
+        // ★ 条件筛选真实生效：Apple Music 支持 歌曲/艺人/专辑；
+        //   其它平台当前只接入歌曲搜索，选到不支持的分类时明确提示（不再假装筛选）
+        if (!"am".equals(currentSource) && (index == 1 || index == 3 || index == 4)) {
+            host_toast("该平台暂只支持歌曲搜索");
+            return;
+        }
         currentCategory = index;
         for (int i = 0; i < categoryTabs.length; i++) {
             boolean sel = i == index;
@@ -369,51 +369,6 @@ public class SearchPage {
 
     // ---------------- 来源 chips ----------------
 
-    /** 全部 + 已启用平台；选中态高亮（对齐栖弦 source_filter_chips）。 */
-    private void renderChips() {
-        if (chipHost == null) return;
-        chipHost.removeAllViews();
-        if (enabledSources == null) {
-            java.util.List<String> codes = new ArrayList<>();
-            for (String c : com.fongmi.android.tv.music.store.MusicSettings.get(context).searchSources()) {
-                if (!"am".equals(c)) codes.add(c);
-            }
-            // ★ Apple Music 始终可选（内置平台，需卡密）
-            codes.add("am");
-            enabledSources = codes.toArray(new String[0]);
-        }
-        String[] all = new String[enabledSources.length + 1];
-        all[0] = "all";
-        System.arraycopy(enabledSources, 0, all, 1, enabledSources.length);
-        for (String code : all) {
-            TextView chip = new TextView(context);
-            chip.setText("all".equals(code) ? "全部" : platformShortName(code));
-            chip.setTextSize(12f);
-            boolean sel = "all".equals(code)
-                ? "all".equals(currentSource)
-                : code.equals(currentSource);
-            chip.setTextColor(sel ? MusicTokens.ON_SECONDARY_CONTAINER : MusicTokens.ON_SURFACE_VARIANT);
-            chip.setBackground(rounded(sel ? MusicTokens.SECONDARY_CONTAINER : MusicTokens.SURFACE_HIGH, 999));
-            chip.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ResUtil.dp2px(30));
-            lp.setMargins(0, 0, ResUtil.dp2px(8), 0);
-            chip.setLayoutParams(lp);
-            chip.setPadding(ResUtil.dp2px(14), 0, ResUtil.dp2px(14), 0);
-            chip.setOnClickListener(v -> {
-                currentSource = "all".equals(code)
-                    ? (enabledSources.length > 0 ? enabledSources[0] : "wy")
-                    : code;
-                platformLabel.setText(platformShortName(currentSource));
-                platformDot.setBackground(circle(platformColor(currentSource)));
-                renderChips();
-                String q = input.getText().toString().trim();
-                if (!q.isEmpty()) search(q);
-            });
-            chipHost.addView(chip);
-        }
-    }
-
     private int platformColor(String code) {
         switch (code == null ? "" : code) {
             case "tx": return 0xFF31C27C;
@@ -515,43 +470,23 @@ public class SearchPage {
         if (loading) return;
         loading = true;
         if (statusText != null) statusText.setText("正在搜索…");
-        // ★ Apple Music 走独立客户端（卡密 + ikun/聆澜）
-        if ("am".equals(currentSource)) {
-            com.fongmi.android.tv.music.api.AppleMusicApi.search(
-                context, appleType(), keyword, page, 30,
-                new com.fongmi.android.tv.music.api.AppleMusicApi.Callback() {
-                    @Override public void onResult(List<MusicInfo> songs, int total, boolean more) {
-                        loading = false;
-                        hasMore = more;
-                        results.addAll(songs);
-                        if (list != null) list.getAdapter().notifyDataSetChanged();
-                        if (statusText != null) statusText.setText("找到 " + total + " 首歌曲");
+        // ★ 按平台真实分发（wy/kg/kw/mg/tx/am），不再统一走网易
+        MusicSearchApi.search(context, currentSource, keyword, page, 30,
+            new MusicSearchApi.Callback() {
+                @Override public void onResult(List<MusicInfo> songs, int total, boolean more) {
+                    loading = false;
+                    hasMore = more;
+                    results.addAll(songs);
+                    if (list != null) list.getAdapter().notifyDataSetChanged();
+                    if (statusText != null) {
+                        statusText.setText("找到 " + total + " 首歌曲");
                     }
-                    @Override public void onError(String message) {
-                        loading = false;
-                        if (statusText != null) statusText.setText(message);
-                    }
-                });
-            return;
-        }
-        NeteaseSearchApi.searchSongs(keyword, page, 30, new NeteaseSearchApi.Callback() {
-            @Override
-            public void onResult(List<MusicInfo> songs, int total, boolean more) {
-                loading = false;
-                hasMore = more;
-                results.addAll(songs);
-                if (list != null) list.getAdapter().notifyDataSetChanged();
-                if (statusText != null) {
-                    statusText.setText("找到 " + total + " 首歌曲");
                 }
-            }
-
-            @Override
-            public void onError(String message) {
-                loading = false;
-                if (statusText != null) statusText.setText(message);
-            }
-        });
+                @Override public void onError(String message) {
+                    loading = false;
+                    if (statusText != null) statusText.setText(message);
+                }
+            });
     }
 
     /** ★ 音质选择弹窗（对齐栖弦 quality_picker_sheet：列出可用音质 + footer）。 */

@@ -65,6 +65,8 @@ public class MusicActivity extends BaseActivity {
     private MusicSourceManager manager;
     private MusicSourceStore store;
     private int currentTab = 0;
+    /** ★ 是否正在展示搜索结果页（返回键需回发现页，而不是退桌面）。 */
+    private boolean searching = false;
     // 存储权限请求回调（设置页）
     private Runnable pendingAudioGranted, pendingAudioDenied;
 
@@ -201,6 +203,7 @@ public class MusicActivity extends BaseActivity {
 
     private void switchTab(int index) {
         currentTab = index;
+        searching = false;
         navBar.setSelected(index);
         // ★ native 模式：顶部标签栏选中态（主色 + 加粗）
         if (navTopLabels != null) {
@@ -286,6 +289,12 @@ public class MusicActivity extends BaseActivity {
     public void onBackPressed() {
         // 设置页子页时：系统返回键回概览，不退出
         if (currentTab == 2 && activeSettingsPage != null && activeSettingsPage.handleBack()) {
+            return;
+        }
+        // ★ 搜索结果页：返回键回发现页（对齐栖弦，不退出 App）
+        if (searching) {
+            searching = false;
+            switchTab(0);
             return;
         }
         // ★ 双击返回退桌面（对齐栖弦 app_shell.dart:469-476）：
@@ -570,6 +579,7 @@ public class MusicActivity extends BaseActivity {
     }
 
     private void showSearch(String keyword) {
+        searching = true;
         SearchPage page = new SearchPage(this, music -> {
             // 搜索结果点歌 → 解析播放
             playMusic(music);
