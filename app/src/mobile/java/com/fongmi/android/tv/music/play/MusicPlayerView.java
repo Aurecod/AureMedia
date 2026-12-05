@@ -695,6 +695,9 @@ public class MusicPlayerView extends FrameLayout {
         //   addView 会抛 IllegalStateException: already has a parent）
         cover.setLayoutParams(new FrameLayout.LayoutParams(compactCover, compactCover,
             Gravity.CENTER));
+        // ★ 点旋转封面弹「歌曲选项」（对齐栖弦 album_cluster GestureDetector onTap →
+        //   showPlayerCoverActionsSheet）。build-92 前主布局封面没绑点击，只能从顶部菜单弹。
+        cover.setOnClickListener(v -> control.onCoverMenu());
 
         lyricsPanel = new LyricsPanel(context);
         lyricsPanel.setOnSeek(pos -> control.onSeek(pos));

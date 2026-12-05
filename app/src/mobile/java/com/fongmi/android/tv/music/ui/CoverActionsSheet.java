@@ -159,9 +159,12 @@ public final class CoverActionsSheet {
         group1.addView(actionRow(ctx, "下载歌曲", canDownload, missingReason, null,
             () -> {
                 dialog.dismiss();
-                showDownloadQualityPicker(ctx, music, dlQualities, q -> {
-                    if (cb != null) cb.onDownload(q);
-                });
+                String dlSub = music.name
+                    + " · " + (music.singer == null || music.singer.isEmpty() ? "未知歌手" : music.singer);
+                showQualitySheet(ctx, "下载音质", dlSub, dlQualities, -1,
+                    "轻点音质即可加入下载队列。", q -> {
+                        if (cb != null) cb.onDownload(q);
+                    });
             }));
 
         // 播放音质：右侧当前值；禁用原因「加载中」/「暂无其他音质」
@@ -306,47 +309,129 @@ public final class CoverActionsSheet {
     }
 
     /** 音质选择弹窗（栖弦 showPlaybackQualitySheet：列出可用音质 + footer）。 */
-    /** ★ 下载音质选择（对齐栖弦 quality_picker_sheet asSheet：标题「下载音质」，
-     *   副题 歌名·歌手，轻点档位立即加入下载队列，footer 提示）。 */
-    private static void showDownloadQualityPicker(Context ctx, MusicInfo music,
-                                                  List<Quality> available,
-                                                  java.util.function.Consumer<Quality> onDownload) {
-        if (available == null || available.isEmpty()) return;
-        String[] labels = new String[available.size()];
-        for (int i = 0; i < available.size(); i++) labels[i] = qualityLabel(available.get(i));
-        String subtitle = music.name
-            + " · " + (music.singer == null || music.singer.isEmpty() ? "未知歌手" : music.singer);
-        new android.app.AlertDialog.Builder(ctx)
-            .setTitle("下载音质")
-            .setMessage(subtitle)
-            .setSingleChoiceItems(labels, 0, (d, which) -> {
-                onDownload.accept(available.get(which));
-                d.dismiss();
-            })
-            .setNeutralButton("轻点音质即可加入下载队列。", null)
-            .setNegativeButton("取消", null)
-            .show();
+    /** ★ 通用音质选择底部 Sheet（对齐栖弦 showAppSheet 样式）：标题居中 + 副题 +
+     *   档位列表（selected 高亮）+ footer，点档位立即回调并关闭。 */
+    private static void showQualitySheet(Context ctx, String title, String subtitle,
+                                         List<Quality> qualities, int selected,
+                                         String footer,
+                                         java.util.function.Consumer<Quality> onPick) {
+        if (qualities == null || qualities.isEmpty()) return;
+        final Dialog dialog = new Dialog(ctx, android.R.style.Theme_Translucent_NoTitleBar);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout root = new LinearLayout(ctx);
+        root.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(MusicTokens.SURFACE_CONTAINER);
+        bg.setCornerRadii(new float[]{
+            dp(ctx, 28), dp(ctx, 28), dp(ctx, 28), dp(ctx, 28), 0, 0, 0, 0});
+        root.setBackground(bg);
+        root.setPadding(0, 0, 0, dp(ctx, 12));
+
+        root.addView(handleRow(ctx));
+
+        // 标题栏：关闭 + 居中标题
+        LinearLayout titleBar = new LinearLayout(ctx);
+        titleBar.setGravity(Gravity.CENTER);
+        titleBar.setPadding(dp(ctx, 20), dp(ctx, 6), dp(ctx, 12), dp(ctx, 6));
+        TextView tv = new TextView(ctx);
+        tv.setText(title);
+        tv.setTextSize(20);
+        tv.setTextColor(MusicTokens.ON_SURFACE);
+        tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        titleBar.addView(tv, new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        ImageView close = new ImageView(ctx);
+        close.setImageResource(com.fongmi.android.tv.R.drawable.ic_audio_close);
+        close.setColorFilter(MusicTokens.ON_SURFACE);
+        close.setOnClickListener(v -> dialog.dismiss());
+        titleBar.addView(close, new LinearLayout.LayoutParams(dp(ctx, 40), dp(ctx, 40)));
+        root.addView(titleBar);
+
+        // 副题（歌名 · 歌手）
+        if (subtitle != null && !subtitle.isEmpty()) {
+            TextView sub = new TextView(ctx);
+            sub.setText(subtitle);
+            sub.setMaxLines(1);
+            sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            sub.setTextSize(13);
+            sub.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
+            sub.setPadding(dp(ctx, 20), dp(ctx, 2), dp(ctx, 20), dp(ctx, 12));
+            root.addView(sub, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+
+        // 档位列表
+        for (int i = 0; i < qualities.size(); i++) {
+            final Quality q = qualities.get(i);
+            final boolean sel = i == selected;
+            LinearLayout item = new LinearLayout(ctx);
+            item.setOrientation(LinearLayout.HORIZONTAL);
+            item.setGravity(Gravity.CENTER_VERTICAL);
+            item.setPadding(dp(ctx, 20), dp(ctx, 15), dp(ctx, 20), dp(ctx, 15));
+            TextView lt = new TextView(ctx);
+            lt.setText(qualityLabel(q));
+            lt.setTextSize(15);
+            lt.setTextColor(sel ? MusicTokens.PRIMARY : MusicTokens.ON_SURFACE);
+            lt.setTypeface(sel
+                ? Typeface.create("sans-serif-medium", Typeface.BOLD)
+                : Typeface.create("sans-serif", Typeface.NORMAL));
+            item.addView(lt, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            if (sel) {
+                TextView mark = new TextView(ctx);
+                mark.setText("✓");
+                mark.setTextSize(15);
+                mark.setTextColor(MusicTokens.PRIMARY);
+                item.addView(mark, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+            item.setOnClickListener(v -> {
+                onPick.accept(q);
+                dialog.dismiss();
+            });
+            root.addView(item, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+
+        // footer
+        if (footer != null && !footer.isEmpty()) {
+            TextView ft = new TextView(ctx);
+            ft.setText(footer);
+            ft.setTextSize(12);
+            ft.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
+            ft.setPadding(dp(ctx, 20), dp(ctx, 14), dp(ctx, 20), dp(ctx, 6));
+            root.addView(ft, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+
+        dialog.setContentView(root);
+        Window w = dialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(android.graphics.Color.TRANSPARENT));
+            w.setGravity(Gravity.BOTTOM);
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        dialog.setOnShowListener(d -> {
+            root.setTranslationY(dp(ctx, 28));
+            root.setAlpha(0f);
+            root.animate().translationY(0f).alpha(1f)
+                .setDuration(300)
+                .setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f))
+                .start();
+        });
+        dialog.show();
     }
 
     private static void showQualityPicker(Context ctx, List<Quality> available,
                                           String current, java.util.function.Consumer<Quality> onPick) {
         if (available == null || available.isEmpty()) return;
         List<Quality> list = new ArrayList<>(available);
-        String[] labels = new String[list.size()];
         int checked = -1;
         for (int i = 0; i < list.size(); i++) {
-            labels[i] = qualityLabel(list.get(i));
-            if (checked < 0 && labels[i].equalsIgnoreCase(current)) checked = i;
+            if (checked < 0 && qualityLabel(list.get(i)).equalsIgnoreCase(current)) checked = i;
         }
-        new android.app.AlertDialog.Builder(ctx)
-            .setTitle("播放音质")
-            .setSingleChoiceItems(labels, checked, (d, which) -> {
-                onPick.accept(list.get(which));
-                d.dismiss();
-            })
-            .setMessage("切换后保留当前播放进度。")
-            .setNegativeButton("取消", null)
-            .show();
+        showQualitySheet(ctx, "播放音质", null, list, checked,
+            "切换后保留当前播放进度。", onPick);
     }
 
     private static String qualityLabel(MusicInfo music) {
