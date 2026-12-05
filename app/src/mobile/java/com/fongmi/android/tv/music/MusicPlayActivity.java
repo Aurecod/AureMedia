@@ -3,10 +3,11 @@ package com.fongmi.android.tv.music;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
-import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -390,7 +391,7 @@ public class MusicPlayActivity extends BaseActivity {
         dialog.setContentView(root);
         android.view.Window w = dialog.getWindow();
         if (w != null) {
-            w.setBackgroundDrawable(android.graphics.Color.TRANSPARENT);
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
             w.setGravity(Gravity.BOTTOM);
             w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);

@@ -19,6 +19,7 @@ import android.widget.TextView;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.fongmi.android.tv.music.api.MusicSearchApi;
 import com.fongmi.android.tv.music.model.MusicInfo;
 import com.fongmi.android.tv.utils.ResUtil;
 
