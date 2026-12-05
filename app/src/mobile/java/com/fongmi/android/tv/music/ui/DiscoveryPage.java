@@ -116,18 +116,18 @@ public class DiscoveryPage {
     private void clearSearch() {
         searching = false;
         if (embeddedSearch != null) embeddedSearch.clearExternal();
-        if (searchHost != null) searchHost.setVisibility(GONE);
-        if (scroll != null) scroll.setVisibility(VISIBLE);
-        if (categoryFab != null) categoryFab.setVisibility(VISIBLE);
+        if (searchHost != null) searchHost.setVisibility(View.GONE);
+        if (scroll != null) scroll.setVisibility(View.VISIBLE);
+        if (categoryFab != null) categoryFab.setVisibility(View.VISIBLE);
         if (searchBar != null) searchBar.setText("");
     }
 
     private void runSearch(String keyword) {
         if (keyword == null || keyword.trim().isEmpty()) { clearSearch(); return; }
         searching = true;
-        if (scroll != null) scroll.setVisibility(GONE);
-        if (categoryFab != null) categoryFab.setVisibility(GONE);
-        if (searchHost != null) searchHost.setVisibility(VISIBLE);
+        if (scroll != null) scroll.setVisibility(View.GONE);
+        if (categoryFab != null) categoryFab.setVisibility(View.GONE);
+        if (searchHost != null) searchHost.setVisibility(View.VISIBLE);
         if (embeddedSearch != null) embeddedSearch.searchExternal(keyword.trim());
         if (onSearch != null) onSearch.onSearch(keyword.trim());
     }
@@ -306,7 +306,7 @@ public class DiscoveryPage {
         // ★ 内联搜索结果区（搜索态显示，发现内容隐藏）
         searchHost = new LinearLayout(context);
         searchHost.setOrientation(LinearLayout.VERTICAL);
-        searchHost.setVisibility(GONE);
+        searchHost.setVisibility(View.GONE);
         int topInset = statusBarHeight() + dp(10) + dp(52) + dp(4) + dp(2);
         searchHost.setPadding(0, topInset, 0, 0);
         embeddedSearch = new SearchPage(context, music -> {
