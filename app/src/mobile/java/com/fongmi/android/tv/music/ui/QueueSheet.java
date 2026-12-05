@@ -208,7 +208,7 @@ public final class QueueSheet {
                             float ddy = e.getY() - startY;
                             if (Math.abs(ddx) > dp(8)
                                 && Math.abs(ddx) > Math.abs(ddy) * 1.5f) {
-                                View v = rv.findViewByPosition(pos);
+                                View v = rv.getChildForAdapterPosition(pos);
                                 horizontal = v != null;
                                 dragging = v;
                             }
@@ -245,6 +245,9 @@ public final class QueueSheet {
                 }
                 return false;
             }
+
+            @Override
+            public void onTouchEvent(RecyclerView rv, MotionEvent e) { }
 
             @Override
             public void onRequestDisallowInterceptTouchEvent(boolean disallow) { }
@@ -423,10 +426,10 @@ public final class QueueSheet {
             } catch (Throwable ignored) { }
             quality.setText(q == null ? "" : q.toUpperCase());
             boolean showQ = !active && q != null && !q.isEmpty();
-            quality.setVisibility(showQ ? VISIBLE : GONE);
+            quality.setVisibility(showQ ? View.VISIBLE : View.GONE);
 
             if (active && playing) startBars(); else stopBars();
-            bars.setVisibility(active ? VISIBLE : GONE);
+            bars.setVisibility(active ? View.VISIBLE : View.GONE);
 
             String url = m.meta != null ? m.meta.picUrl : null;
             if (url != null && !url.isEmpty()) {
@@ -448,7 +451,7 @@ public final class QueueSheet {
         }
 
         private void startBars() {
-            bars.setVisibility(VISIBLE);
+            bars.setVisibility(View.VISIBLE);
             if (animating) return;
             animating = true;
             handler.removeCallbacks(ticker);

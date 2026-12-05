@@ -384,7 +384,7 @@ public class LyricsPanel extends FrameLayout {
         private void applyBlur(float sigma) {
             if (Build.VERSION.SDK_INT >= 31 && sigma > 0f) {
                 text.setRenderEffect(android.graphics.RenderEffect
-                    .createBlurEffect(sigma, sigma, android.graphics.RenderEffect.TILE_EDGE));
+                    .createBlurEffect(sigma, sigma, android.graphics.Shader.TileMode.CLAMP));
             } else if (Build.VERSION.SDK_INT >= 31) {
                 text.setRenderEffect(null);
             }
