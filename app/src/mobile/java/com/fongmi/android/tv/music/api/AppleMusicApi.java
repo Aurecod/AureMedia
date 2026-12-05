@@ -492,7 +492,7 @@ public final class AppleMusicApi {
     /** TTML → lxlyric（栖弦 convertAppleTtmlLyrics 简化版）。 */
     static String convertAppleTtmlLyrics(String ttml) {
         if (ttml == null || ttml.isEmpty()) return "";
-        if (!tttml.startsWith("<")) return ttml;
+        if (!ttml.startsWith("<")) return ttml;
         StringBuilder sb = new StringBuilder();
         try {
             int idx = 0;
