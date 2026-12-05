@@ -17,7 +17,7 @@ def buildTime = fastRelease ? "fast-${buildTimestamp}" : buildTimestamp
 def releaseTag = (System.getenv('WEBHTV_RELEASE_TAG') ?: '').replace('\\', '\\\\').replace('"', '\\"')
 def apkSuffix = (System.getenv('WEBHTV_APK_SUFFIX') ?: '').replaceAll('[^A-Za-z0-9._-]', '')
 def buildSuffix = (System.getenv('WEBHTV_BUILD_SUFFIX') ?: '').replaceAll('[^A-Za-z0-9._-]', '')
-def versionBase = "1.0.12"
+def versionBase = "1.0.13"
 // ★ build 计数：同版本每次 build +1（CI build 模式递增写回）。关于页以 build⁺N 上标显示。
 def buildSeq = 86
 def gitRevision = 'unavailable'
@@ -42,7 +42,7 @@ android {
         applicationId "com.auremedia.app"
         minSdk libs.versions.minSdk.get().toInteger()
         targetSdk libs.versions.targetSdk.get().toInteger()
-        versionCode 10012
+        versionCode 10013
         versionName versionBase + (buildSuffix ? "-$buildSuffix" : "")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField "String", "BUILD_TIME", "\"${buildTime}\""
