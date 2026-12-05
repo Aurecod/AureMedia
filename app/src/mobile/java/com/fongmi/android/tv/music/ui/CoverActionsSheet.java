@@ -159,7 +159,7 @@ public final class CoverActionsSheet {
         group1.addView(actionRow(ctx, "下载歌曲", canDownload, missingReason, null,
             () -> {
                 dialog.dismiss();
-                showQualityPicker(ctx, dlQualities, qualityLabel(music), q -> {
+                showDownloadQualityPicker(ctx, music, dlQualities, q -> {
                     if (cb != null) cb.onDownload(q);
                 });
             }));
@@ -306,6 +306,28 @@ public final class CoverActionsSheet {
     }
 
     /** 音质选择弹窗（栖弦 showPlaybackQualitySheet：列出可用音质 + footer）。 */
+    /** ★ 下载音质选择（对齐栖弦 quality_picker_sheet asSheet：标题「下载音质」，
+     *   副题 歌名·歌手，轻点档位立即加入下载队列，footer 提示）。 */
+    private static void showDownloadQualityPicker(Context ctx, MusicInfo music,
+                                                  List<Quality> available,
+                                                  java.util.function.Consumer<Quality> onDownload) {
+        if (available == null || available.isEmpty()) return;
+        String[] labels = new String[available.size()];
+        for (int i = 0; i < available.size(); i++) labels[i] = qualityLabel(available.get(i));
+        String subtitle = music.name
+            + " · " + (music.singer == null || music.singer.isEmpty() ? "未知歌手" : music.singer);
+        new android.app.AlertDialog.Builder(ctx)
+            .setTitle("下载音质")
+            .setMessage(subtitle)
+            .setSingleChoiceItems(labels, 0, (d, which) -> {
+                onDownload.accept(available.get(which));
+                d.dismiss();
+            })
+            .setNeutralButton("轻点音质即可加入下载队列。", null)
+            .setNegativeButton("取消", null)
+            .show();
+    }
+
     private static void showQualityPicker(Context ctx, List<Quality> available,
                                           String current, java.util.function.Consumer<Quality> onPick) {
         if (available == null || available.isEmpty()) return;
