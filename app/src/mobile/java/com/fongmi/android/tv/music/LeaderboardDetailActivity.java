@@ -425,12 +425,9 @@ public class LeaderboardDetailActivity extends BaseActivity {
         // ★ 统一走 MusicPlayback 回退链（质量降级 × 多源，对齐原版 useFirstAvailable），
         // 避免排行榜详情页单源单质量失败即报「获取不到歌曲ID」。
         statusText.setText("正在解析「" + music.name + "」…");
-        com.fongmi.android.tv.music.play.MusicPlayback.play(this, music, () -> {
-            runOnUiThread(() -> {
-                statusText.setText("");
-                startActivity(new Intent(LeaderboardDetailActivity.this, MusicPlayActivity.class));
-            });
-        });
+        // ★ 只起播，不跳播放页（对齐栖弦：迷你条显示，留在当前页）
+        com.fongmi.android.tv.music.play.MusicPlayback.play(this, music, () ->
+            runOnUiThread(() -> statusText.setText("")));
     }
 
     private Map<String, String> headersFor(MusicSource source) {

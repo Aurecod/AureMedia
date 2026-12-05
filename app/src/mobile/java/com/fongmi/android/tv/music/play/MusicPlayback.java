@@ -97,6 +97,11 @@ public final class MusicPlayback {
             }
         }
         if (sources.isEmpty()) {
+            // ★ Apple Music 不走音源脚本，用内置客户端（卡密 + ikun/聆澜）
+            if (music.source == MusicSource.AM) {
+                playAppleMusic(ctx, music, qualityFor(ctx, music), onStarted);
+                return;
+            }
             Notify.show("请先在设置页导入并启用支持" + music.source.getLabel() + "的音源");
             return;
         }
@@ -201,6 +206,43 @@ public final class MusicPlayback {
         if (onStarted != null) onStarted.onStarted();
     }
 
+    /** ★ Apple Music 播放：内置客户端取地址（ikun/聆澜），失败按 320k→flac→hires 降级。 */
+    private static void playAppleMusic(Context ctx, MusicInfo music, Quality preferred,
+                                       OnStarted onStarted) {
+        Quality first = preferred == null ? Quality.K320 : preferred;
+        if (first != Quality.K320 && first != Quality.FLAC && first != Quality.HIRES) {
+            first = Quality.K320;
+        }
+        appleMusicAttempt(ctx, music, first, onStarted);
+    }
+
+    private static void appleMusicAttempt(Context ctx, MusicInfo music, Quality quality,
+                                          OnStarted onStarted) {
+        com.fongmi.android.tv.music.api.AppleMusicApi.getMedia(ctx, music, quality,
+            new com.fongmi.android.tv.music.api.AppleMusicApi.MediaCallback() {
+                @Override
+                public void onResult(String url, String adamId, String keyEndpoint, String codec) {
+                    com.fongmi.android.tv.music.MusicDiag.resolveOk(
+                        "am", music.id, url);
+                    playResolved(ctx, music, url, onStarted);
+                }
+
+                @Override
+                public void onError(String message) {
+                    // 音质降级：hires → flac → 320k
+                    Quality next;
+                    if (quality == Quality.HIRES) next = Quality.FLAC;
+                    else if (quality == Quality.FLAC) next = Quality.K320;
+                    else next = null;
+                    if (next != null) {
+                        appleMusicAttempt(ctx, music, next, onStarted);
+                        return;
+                    }
+                    Notify.show(message);
+                }
+            });
+    }
+
     /** 平台 Referer/UA（对齐 CyShineMusic musicUrlResolver 平台头）。 */
     public static Map<String, String> headersFor(MusicSource source) {
         Map<String, String> headers = new HashMap<>();
@@ -209,6 +251,7 @@ public final class MusicPlayback {
             case KW: headers.put("Referer", "http://www.kuwo.cn/"); break;
             case KG: headers.put("Referer", "http://www.kugou.com/"); break;
             case TX: headers.put("Referer", "http://y.qq.com/"); break;
+            case AM: headers.put("Referer", "https://music.apple.com/"); break;
             default: break;
         }
         headers.put("User-Agent", "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36");

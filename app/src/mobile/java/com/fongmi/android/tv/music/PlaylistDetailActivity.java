@@ -184,11 +184,8 @@ public class PlaylistDetailActivity extends BaseActivity {
         for (PlaylistStore.Track t : tracks) queue.add(trackToMusicInfo(t));
         if (shuffle) java.util.Collections.shuffle(queue);
         MusicPlayer.get().setQueue(queue, 0);
-        com.fongmi.android.tv.music.play.MusicPlayback.play(
-            this, queue.get(0), () -> {
-                Intent i = new Intent(this, MusicPlayActivity.class);
-                startActivity(i);
-            });
+        // ★ 只起播，不跳播放页（对齐栖弦）
+        com.fongmi.android.tv.music.play.MusicPlayback.play(this, queue.get(0), null);
     }
 
     private int statusBar() {
@@ -286,14 +283,12 @@ public class PlaylistDetailActivity extends BaseActivity {
                 //   走 MusicPlayback 音源解析链；本地文件（dataUri）才直接播。
                 if (tr.source != null && !tr.source.isEmpty()) {
                     com.fongmi.android.tv.music.model.MusicInfo music = trackToMusicInfo(tr);
+                    // ★ 只起播，不跳播放页（对齐栖弦：迷你条显示，留在当前页）
                     com.fongmi.android.tv.music.play.MusicPlayback.play(
-                        PlaylistDetailActivity.this, music,
-                        () -> runOnUiThread(() -> startActivity(new android.content.Intent(
-                            PlaylistDetailActivity.this, MusicPlayActivity.class))));
+                        PlaylistDetailActivity.this, music, null);
                 } else {
                     MusicPlayer.get().play(tr.dataUri != null && !tr.dataUri.isEmpty()
                         ? tr.dataUri : tr.path, null, tr.title, tr.artist, null);
-                    startActivity(new android.content.Intent(PlaylistDetailActivity.this, MusicPlayActivity.class));
                 }
             });
         }

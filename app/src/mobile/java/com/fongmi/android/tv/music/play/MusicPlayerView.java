@@ -124,7 +124,12 @@ public class MusicPlayerView extends FrameLayout {
                 if (t != positionText && t != durationText) t.setTextColor(inkColor);
             }
             for (ImageView iv : inkIcons) iv.setColorFilter(inkColor);
-            if (lyricsPanel != null) lyricsPanel.setInkColor(inkColor);
+            // ★ 歌词页去掉背景色块后，歌词直接浮在流光背景上：
+            //   按背景亮度选深/浅墨色，保证对比度（不再依赖 playerSurface 底板）
+            if (lyricsPanel != null) {
+                double lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0;
+                lyricsPanel.setInkColor(lum < 0.55 ? 0xFFF5F5F7 : 0xFF07111E);
+            }
             if (miniLyrics != null) miniLyrics.setInkColor(inkColor);
             if (badgeBg != null) badgeBg.setColor(inkColor);
             if (seekBar != null) applyProgressInk(inkColor);
@@ -221,19 +226,15 @@ public class MusicPlayerView extends FrameLayout {
     }
 
     /** ★ 歌词页显隐（对齐栖弦紧凑布局 PageView：封面页 ⇄ 歌词页）。
-     *  切到歌词页时隐藏封面下三行迷你歌词/歌名/进度控制，让歌词面板覆盖整个下方；
-     *  歌词页背景铺 playerSurface（米白），与深色歌词文字对比鲜明（用户反馈"快看不见"）。 */
+     *  切到歌词页时隐藏封面下三行迷你歌词/歌名/进度控制，让歌词面板覆盖整个下方。
+     *  背景保持透明（沿用页面流光背景），不再铺 playerSurface 色块（用户反馈"背景框好丑"）。 */
     private void showLyrics(boolean show) {
         showingLyrics = show;
         if (cover != null) cover.setVisibility(show ? GONE : VISIBLE);
         if (lyricsPanel != null) lyricsPanel.setVisibility(show ? VISIBLE : GONE);
-        // ★ 歌词直接显示在页面背景上：歌词页时 coverWrap（整个下方）铺 playerSurface，
-        //   LyricsPanel 已透明，歌词"浮"在纯色背景上，无独立容器（用户反馈"不要歌词容器"）
-        if (coverWrap != null) coverWrap.setBackgroundColor(show
-            ? MusicTokens.playerSurface() : android.graphics.Color.TRANSPARENT);
-        // 歌词页顶部栏背景统一为 playerSurface
-        if (chromeRow != null) chromeRow.setBackgroundColor(show
-            ? MusicTokens.playerSurface() : android.graphics.Color.TRANSPARENT);
+        // ★ coverWrap / chromeRow 一律透明：歌词直接浮在页面背景上，无色块边界
+        if (coverWrap != null) coverWrap.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        if (chromeRow != null) chromeRow.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         if (miniLyrics != null) miniLyrics.setVisibility(
             show || !miniLyricsEnabled() ? GONE : VISIBLE);
         if (metaRow != null) metaRow.setVisibility(show ? GONE : VISIBLE);

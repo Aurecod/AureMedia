@@ -15,9 +15,11 @@ public enum MusicSource {
     TX("tx", "QQ"),
     WY("wy", "网易云"),
     MG("mg", "咪咕"),
-    QS("qs", "汽水");
+    QS("qs", "汽水"),
+    /** ★ Apple Music（栖弦 v1.1.4 新增第 7 平台，code=am）。 */
+    AM("am", "Apple Music");
 
-    public static final List<MusicSource> SEARCHABLE = Arrays.asList(KW, KG, TX, WY, MG, QS);
+    public static final List<MusicSource> SEARCHABLE = Arrays.asList(KW, KG, TX, WY, MG, QS, AM);
 
     private final String code;
     private final String label;

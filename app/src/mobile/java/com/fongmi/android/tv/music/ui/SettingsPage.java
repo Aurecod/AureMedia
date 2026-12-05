@@ -387,6 +387,83 @@ public class SettingsPage {
     }
 
     // ================= 子页 0：音源与网络 =================
+    /** ★ Apple Music 摘要：服务 + 卡密状态。 */
+    private String appleMusicSummary() {
+        com.fongmi.android.tv.music.model.AppleMusicService service =
+            com.fongmi.android.tv.music.store.AppleMusicCardStore.get(context).service();
+        boolean has = com.fongmi.android.tv.music.store.AppleMusicCardStore.get(context)
+            .hasCard(service);
+        return service.getLabel() + (service.needsCard() ? (has ? " · 已导入卡密" : " · 未导入卡密") : "");
+    }
+
+    /** ★ Apple Music 设置：服务选择 + 卡密导入/清除（对齐栖弦 apple_music_settings_action）。 */
+    private void showAppleMusicSheet() {
+        final com.fongmi.android.tv.music.store.AppleMusicCardStore store =
+            com.fongmi.android.tv.music.store.AppleMusicCardStore.get(context);
+        com.fongmi.android.tv.music.model.AppleMusicService current = store.service();
+        String[] labels = new String[]{"公开目录", "ikun", "聆澜"};
+        final com.fongmi.android.tv.music.model.AppleMusicService[] values =
+            com.fongmi.android.tv.music.model.AppleMusicService.values();
+        int checked = 0;
+        for (int i = 0; i < values.length; i++) if (values[i] == current) checked = i;
+        new android.app.AlertDialog.Builder(context)
+            .setTitle("Apple Music")
+            .setSingleChoiceItems(labels, checked, (d, w) -> {
+                store.selectService(values[w]);
+                onChanged.run();
+                host.toast("Apple Music 服务：" + values[w].getLabel());
+                if (values[w].needsCard() && !store.hasCard(values[w])) {
+                    promptCard(store, values[w]);
+                }
+                d.dismiss();
+            })
+            .setPositiveButton("导入卡密", (d, w) -> {
+                com.fongmi.android.tv.music.model.AppleMusicService target =
+                    current.needsCard() ? current : com.fongmi.android.tv.music.model.AppleMusicService.IKUN;
+                promptCard(store, target);
+            })
+            .setNeutralButton("清除卡密", (d, w) -> {
+                store.clearCard(current.needsCard() ? current
+                    : com.fongmi.android.tv.music.model.AppleMusicService.IKUN);
+                onChanged.run();
+                host.toast("已清除 Apple Music 卡密");
+            })
+            .setNegativeButton("关闭", null)
+            .show();
+    }
+
+    private void promptCard(com.fongmi.android.tv.music.store.AppleMusicCardStore store,
+                            com.fongmi.android.tv.music.model.AppleMusicService service) {
+        final android.widget.EditText input = new android.widget.EditText(context);
+        input.setHint(service.getLabel() + " 卡密");
+        input.setSingleLine(true);
+        String existing = store.card(service);
+        if (existing != null) input.setText(existing);
+        new android.app.AlertDialog.Builder(context)
+            .setTitle("导入 " + service.getLabel() + " 卡密")
+            .setView(input)
+            .setPositiveButton("校验并保存", (d, w) -> {
+                String card = input.getText().toString().trim();
+                String err = com.fongmi.android.tv.music.store.AppleMusicCardStore
+                    .validateFormat(service, card);
+                if (err != null) { host.toast(err); return; }
+                host.toast("正在校验卡密…");
+                com.fongmi.android.tv.music.api.AppleMusicApi.validateCard(
+                    context, service, card,
+                    new com.fongmi.android.tv.music.api.AppleMusicApi.SimpleCallback() {
+                        @Override public void onOk() {
+                            store.saveCard(service, card);
+                            store.selectService(service);
+                            onChanged.run();
+                            host.toast("卡密有效，已保存并启用 " + service.getLabel());
+                        }
+                        @Override public void onError(String message) { host.toast(message); }
+                    });
+            })
+            .setNegativeButton("取消", null)
+            .show();
+    }
+
     private void buildNetwork(LinearLayout col) {
         addSectionHeader(col, null);
         LinearLayout card = card();
@@ -397,6 +474,9 @@ public class SettingsPage {
             prefs.getBoolean("source_file_picker", false), b -> {
                 prefs.edit().putBoolean("source_file_picker", b).apply(); onChanged.run();
             }));
+        // ★ Apple Music（对齐栖弦 v1.1.4：卡密 + 服务选择）
+        card.addView(actionRowAt("🍎", "Apple Music", appleMusicSummary(), "▸", row ->
+            showAppleMusicSheet()));
         // WebDAV 同步（6 态副标题，对齐原版 _webDavSubtitle）
         card.addView(actionRow("☁", "WebDAV 同步", webDavSubtitle(), "▸", () -> host.openWebDav()));
         // 网络适配器

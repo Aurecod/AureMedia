@@ -435,6 +435,25 @@ public class SearchPage {
         if (loading) return;
         loading = true;
         if (statusText != null) statusText.setText("正在搜索…");
+        // ★ Apple Music 走独立客户端（卡密 + ikun/聆澜）
+        if ("am".equals(currentSource)) {
+            com.fongmi.android.tv.music.api.AppleMusicApi.search(
+                context, "song", keyword, page, 30,
+                new com.fongmi.android.tv.music.api.AppleMusicApi.Callback() {
+                    @Override public void onResult(List<MusicInfo> songs, int total, boolean more) {
+                        loading = false;
+                        hasMore = more;
+                        results.addAll(songs);
+                        if (list != null) list.getAdapter().notifyDataSetChanged();
+                        if (statusText != null) statusText.setText("找到 " + total + " 首歌曲");
+                    }
+                    @Override public void onError(String message) {
+                        loading = false;
+                        if (statusText != null) statusText.setText(message);
+                    }
+                });
+            return;
+        }
         NeteaseSearchApi.searchSongs(keyword, page, 30, new NeteaseSearchApi.Callback() {
             @Override
             public void onResult(List<MusicInfo> songs, int total, boolean more) {

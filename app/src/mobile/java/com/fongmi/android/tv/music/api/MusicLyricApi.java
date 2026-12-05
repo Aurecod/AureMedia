@@ -35,6 +35,14 @@ public final class MusicLyricApi {
             case TX: tx(info, callback); break;
             case MG: mg(info, callback); break;
             case QS: qs(info, callback); break;
+            // ★ Apple Music（栖弦 v1.1.4）：ikun /music/lyric、聆澜 /api/music/lyric
+            case AM:
+                AppleMusicApi.getLyric(com.fongmi.android.tv.App.get(), info,
+                    new AppleMusicApi.LyricCallback() {
+                        @Override public void onResult(LyricInfo lyric) { callback.onResult(lyric); }
+                        @Override public void onError(String message) { callback.onError(message); }
+                    });
+                break;
             default: callback.onError("不支持的歌词平台"); break;
         }
     }
