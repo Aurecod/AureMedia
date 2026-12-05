@@ -208,7 +208,8 @@ public final class QueueSheet {
                             float ddy = e.getY() - startY;
                             if (Math.abs(ddx) > dp(8)
                                 && Math.abs(ddx) > Math.abs(ddy) * 1.5f) {
-                                View v = rv.getChildForAdapterPosition(pos);
+                                RecyclerView.ViewHolder vh = rv.findViewHolderForAdapterPosition(pos);
+                                View v = vh == null ? null : vh.itemView;
                                 horizontal = v != null;
                                 dragging = v;
                             }
