@@ -65,11 +65,9 @@ public class PlaylistDetailActivity extends BaseActivity {
         header.setPadding(ResUtil.dp2px(8), statusBar() + ResUtil.dp2px(8),
             ResUtil.dp2px(16), ResUtil.dp2px(8));
         ImageView back = new ImageView(this);
-        back.setText("");
         back.setImageResource(com.fongmi.android.tv.R.drawable.ic_action_back);
         back.setColorFilter(MusicTokens.ON_SURFACE);
         back.setScaleType(ImageView.ScaleType.CENTER);
-        back.setTextColor(MusicTokens.ON_SURFACE);
         back.setPadding(ResUtil.dp2px(12), 0, ResUtil.dp2px(12), 0);
         back.setOnClickListener(v -> finish());
         header.addView(back);

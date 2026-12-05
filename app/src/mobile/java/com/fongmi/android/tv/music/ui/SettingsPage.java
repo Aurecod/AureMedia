@@ -287,7 +287,7 @@ public class SettingsPage {
     /** 行：左图标 + 标题(左，weight) + value(右) + chevron。onTap 可空。 */
     /** ★ 图标名 → drawable 资源 id（未知回退 ic_action_more_vert）。 */
     private int iconRes(String name) {
-        int id = getResources().getIdentifier(name, "drawable", getPackageName());
+        int id = context.getResources().getIdentifier(name, "drawable", context.getPackageName());
         return id > 0 ? id : com.fongmi.android.tv.R.drawable.ic_action_more_vert;
     }
 

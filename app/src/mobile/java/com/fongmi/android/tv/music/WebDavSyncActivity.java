@@ -64,11 +64,9 @@ public class WebDavSyncActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         ImageView back = new ImageView(this);
-        back.setText("");
         back.setImageResource(com.fongmi.android.tv.R.drawable.ic_action_back);
         back.setColorFilter(MusicTokens.ON_SURFACE);
         back.setScaleType(ImageView.ScaleType.CENTER);
-        back.setTextColor(Color.WHITE);
         back.setPadding(dp(8), 0, dp(8), 0);
         back.setOnClickListener(v -> finish());
         top.addView(back);
