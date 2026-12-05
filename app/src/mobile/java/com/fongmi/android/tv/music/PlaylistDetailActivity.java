@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.music;
 
+import android.content.Intent;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
@@ -31,6 +33,10 @@ public class PlaylistDetailActivity extends BaseActivity {
     private String playlistId;
     private final List<PlaylistStore.Track> tracks = new ArrayList<>();
     private RecyclerView list;
+    /** ★ 折叠头（对齐栖弦 expanding_header_search / immersive_playlist_chrome）。 */
+    private View collapseHost;
+    private TextView summaryView;
+    private int collapseRange;
 
     @Override
     protected ViewBinding getBinding() {
@@ -73,9 +79,74 @@ public class PlaylistDetailActivity extends BaseActivity {
         header.addView(title);
         root.addView(header);
 
+        // ★ 折叠头：歌单名 + 「N 首 · 总时长」+ 播放全部 / 随机播放
+        collapseHost = new LinearLayout(this);
+        collapseHost.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout inner = new LinearLayout(this);
+        inner.setOrientation(LinearLayout.HORIZONTAL);
+        inner.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        inner.setPadding(ResUtil.dp2px(20), ResUtil.dp2px(10), ResUtil.dp2px(20), ResUtil.dp2px(14));
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        TextView pname = new TextView(this);
+        pname.setText("播放列表");
+        pname.setTextSize(20f);
+        pname.setTextColor(MusicTokens.ON_SURFACE);
+        pname.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+            android.graphics.Typeface.BOLD));
+        texts.addView(pname, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        summaryView = new TextView(this);
+        summaryView.setTextSize(13f);
+        summaryView.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
+        summaryView.setPadding(0, ResUtil.dp2px(4), 0, 0);
+        texts.addView(summaryView, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        inner.addView(texts, new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView playAll = new TextView(this);
+        playAll.setText("播放全部");
+        playAll.setTextSize(13f);
+        playAll.setTextColor(MusicTokens.ON_PRIMARY);
+        GradientDrawable pabg = new GradientDrawable();
+        pabg.setColor(MusicTokens.PRIMARY);
+        pabg.setCornerRadius(ResUtil.dp2px(999));
+        playAll.setBackground(pabg);
+        playAll.setPadding(ResUtil.dp2px(16), ResUtil.dp2px(8), ResUtil.dp2px(16), ResUtil.dp2px(8));
+        playAll.setOnClickListener(v -> playAll(false));
+        inner.addView(playAll);
+        View gap = new View(this);
+        inner.addView(gap, new LinearLayout.LayoutParams(ResUtil.dp2px(8), 1));
+        TextView shuffle = new TextView(this);
+        shuffle.setText("随机");
+        shuffle.setTextSize(13f);
+        shuffle.setTextColor(MusicTokens.PRIMARY);
+        GradientDrawable sbg2 = new GradientDrawable();
+        sbg2.setColor(MusicTokens.SURFACE_HIGH);
+        sbg2.setCornerRadius(ResUtil.dp2px(999));
+        shuffle.setBackground(sbg2);
+        shuffle.setPadding(ResUtil.dp2px(16), ResUtil.dp2px(8), ResUtil.dp2px(16), ResUtil.dp2px(8));
+        shuffle.setOnClickListener(v -> playAll(true));
+        inner.addView(shuffle);
+        collapseHost.addView(inner, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(collapseHost, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         list = new RecyclerView(this);
         list.setLayoutManager(new LinearLayoutManager(this));
         list.setAdapter(new Adapter());
+        // ★ 折叠头随滚动收起（对齐栖弦 expanding_header_search）
+        collapseRange = ResUtil.dp2px(96);
+        list.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override public void onScrolled(RecyclerView rv, int dx, int dy) {
+                if (collapseHost == null || collapseRange <= 0) return;
+                int off = computeVerticalScrollOffset();
+                float p = Math.min(1f, off / (float) collapseRange);
+                collapseHost.setAlpha(1f - p);
+                collapseHost.setTranslationY(-collapseRange * p * 0.35f);
+            }
+        });
         root.addView(list, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -92,7 +163,30 @@ public class PlaylistDetailActivity extends BaseActivity {
                 break;
             }
         }
+        if (summaryView != null) {
+            long total = 0;
+            for (PlaylistStore.Track t : tracks) total += t.durationMs;
+            summaryView.setText(tracks.size() + " 首"
+                + (total > 0 ? " · " + fmtMs(total) : ""));
+        }
         if (list != null) list.getAdapter().notifyDataSetChanged();
+    }
+
+    /** ★ 播放全部（整单入队 + 播第一首；随机则打乱后入队）。 */
+    private void playAll(boolean shuffle) {
+        if (tracks.isEmpty()) {
+            com.fongmi.android.tv.utils.Notify.show("歌单还是空的");
+            return;
+        }
+        List<com.fongmi.android.tv.music.model.MusicInfo> queue = new ArrayList<>();
+        for (PlaylistStore.Track t : tracks) queue.add(trackToMusicInfo(t));
+        if (shuffle) java.util.Collections.shuffle(queue);
+        MusicPlayer.get().setQueue(queue, 0);
+        com.fongmi.android.tv.music.play.MusicPlayback.play(
+            this, queue.get(0), () -> {
+                Intent i = new Intent(this, MusicPlayActivity.class);
+                startActivity(i);
+            });
     }
 
     private int statusBar() {

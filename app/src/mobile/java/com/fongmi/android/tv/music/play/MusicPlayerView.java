@@ -240,27 +240,63 @@ public class MusicPlayerView extends FrameLayout {
         if (transportRow != null) transportRow.setVisibility(show ? GONE : VISIBLE);
     }
 
-    /** ★ 封面手势：左滑→歌词页，右滑→封面页，轻点→封面操作菜单。 */
+    /** ★ 封面手势：横滑切封面/歌词页，下滑下拉关闭，轻点→封面操作菜单
+     *  （对齐栖弦 PlayerPullHandle + PageView）。 */
     private void attachCoverSwipe(View v) {
         final float slop = android.view.ViewConfiguration.get(context).getScaledTouchSlop();
         final float[] downX = {0f};
+        final float[] downY = {0f};
+        final int[] axis = {0}; // 0 未定 / 1 横 / 2 竖
         v.setOnTouchListener((view, ev) -> {
             switch (ev.getActionMasked()) {
                 case android.view.MotionEvent.ACTION_DOWN:
                     downX[0] = ev.getX();
-                    // ★ 父容器不拦截本区域手势（对齐栖弦 PageView 左滑切页）
+                    downY[0] = ev.getY();
+                    axis[0] = 0;
                     if (view.getParent() != null) view.getParent().requestDisallowInterceptTouchEvent(true);
                     return true;
                 case android.view.MotionEvent.ACTION_MOVE:
+                    float dx = ev.getX() - downX[0];
+                    float dy = ev.getY() - downY[0];
+                    if (axis[0] == 0 && (Math.abs(dx) > slop || Math.abs(dy) > slop)) {
+                        axis[0] = Math.abs(dx) > Math.abs(dy) ? 1 : 2;
+                    }
+                    // ★ 下拉关闭：整页跟手位移 + 轻微缩放（栖弦 pull 跟手）
+                    if (axis[0] == 2 && dy > 0) {
+                        float max = getHeight() * 0.5f;
+                        float d = Math.min(dy, max);
+                        setTranslationY(d * 0.92f);
+                        float scale = 1f - 0.06f * (d / max);
+                        setScaleX(scale);
+                        setScaleY(scale);
+                        setAlpha(1f - 0.35f * (d / max));
+                    }
                     return true;
                 case android.view.MotionEvent.ACTION_UP:
                     if (view.getParent() != null) view.getParent().requestDisallowInterceptTouchEvent(false);
-                    float dx = ev.getX() - downX[0];
-                    if (Math.abs(dx) > slop * 2f) {
-                        showLyrics(dx < 0); // 左滑→歌词
-                    } else {
+                    float dxu = ev.getX() - downX[0];
+                    float dyu = ev.getY() - downY[0];
+                    if (axis[0] == 2) {
+                        // ★ 过阈值松手 → 滑出关闭；未过 → 弹回（栖弦 _commitPull / 中途松手回原位）
+                        float threshold = Math.max(dp(120), getHeight() * 0.22f);
+                        if (dyu > threshold) {
+                            animate().translationY(getHeight())
+                                .alpha(0f).setDuration(220)
+                                .setInterpolator(new android.view.animation.PathInterpolator(0.3f, 0f, 0.8f, 0.15f))
+                                .withEndAction(() -> { if (control != null) control.onBack(); })
+                                .start();
+                        } else {
+                            animate().translationY(0f).alpha(1f).scaleX(1f).scaleY(1f)
+                                .setDuration(300)
+                                .setInterpolator(new android.view.animation.PathInterpolator(0.05f, 0.7f, 0.1f, 1f))
+                                .start();
+                        }
+                    } else if (axis[0] == 1 && Math.abs(dxu) > slop * 2f) {
+                        showLyrics(dxu < 0); // 左滑→歌词
+                    } else if (axis[0] == 0) {
                         control.onCoverMenu();
                     }
+                    axis[0] = 0;
                     return true;
             }
             return false;
@@ -350,6 +386,8 @@ public class MusicPlayerView extends FrameLayout {
         coverWrap.setLayoutParams(new LinearLayout.LayoutParams(
             LayoutParams.MATCH_PARENT, 0, 1f));
         cover = new CoverView(context);
+        // ★ 共享元素转场名（对齐栖弦 artworkFlight）
+        cover.setTransitionName("player_cover");
         // ★ 封面响应式（对齐栖弦 min(w×0.88, h×0.68) clamp(160, 400×1.12) × carDisplayScale）
         float cScale = com.fongmi.android.tv.music.store.MusicSettings.get(context).carDisplaySize();
         if (cScale <= 0) cScale = 1.0f;
@@ -495,6 +533,8 @@ public class MusicPlayerView extends FrameLayout {
         menu.setOnClickListener(v -> control.onCoverMenu());
         chrome.addView(menu);
         chromeRow = chrome;
+        // ★ 顶部栏也挂下拉关闭（对齐栖弦 PlayerPullHandle 包裹 chrome）
+        attachCoverSwipe(chrome);
         column.addView(chrome);
 
         // 封面区（权重 1）—— 封面 + 歌词面板（左滑切歌词页，点击弹封面菜单）
@@ -502,6 +542,8 @@ public class MusicPlayerView extends FrameLayout {
         coverWrap.setLayoutParams(new LinearLayout.LayoutParams(
             LayoutParams.MATCH_PARENT, 0, 1f));
         cover = new CoverView(context);
+        // ★ 共享元素转场名（对齐栖弦 artworkFlight）
+        cover.setTransitionName("player_cover");
         // ★ 封面响应式（对齐栖弦 min(w×0.86, h×0.62) clamp(160, 360×1.12)）
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
         int compactCover = Math.min(

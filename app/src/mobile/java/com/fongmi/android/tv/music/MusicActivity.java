@@ -56,6 +56,7 @@ public class MusicActivity extends BaseActivity {
     private ActivityMusicBinding mBinding;
     private SideNavController sideNav;
     private FloatingNavBar navBar;
+    private MiniPlayerBar miniPlayer;
     private android.widget.LinearLayout navTopTabs;
     private android.widget.TextView[] navTopLabels;
     private FrameLayout contentContainer;
@@ -121,8 +122,7 @@ public class MusicActivity extends BaseActivity {
         if (nativeNav) buildNativeTabRow();
 
         // ★ 悬浮 mini player：恒定位置，dock 上方（宽=dock-74，高 50，圆角胶囊）
-        MiniPlayerBar miniPlayer = new MiniPlayerBar(this, () ->
-            startActivity(new Intent(this, MusicPlayActivity.class)));
+        miniPlayer = new MiniPlayerBar(this, this::openPlayer);
         FrameLayout.LayoutParams miniLp = new FrameLayout.LayoutParams(
             dockW - MusicTokens.dp(this, 74), MusicTokens.dp(this, 50),
             Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
@@ -257,6 +257,23 @@ public class MusicActivity extends BaseActivity {
                 this::refreshSettings, new SettingsHost());
             contentContainer.addView(activeSettingsPage.build(), new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+    }
+
+    /**
+     * ★ 打开播放页（对齐栖弦 artworkFlight 封面 Hero）：
+     * 迷你条封面与播放页封面共享元素，转场 350ms containerTransform 曲线。
+     */
+    private void openPlayer() {
+        Intent intent = new Intent(this, MusicPlayActivity.class);
+        try {
+            android.app.ActivityOptions opts = android.app.ActivityOptions
+                .makeSceneTransitionAnimation(this,
+                    miniPlayer == null ? null : miniPlayer.getCoverView(),
+                    "player_cover");
+            startActivity(intent, opts.toBundle());
+        } catch (Throwable e) {
+            startActivity(intent);
         }
     }
 

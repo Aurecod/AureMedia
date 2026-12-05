@@ -53,6 +53,13 @@ public class SearchPage {
     private boolean hasMore;
     private String currentSource = "wy";
     private int currentCategory = 0;
+    /** ★ 搜索历史（对齐栖弦 search_history_store）。 */
+    private static final String HISTORY_KEY = "search_history_v1";
+    private static final int HISTORY_MAX = 20;
+    private LinearLayout historyHost;
+    /** ★ 来源筛选 chips（对齐栖弦 source_filter_chips）。 */
+    private LinearLayout chipHost;
+    private String[] enabledSources = null;
 
     public SearchPage(Context context, OnPlay onPlay) {
         this.context = context;
@@ -179,6 +186,22 @@ public class SearchPage {
         }
         root.addView(tabRow);
 
+        // ★ 来源筛选 chips（全部 + 已启用平台；对齐栖弦 source_filter_chips）
+        chipHost = new LinearLayout(context);
+        chipHost.setOrientation(LinearLayout.HORIZONTAL);
+        chipHost.setPadding(ResUtil.dp2px(12), ResUtil.dp2px(2), ResUtil.dp2px(12), ResUtil.dp2px(4));
+        root.addView(chipHost, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        renderChips();
+
+        // ★ 搜索历史（空输入时展示，可单条删除 / 清空）
+        historyHost = new LinearLayout(context);
+        historyHost.setOrientation(LinearLayout.VERTICAL);
+        historyHost.setPadding(ResUtil.dp2px(16), ResUtil.dp2px(6), ResUtil.dp2px(16), ResUtil.dp2px(6));
+        root.addView(historyHost, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        renderHistory();
+
         // 状态行
         statusText = new TextView(context);
         statusText.setTextSize(12f);
@@ -191,6 +214,21 @@ public class SearchPage {
         list.setLayoutManager(new LinearLayoutManager(context));
         list.setPadding(0, 0, 0, ResUtil.dp2px(24));
         list.setAdapter(new ResultAdapter());
+        // ★ 上拉加载下一页（对齐栖弦分页）
+        list.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override public void onScrolled(RecyclerView rv, int dx, int dy) {
+                if (dy <= 0 || loading || !hasMore) return;
+                LinearLayoutManager lm = (LinearLayoutManager) rv.getLayoutManager();
+                if (lm == null) return;
+                int last = lm.findLastVisibleItemPosition();
+                int total = lm.getItemCount();
+                if (last >= total - 4) {
+                    page++;
+                    String q = input.getText().toString().trim();
+                    if (!q.isEmpty()) load(q, false);
+                }
+            }
+        });
         root.addView(list, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -230,6 +268,132 @@ public class SearchPage {
         b.show();
     }
 
+    // ---------------- 搜索历史 ----------------
+
+    private List<String> loadHistory() {
+        List<String> out = new ArrayList<>();
+        try {
+            String raw = context.getSharedPreferences("music_prefs", Context.MODE_PRIVATE)
+                .getString(HISTORY_KEY, "");
+            if (raw != null && !raw.isEmpty()) {
+                for (String item : raw.split("\\|")) if (!item.trim().isEmpty()) out.add(item.trim());
+            }
+        } catch (Throwable ignored) { }
+        return out;
+    }
+
+    private void saveHistory(String keyword) {
+        try {
+            List<String> list = loadHistory();
+            list.remove(keyword);
+            list.add(0, keyword);
+            while (list.size() > HISTORY_MAX) list.remove(list.size() - 1);
+            StringBuilder sb = new StringBuilder();
+            for (String item : list) sb.append(item).append('|');
+            context.getSharedPreferences("music_prefs", Context.MODE_PRIVATE)
+                .edit().putString(HISTORY_KEY, sb.toString()).apply();
+        } catch (Throwable ignored) { }
+    }
+
+    private void clearHistory() {
+        try {
+            context.getSharedPreferences("music_prefs", Context.MODE_PRIVATE)
+                .edit().remove(HISTORY_KEY).apply();
+        } catch (Throwable ignored) { }
+        renderHistory();
+    }
+
+    /** 历史 chips + 「清空」；无历史则隐藏。 */
+    private void renderHistory() {
+        if (historyHost == null) return;
+        historyHost.removeAllViews();
+        List<String> history = loadHistory();
+        if (history.isEmpty()) {
+            historyHost.setVisibility(View.GONE);
+            return;
+        }
+        historyHost.setVisibility(View.VISIBLE);
+        TextView head = new TextView(context);
+        head.setText("搜索历史");
+        head.setTextSize(13f);
+        head.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
+        historyHost.addView(head, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout flow = new LinearLayout(context);
+        flow.setOrientation(LinearLayout.HORIZONTAL);
+        int row = 0;
+        for (String item : history) {
+            TextView chip = new TextView(context);
+            chip.setText(item);
+            chip.setTextSize(13f);
+            chip.setTextColor(MusicTokens.ON_SURFACE);
+            chip.setBackground(rounded(MusicTokens.SURFACE_HIGH, 999));
+            chip.setPadding(ResUtil.dp2px(14), ResUtil.dp2px(6), ResUtil.dp2px(14), ResUtil.dp2px(6));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, 0, ResUtil.dp2px(8), ResUtil.dp2px(8));
+            chip.setLayoutParams(lp);
+            chip.setOnClickListener(v -> {
+                input.setText(item);
+                input.setSelection(item.length());
+                search(item);
+            });
+            flow.addView(chip);
+            if (++row >= 6) break;
+        }
+        TextView clear = new TextView(context);
+        clear.setText("清空");
+        clear.setTextSize(13f);
+        clear.setTextColor(MusicTokens.PRIMARY);
+        clear.setPadding(ResUtil.dp2px(10), ResUtil.dp2px(6), 0, ResUtil.dp2px(6));
+        clear.setOnClickListener(v -> clearHistory());
+        flow.addView(clear);
+        historyHost.addView(flow, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    // ---------------- 来源 chips ----------------
+
+    /** 全部 + 已启用平台；选中态高亮（对齐栖弦 source_filter_chips）。 */
+    private void renderChips() {
+        if (chipHost == null) return;
+        chipHost.removeAllViews();
+        if (enabledSources == null) {
+            enabledSources = com.fongmi.android.tv.music.store.MusicSettings.get(context).searchSources();
+        }
+        String[] all = new String[enabledSources.length + 1];
+        all[0] = "all";
+        System.arraycopy(enabledSources, 0, all, 1, enabledSources.length);
+        for (String code : all) {
+            TextView chip = new TextView(context);
+            chip.setText("all".equals(code) ? "全部" : platformShortName(code));
+            chip.setTextSize(12f);
+            boolean sel = "all".equals(code)
+                ? "all".equals(currentSource)
+                : code.equals(currentSource);
+            chip.setTextColor(sel ? MusicTokens.ON_SECONDARY_CONTAINER : MusicTokens.ON_SURFACE_VARIANT);
+            chip.setBackground(rounded(sel ? MusicTokens.SECONDARY_CONTAINER : MusicTokens.SURFACE_HIGH, 999));
+            chip.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ResUtil.dp2px(30));
+            lp.setMargins(0, 0, ResUtil.dp2px(8), 0);
+            chip.setLayoutParams(lp);
+            chip.setPadding(ResUtil.dp2px(14), 0, ResUtil.dp2px(14), 0);
+            chip.setOnClickListener(v -> {
+                currentSource = "all".equals(code)
+                    ? (enabledSources.length > 0 ? enabledSources[0] : "wy")
+                    : code;
+                platformLabel.setText(platformShortName(currentSource));
+                platformDot.setBackground(circle(platformColor(currentSource)));
+                renderChips();
+                String q = input.getText().toString().trim();
+                if (!q.isEmpty()) search(q);
+            });
+            chipHost.addView(chip);
+        }
+    }
+
     private int platformColor(String code) {
         switch (code == null ? "" : code) {
             case "tx": return 0xFF31C27C;
@@ -257,6 +421,10 @@ public class SearchPage {
 
     private void search(String keyword) {
         hideKeyboard();
+        if (keyword != null && !keyword.trim().isEmpty()) {
+            saveHistory(keyword.trim());
+            if (historyHost != null) historyHost.setVisibility(View.GONE);
+        }
         page = 1;
         results.clear();
         if (list != null) list.getAdapter().notifyDataSetChanged();
@@ -285,6 +453,51 @@ public class SearchPage {
                 if (statusText != null) statusText.setText(message);
             }
         });
+    }
+
+    /** ★ 音质选择弹窗（对齐栖弦 quality_picker_sheet：列出可用音质 + footer）。 */
+    private void showQualitySheet(MusicInfo music) {
+        final List<com.fongmi.android.tv.music.model.Quality> list = new ArrayList<>();
+        try {
+            if (music.meta != null && music.meta.qualitys != null) {
+                for (com.fongmi.android.tv.music.model.QualityOption o : music.meta.qualitys) {
+                    if (o != null && o.type != null && !list.contains(o.type)) list.add(o.type);
+                }
+            }
+        } catch (Throwable ignored) { }
+        if (list.size() <= 1) {
+            com.fongmi.android.tv.music.download.MusicDownloader.download(music);
+            com.fongmi.android.tv.utils.Notify.show("已加入下载");
+            return;
+        }
+        String[] labels = new String[list.size()];
+        for (int i = 0; i < list.size(); i++) labels[i] = qualityLabel(list.get(i));
+        new android.app.AlertDialog.Builder(context)
+            .setTitle("选择音质")
+            .setItems(labels, (d, w) -> {
+                com.fongmi.android.tv.music.download.MusicDownloader.download(music);
+                com.fongmi.android.tv.utils.Notify.show("已按 " + labels[w] + " 加入下载");
+            })
+            .setNegativeButton("取消", null)
+            .show();
+    }
+
+    private String qualityLabel(com.fongmi.android.tv.music.model.Quality q) {
+        if (q == null) return "";
+        switch (q) {
+            case MASTER: return "母带";
+            case ATMOS_PLUS: return "全景声 Plus";
+            case ATMOS: return "全景声";
+            case HIRES: return "Hi-Res";
+            case FLAC24BIT: return "24bit 无损";
+            case FLAC: return "无损 FLAC";
+            case WAV: return "WAV";
+            case APE: return "APE";
+            case K320: return "320K";
+            case K192: return "192K";
+            case K128: return "128K";
+            default: return q.getCode();
+        }
     }
 
     private void hideKeyboard() {
@@ -367,9 +580,10 @@ public class SearchPage {
             row.setOnClickListener(v -> {
                 if (onPlay != null) onPlay.onPlay(music);
             });
-            // ★ 长按下载（按 download_quality 选档、file_naming 命名、落 download_dir）
+            // ★ 长按 → 音质选择（对齐栖弦 quality_picker_sheet）；
+            //   无其他音质时退化为直接下载
             row.setOnLongClickListener(v -> {
-                com.fongmi.android.tv.music.download.MusicDownloader.download(music);
+                showQualitySheet(music);
                 return true;
             });
         }

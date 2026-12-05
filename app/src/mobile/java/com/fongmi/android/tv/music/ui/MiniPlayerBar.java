@@ -35,6 +35,9 @@ public class MiniPlayerBar extends FrameLayout {
     private final MusicPlayer player;
     private final Runnable onOpen;
     private final ImageView cover;
+    /** ★ 封面视图（供共享元素转场使用）。 */
+    public View getCoverView() { return cover; }
+
     private final TextView titleView;
     private final TextView artistView;
     private final ImageView playBtn;
@@ -65,6 +68,8 @@ public class MiniPlayerBar extends FrameLayout {
 
         // 封面（圆 40，旋转）
         cover = new ImageView(context);
+        // ★ 共享元素转场名（对齐栖弦 artworkFlight 封面 Hero）
+        cover.setTransitionName("player_cover");
         cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
         cover.setBackground(circle(MusicTokens.PRIMARY_CONTAINER));
         // ★ 只显示一个圆：封面裁成圆形。否则方形封面铺满后旋转时露出直角，
