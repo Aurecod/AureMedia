@@ -102,8 +102,8 @@ jobs:
         run: |
           VERSION_NAME="$(sed -n 's/^[[:space:]]*def versionBase[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' app/build.gradle | head -1)"
           VERSION_CODE="$(python3 -c "
-a,b,c=[int(x) for x in '$VERSION_NAME'.split('.')]
-print(a*10000+b*100+c)")"
+          a,b,c=[int(x) for x in '$VERSION_NAME'.split('.')]
+          print(a*10000+b*100+c)")"
           BUILD_MODE="${{ inputs.build_mode }}"
           if [ "$BUILD_MODE" != "build" ]; then
             BUILD_MODE="release"
@@ -118,8 +118,8 @@ print(a*10000+b*100+c)")"
             git push origin "HEAD:${GITHUB_REF#refs/heads/}" || true
             VERSION_NAME="$NEW_VER"
             VERSION_CODE="$(python3 -c "
-a,b,c=[int(x) for x in '$NEW_VER'.split('.')]
-print(a*10000+b*100+c)")"
+          a,b,c=[int(x) for x in '$NEW_VER'.split('.')]
+          print(a*10000+b*100+c)")"
           fi
           if [ "$BUILD_MODE" = "build" ]; then
             # ★ 本次构建序号 = 当前 buildSeq + 1（buildSeq 只在构建成功后递增，失败不消耗）
@@ -129,8 +129,8 @@ print(a*10000+b*100+c)")"
             # ★ 用户规则：build 版本主号 = 正式版 + 1（如 1.0.15-正式版 → 1.0.16-build⁺N）
             NEW_BASE="$(bash scripts/bump_version.sh)"
             NEW_CODE="$(python3 -c "
-a,b,c=[int(x) for x in '$NEW_BASE'.split('.')]
-print(a*10000+b*100+c)")"
+          a,b,c=[int(x) for x in '$NEW_BASE'.split('.')]
+          print(a*10000+b*100+c)")"
             BUILD_SUFFIX="build⁺${SEQ}"
             APK_SUFFIX="-build⁺${SEQ}"
             VERSION_NAME="$NEW_BASE"
