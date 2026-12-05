@@ -38,19 +38,16 @@ public final class AppVersion {
     /**
      * ★ 关于页显示名：统一版本源（视频/音乐/崩溃日志都走这里）。
      *
-     * - 正式版（如 {@code 1.0.13-正式版}）等非 build 后缀 → 原样显示，不再追加 build⁺N
-     * - {@code X.Y.Z} 或 {@code X.Y.Z-build-N} + buildSeq>0 → {@code X.Y.Z-build⁺N}
-     * - buildSeq=0（刚发过正式版）→ 原样
+     * 直接用 {@code BuildConfig.VERSION_NAME}——build.gradle 已把后缀算进 versionName：
+     * - 正式版 → {@code X.Y.Z-正式版}
+     * - build  → {@code (X+1).Y.Z-build⁺N}
+     * 之前用 fullName()（BUILD_TAG 优先）丢了后缀：build 模式 BUILD_TAG=v1.0.16
+     * 不含 build⁺，正式版 BUILD_TAG=v1.0.15 不含「正式版」→ 关于页只剩裸版本号。
      */
     public static String displayName() {
-        String base = fullName();
-        if (base.isEmpty()) return base;
-        // 只有 "-build" / "-build-N" 结尾才需要附上标计数；-正式版 等后缀保持原样
-        if (!base.matches("(?i)-build(?:-[0-9]+)?$")) return base;
-        int seq = buildSeq();
-        if (seq <= 0) return base;
-        String cleaned = base.replaceFirst("(?i)-build(?:-[0-9]+)?$", "");
-        return cleaned + "-build" + superscript(seq);
+        String base = BuildConfig.VERSION_NAME;
+        if (base == null || base.trim().isEmpty()) base = fullName();
+        return base;
     }
 
     private static String superscript(int n) {

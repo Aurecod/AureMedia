@@ -110,15 +110,16 @@ public final class MusicDownloader {
     public static void download(MusicInfo song, Quality wanted) {
         MusicSettings ms = MusicSettings.get(App.get());
         MusicSourceStore store = new MusicSourceStore(App.get());
-        MusicSourceRecord source = null;
+        // ★ 收集【所有】启用且支持该 source 的音源（对齐栖弦 useFirstAvailable 遍历
+        //   enabledFor(music.source)，不是只取第一个——首个解析失败会漏掉后面的源）
+        List<MusicSourceRecord> sources = new java.util.ArrayList<>();
         List<String> enabled = store.enabledIds();
         for (String id : enabled) {
             for (MusicSourceRecord r : store.load()) {
-                if (r.id.equals(id) && r.supports(song.source)) { source = r; break; }
+                if (r.id.equals(id) && r.supports(song.source)) { sources.add(r); break; }
             }
-            if (source != null) break;
         }
-        if (source == null) {
+        if (sources.isEmpty()) {
             // ★ Apple Music 不走音源脚本，用内置客户端
             if (song.source == MusicSource.AM) {
                 downloadAppleMusic(song, qualityFor(ms));
@@ -129,82 +130,92 @@ public final class MusicDownloader {
         }
         setMusic(song);
         final Quality quality = wanted != null ? wanted : qualityFor(ms);
-        // ★ 音质候选：首选 + 依次降级（脚本常只支持部分档位，单一档位会
-        //   「没有返回播放地址」；对齐栖弦逐档回退）
-        final List<Quality> qualityList = new java.util.ArrayList<>();
-        {
-            int start = quality == null ? Quality.RANK.size() - 1 : Math.max(0, quality.rank());
-            for (int i = start; i < Quality.RANK.size(); i++) {
-                Quality q = Quality.RANK.get(i);
-                if (song.source != null && source.qualitiesFor(song.source).contains(q)
-                    && !qualityList.contains(q)) qualityList.add(q);
-            }
-            if (qualityList.isEmpty()) qualityList.add(quality == null ? Quality.K128 : quality);
+        // ★ 音质候选 = 首选 + 降档（所有启用源支持并集；对齐栖弦 musicSourceQualityFallbacks）
+        final List<Quality> qualityCandidates = new java.util.ArrayList<>();
+        int reqRank = quality == null ? Quality.RANK.size() - 1 : Math.max(0, quality.rank());
+        if (quality != null) qualityCandidates.add(quality);
+        for (int i = reqRank + 1; i < Quality.RANK.size(); i++) {
+            Quality q = Quality.RANK.get(i);
+            if (!qualityCandidates.contains(q)) qualityCandidates.add(q);
         }
-        final MusicSourceRecord src = source;
-        new Thread(() -> {
-            DownloadStore.Entry entry = new DownloadStore.Entry();
-            entry.id = UUID.randomUUID().toString();
-            entry.musicId = song.id;
-            entry.name = song.name;
-            entry.singer = song.singer;
-            entry.source = song.source == null ? "" : song.source.getCode();
-            entry.quality = quality == null ? "" : String.valueOf(quality.name());
-            entry.createdAt = System.currentTimeMillis();
-            entry.status = "downloading";
-            DownloadStore.get(App.get()).add(entry);
-            final int[] qi = {0};
-            final MusicSourceManager mgr = new MusicSourceManager();
-            mgr.resolveWithSource(src.runtimeKey(), src.script,
-                song, qualityList.get(0), new MusicSourceManager.Callback<Map<String, Object>>() {
-                    @Override
-                    public void onResult(Map<String, Object> value) {
-                        String url = value.get("url") == null ? "" : String.valueOf(value.get("url"));
-                        if (url.isEmpty()) {
-                            // ★ 该档无地址 → 降级到下一档重试（对齐栖弦逐档回退）
-                            qi[0]++;
-                            if (qi[0] < qualityList.size()) {
-                                mgr.resolveWithSource(src.runtimeKey(), src.script, song,
-                                    qualityList.get(qi[0]), this);
-                                return;
-                            }
-                            fail(entry, "音源没有返回下载地址（已尝试 " + qualityList.size() + " 档）");
-                            return;
-                        }
-                        try {
-                            File out = targetDir();
-                            String name = fileNameFor(MusicSettings.get(App.get()), song, extOf(url));
-                            File file = new File(out, name);
-                            int n = 1;
-                            while (file.exists()) {
-                                int dot = name.lastIndexOf('.');
-                                name = (dot > 0 ? name.substring(0, dot) : name) + "(" + (n++) + ")"
-                                    + (dot > 0 ? name.substring(dot) : "");
-                                file = new File(out, name);
-                            }
-                            int len = save(url, headers(), file);
-                            entry.status = "completed";
-                            entry.savedPath = file.getAbsolutePath();
-                            entry.sizeBytes = len;
-                            DownloadStore.get(App.get()).update(entry.id, entry);
-                            Notify.show("已下载到 " + file.getName());
-                        } catch (Exception e) {
-                            fail(entry, e.getMessage() == null ? "下载失败" : e.getMessage());
-                        }
-                    }
+        if (qualityCandidates.isEmpty()) qualityCandidates.add(Quality.K128);
+        // ★ 组合：档外源内（对齐栖弦 for resolvedQuality { for source }），supportsQuality 判断
+        final List<Object[]> combos = new java.util.ArrayList<>();
+        for (Quality qc : qualityCandidates) {
+            for (MusicSourceRecord r : sources) {
+                List<Quality> sq = r.qualitiesFor(song.source);
+                boolean supports = sq.isEmpty() ? (qc == quality) : sq.contains(qc);
+                if (supports) combos.add(new Object[]{r, qc});
+            }
+        }
+        if (combos.isEmpty()) {
+            combos.add(new Object[]{sources.get(0),
+                quality == null ? Quality.K128 : quality});
+        }
 
-                    @Override
-                    public void onError(String code, String message) {
-                        qi[0]++;
-                        if (qi[0] < qualityList.size()) {
-                            mgr.resolveWithSource(src.runtimeKey(), src.script, song,
-                                qualityList.get(qi[0]), this);
-                            return;
-                        }
-                        fail(entry, message);
+        DownloadStore.Entry entry = new DownloadStore.Entry();
+        entry.id = UUID.randomUUID().toString();
+        entry.musicId = song.id;
+        entry.name = song.name;
+        entry.singer = song.singer;
+        entry.source = song.source == null ? "" : song.source.getCode();
+        entry.quality = quality == null ? "" : String.valueOf(quality.name());
+        entry.createdAt = System.currentTimeMillis();
+        entry.status = "downloading";
+        DownloadStore.get(App.get()).add(entry);
+
+        final MusicSourceManager mgr = new MusicSourceManager();
+        new Thread(() -> downloadTry(song, combos, 0, entry, mgr)).start();
+    }
+
+    /** ★ 递归尝试每个 (音源, 音质) 组合：任一解析出地址即落盘，空地址/报错/落盘失败都降级
+     *   到下一组合；全部失败才报错（对齐栖弦 useFirstAvailable）。复用同一 mgr 避免重复 load。 */
+    private static void downloadTry(final MusicInfo song, final List<Object[]> combos,
+                                    final int index, final DownloadStore.Entry entry,
+                                    final MusicSourceManager mgr) {
+        if (index >= combos.size()) {
+            fail(entry, "所有已启用音源均无法下载（已尝试 " + combos.size() + " 次）");
+            return;
+        }
+        final MusicSourceRecord src = (MusicSourceRecord) combos.get(index)[0];
+        final Quality q = (Quality) combos.get(index)[1];
+        mgr.resolveWithSource(src.runtimeKey(), src.script, song, q,
+            new MusicSourceManager.Callback<Map<String, Object>>() {
+                @Override
+                public void onResult(Map<String, Object> value) {
+                    String url = value.get("url") == null ? "" : String.valueOf(value.get("url"));
+                    if (url.isEmpty()) {
+                        downloadTry(song, combos, index + 1, entry, mgr);
+                        return;
                     }
-                });
-        }).start();
+                    try {
+                        File out = targetDir();
+                        String name = fileNameFor(MusicSettings.get(App.get()), song, extOf(url));
+                        File file = new File(out, name);
+                        int n = 1;
+                        while (file.exists()) {
+                            int dot = name.lastIndexOf('.');
+                            name = (dot > 0 ? name.substring(0, dot) : name) + "(" + (n++) + ")"
+                                + (dot > 0 ? name.substring(dot) : "");
+                            file = new File(out, name);
+                        }
+                        int len = save(url, headers(), file);
+                        entry.status = "completed";
+                        entry.savedPath = file.getAbsolutePath();
+                        entry.sizeBytes = len;
+                        DownloadStore.get(App.get()).update(entry.id, entry);
+                        Notify.show("已下载到 " + file.getName());
+                    } catch (Exception e) {
+                        // ★ 下载/落盘失败 → 降级下一组合（对齐栖弦 fallback）
+                        downloadTry(song, combos, index + 1, entry, mgr);
+                    }
+                }
+
+                @Override
+                public void onError(String code, String message) {
+                    downloadTry(song, combos, index + 1, entry, mgr);
+                }
+            });
     }
 
     /** ★ Apple Music 下载：内置客户端取地址后落盘（扩展名按音质）。 */
