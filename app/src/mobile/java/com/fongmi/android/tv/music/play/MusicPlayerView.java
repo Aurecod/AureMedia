@@ -101,6 +101,8 @@ public class MusicPlayerView extends FrameLayout {
         if (chromeArtist != null) chromeArtist.setText(artist == null || artist.isEmpty() ? "未知歌手" : artist);
         if (albumText != null) albumText.setText(
             album == null || album.trim().isEmpty() ? "未知专辑" : album.trim());
+        // ★ 换曲动画（对齐栖弦 TrackChangeSwitcher：500ms Cubic(0.4,0,0.2,1)）
+        animateTrackChange();
         if (cover != null) {
             cover.setCoverUrl(coverUrl);
         // ★ 背景对齐栖弦 ImmersiveBackground：始终从封面取主色做柔和渐变（非纯色）
@@ -214,6 +216,24 @@ public class MusicPlayerView extends FrameLayout {
         if (lyricsPanel != null) lyricsPanel.setLoading(loading);
     }
 
+    /** ★ 顶部栏歌名/歌手换曲动画（对齐栖弦 TrackChangeSwitcher）。 */
+    private void animateTrackChange() {
+        android.view.animation.PathInterpolator curve =
+            new android.view.animation.PathInterpolator(0.4f, 0f, 0.2f, 1f);
+        if (chromeTitle != null) {
+            chromeTitle.setAlpha(0f);
+            chromeTitle.setTranslationX(dp(10));
+            chromeTitle.animate().alpha(1f).translationX(0f)
+                .setDuration(500).setInterpolator(curve).start();
+        }
+        if (chromeArtist != null) {
+            chromeArtist.setAlpha(0f);
+            chromeArtist.setTranslationX(dp(10));
+            chromeArtist.animate().alpha(1f).translationX(0f)
+                .setDuration(500).setInterpolator(curve).start();
+        }
+    }
+
     /** ★ 迷你歌词显隐（对齐栖弦 showMiniLyrics，封面页三行歌词）。 */
     public void setMiniLyricsEnabled(boolean enabled) {
         if (miniLyrics != null) {
@@ -244,6 +264,21 @@ public class MusicPlayerView extends FrameLayout {
             show || !miniLyricsEnabled() ? GONE : VISIBLE);
         if (metaRow != null) metaRow.setVisibility(show ? GONE : VISIBLE);
         if (transportRow != null) transportRow.setVisibility(show ? GONE : VISIBLE);
+        // ★ 切换动效（对齐栖弦 PageView：500ms emphasized，封面左移出/歌词右移入）
+        android.view.animation.PathInterpolator curve =
+            new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f);
+        if (cover != null && !show) {
+            cover.setAlpha(0f);
+            cover.setTranslationX(-dp(24));
+            cover.animate().alpha(1f).translationX(0f)
+                .setDuration(500).setInterpolator(curve).start();
+        }
+        if (lyricsPanel != null && show) {
+            lyricsPanel.setAlpha(0f);
+            lyricsPanel.setTranslationX(dp(24));
+            lyricsPanel.animate().alpha(1f).translationX(0f)
+                .setDuration(500).setInterpolator(curve).start();
+        }
     }
 
     /** ★ 封面手势：横滑切封面/歌词页，下滑下拉关闭，轻点→封面操作菜单
@@ -817,6 +852,8 @@ public class MusicPlayerView extends FrameLayout {
         private float angle;
         private android.graphics.Bitmap coverBitmap;
         private int dominantColor = MusicTokens.SECONDARY_CONTAINER;
+        /** ★ 封面是否正在加载（对齐栖弦 _LoadingAlbumArtwork）。 */
+        private boolean loading = false;
         OnCoverColor onCoverLoaded;
 
         CoverView(Context context) {
@@ -837,16 +874,22 @@ public class MusicPlayerView extends FrameLayout {
         /** 加载真实封面（flowing_light 取色 / car 显示用）。 */
         void setCoverUrl(String url) {
             if (url == null || url.isEmpty()) return;
+            loading = true;
+            invalidate();
             try {
                 com.fongmi.android.tv.utils.ImgUtil.load(url, new com.fongmi.android.tv.impl.CustomTarget<android.graphics.Bitmap>() {
                     @Override public void onResourceReady(android.graphics.Bitmap resource,
                                                           com.bumptech.glide.request.transition.Transition<? super android.graphics.Bitmap> transition) {
                         coverBitmap = resource;
                         dominantColor = dominant(resource);
+                        loading = false;
                         invalidate();
                         if (onCoverLoaded != null) onCoverLoaded.onColor(dominantColor);
                     }
-                    @Override public void onLoadFailed(android.graphics.drawable.Drawable errorDrawable) { }
+                    @Override public void onLoadFailed(android.graphics.drawable.Drawable errorDrawable) {
+                        loading = false;
+                        invalidate();
+                    }
                     @Override public void onLoadCleared(android.graphics.drawable.Drawable placeholder) { }
                 });
             } catch (Throwable ignored) { }
@@ -878,9 +921,25 @@ public class MusicPlayerView extends FrameLayout {
             float cx = w / 2f;
             float cy = h / 2f;
             float r = Math.min(w, h) / 2f;
+            // ★ 封面阴影（对齐栖弦 boxShadow black16% blur28 offset(0,18)）
+            paint.setShadowLayer(dp(28), 0, dp(18), 0x29000000);
             canvas.save();
             canvas.rotate(angle, cx, cy);
             rect.set(cx - r, cy - r, cx + r, cy + r);
+            if (loading && coverBitmap == null) {
+                // ★ 加载占位：白 22% 圆 + 转圈（对齐栖弦 _LoadingAlbumArtwork）
+                paint.clearShadowLayer();
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(0x38FFFFFF);
+                canvas.drawCircle(cx, cy, r, paint);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(dp(3));
+                paint.setColor(inkColor);
+                canvas.drawArc(rect, angle % 360f, 120f, false, paint);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setStrokeWidth(0);
+                return;
+            }
             if (coverBitmap != null) {
                 // ★ 封面显示全（用户反馈"图片没显示不全"）：BitmapShader 默认按原始尺寸映射，
                 //   只显示左上角。用 Matrix 把 bitmap 缩放到圆形直径 2r 并居中。
@@ -899,15 +958,25 @@ public class MusicPlayerView extends FrameLayout {
                 canvas.drawCircle(cx, cy, r * 0.42f, paint);
                 paint.setColor(MusicTokens.SURFACE_LOWEST);
                 canvas.drawCircle(cx, cy, r * 0.08f, paint);
+                paint.clearShadowLayer();
             } else {
-                paint.setShader(new LinearGradient(0, 0, w, h,
-                    MusicTokens.SECONDARY_CONTAINER, MusicTokens.PRIMARY, Shader.TileMode.CLAMP));
-                canvas.drawArc(rect, 0, 360, true, paint);
-                paint.setShader(null);
-                paint.setColor(0x22000000);
-                canvas.drawCircle(cx, cy, r * 0.42f, paint);
+                // ★ 无封面兜底：白 34% 圆 + album 图标（对齐栖弦 placeholder）
+                paint.clearShadowLayer();
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(0x57FFFFFF);
+                canvas.drawCircle(cx, cy, r, paint);
+                paint.setColor(MusicTokens.playerMuted());
+                float note = r * 0.5f;
+                android.graphics.RectF nr = new android.graphics.RectF(
+                    cx - note, cy - note, cx + note, cy + note);
+                canvas.drawOval(nr, paint);
+                paint.setColor(0x38FFFFFF);
+                canvas.drawOval(new android.graphics.RectF(
+                    cx - note * 0.55f, cy - note * 0.55f,
+                    cx + note * 0.55f, cy + note * 0.55f), paint);
                 paint.setColor(MusicTokens.SURFACE_LOWEST);
                 canvas.drawCircle(cx, cy, r * 0.08f, paint);
+                paint.clearShadowLayer();
             }
             canvas.restore();
         }
