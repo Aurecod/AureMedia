@@ -106,24 +106,18 @@ jobs:
           if [ "$BUILD_MODE" != "build" ]; then
             BUILD_MODE="release"
           fi
-          if [ "${{ inputs.clean_version }}" = "true" ]; then
-            # ★ 干净版本号：不加 -build 后缀，APK 名也不带后缀
-            BUILD_SUFFIX=""
-            APK_SUFFIX=""
-          elif [ "$BUILD_MODE" = "build" ]; then
+          if [ "$BUILD_MODE" = "build" ]; then
             # ★ 本次构建序号 = 当前 buildSeq + 1（buildSeq 只在构建成功后递增，失败不消耗）
             CUR_SEQ="$(sed -n 's/^[[:space:]]*def buildSeq[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' app/build.gradle | head -1)"
             CUR_SEQ="${CUR_SEQ:-0}"
             SEQ=$((CUR_SEQ + 1))
-            if [ "$SEQ" = "1" ]; then
-              BUILD_SUFFIX="build"
-              APK_SUFFIX="-build"
-            else
-              BUILD_SUFFIX="build-${SEQ}"
-              APK_SUFFIX="-build-${SEQ}"
-            fi
+            # ★ 正式版之后的第 N 次 build → build⁺N（上标加号 + 序号）
+            BUILD_SUFFIX="build⁺${SEQ}"
+            APK_SUFFIX="-build⁺${SEQ}"
           else
-            BUILD_SUFFIX=""
+            # ★ 正式版：X.Y.Z-正式版
+            BUILD_SUFFIX="正式版"
+            APK_SUFFIX="-正式版"
           fi
           CHANNEL="${{ inputs.release_channel }}"
           if [ "$CHANNEL" = "auto" ] || [ -z "$CHANNEL" ]; then
@@ -618,6 +612,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           NEW_VER="$(bash scripts/bump_version.sh --apply)"
+          # ★ 正式版发布后 build 计数归零 → 下一次 build 从 build⁺1 开始
+          sed -i 's/^\([[:space:]]*def buildSeq[[:space:]]*=[[:space:]]*\)[0-9][0-9]*/\10/' app/build.gradle
           git add app/build.gradle
           git commit -m "chore(release): bump version to $NEW_VER" || echo "no version change to commit"
           BRANCH="${GITHUB_REF#refs/heads/}"

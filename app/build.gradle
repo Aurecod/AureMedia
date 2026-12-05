@@ -15,8 +15,9 @@ def fastRelease = (project.findProperty('fastRelease') ?: 'false').toString().to
 def buildTimestamp = new Date().format('yyyyMMddHHmm', TimeZone.getTimeZone('Asia/Shanghai'))
 def buildTime = fastRelease ? "fast-${buildTimestamp}" : buildTimestamp
 def releaseTag = (System.getenv('WEBHTV_RELEASE_TAG') ?: '').replace('\\', '\\\\').replace('"', '\\"')
-def apkSuffix = (System.getenv('WEBHTV_APK_SUFFIX') ?: '').replaceAll('[^A-Za-z0-9._-]', '')
-def buildSuffix = (System.getenv('WEBHTV_BUILD_SUFFIX') ?: '').replaceAll('[^A-Za-z0-9._-]', '')
+// ★ 后缀允许中文（正式版）与上标加号（build⁺N），只剔除引号/反斜杠/控制符
+def apkSuffix = (System.getenv('WEBHTV_APK_SUFFIX') ?: '').replaceAll('[\x00-\x1F\x7F"\\\\]', '')
+def buildSuffix = (System.getenv('WEBHTV_BUILD_SUFFIX') ?: '').replaceAll('[\x00-\x1F\x7F"\\\\]', '')
 def versionBase = "1.0.13"
 // ★ build 计数：同版本每次 build +1（CI build 模式递增写回）。关于页以 build⁺N 上标显示。
 def buildSeq = 86
