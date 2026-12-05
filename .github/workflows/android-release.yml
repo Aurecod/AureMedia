@@ -106,6 +106,17 @@ jobs:
           if [ "$BUILD_MODE" != "build" ]; then
             BUILD_MODE="release"
           fi
+          # ★ 正式版：若当前 versionBase 的 tag 已发布过，则先 +1 并写回（build 模式不动）
+          if [ "$BUILD_MODE" != "build" ] && git rev-parse "v${VERSION_NAME}^{commit}" >/dev/null 2>&1; then
+            NEW_VER="$(bash scripts/bump_version.sh --apply)"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add app/build.gradle
+            git commit -m "chore(release): bump version to $NEW_VER" || true
+            git push origin "HEAD:${GITHUB_REF#refs/heads/}" || true
+            VERSION_NAME="$NEW_VER"
+            VERSION_CODE="$(sed -n 's/^[[:space:]]*versionCode[[:space:]]*\([0-9][0-9]*\).*/\1/p' app/build.gradle | head -1)"
+          fi
           if [ "$BUILD_MODE" = "build" ]; then
             # ★ 本次构建序号 = 当前 buildSeq + 1（buildSeq 只在构建成功后递增，失败不消耗）
             CUR_SEQ="$(sed -n 's/^[[:space:]]*def buildSeq[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' app/build.gradle | head -1)"
@@ -604,18 +615,18 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Bump version after successful release
-        if: ${{ inputs.bump_version == true && inputs.build_mode != 'build' }}
+      - name: Reset build seq after successful release
+        if: ${{ inputs.build_mode != 'build' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          NEW_VER="$(bash scripts/bump_version.sh --apply)"
-          # ★ 正式版发布后 build 计数归零 → 下一次 build 从 build⁺1 开始
+          # ★ 正式版发布后 build 计数归零 → 下一次 build 从 build⁺1 开始；
+          #   versionBase 保持不变，build 都基于当前正式版号递增 build⁺N
           sed -i 's/^\([[:space:]]*def buildSeq[[:space:]]*=[[:space:]]*\)[0-9][0-9]*/\10/' app/build.gradle
           git add app/build.gradle
-          git commit -m "chore(release): bump version to $NEW_VER" || echo "no version change to commit"
+          git commit -m "chore(release): reset build seq after release" || echo "no build seq change to commit"
           BRANCH="${GITHUB_REF#refs/heads/}"
           if [ "$BRANCH" = "$GITHUB_REF" ]; then
             echo "Cannot push: not on a branch (ref=$GITHUB_REF)" >&2
