@@ -193,7 +193,7 @@ public final class MusicDownloader {
                 public void onResult(String url, String adamId, String key, String codec) {
                     try {
                         File out = targetDir();
-                        String ext = "aac".equalsIgnoreCase(codec) ? "m4a" : q.extension();
+                        String ext = "aac".equalsIgnoreCase(codec) ? "m4a" : q.getExtension();
                         String name = fileNameFor(MusicSettings.get(App.get()), song, ext);
                         File file = new File(out, name);
                         int n = 1;
