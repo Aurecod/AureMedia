@@ -48,9 +48,9 @@ public class SongsPage {
     /** ★ 批量选择模式（对齐栖弦 songs_batch_action_bar）。 */
     private boolean selecting = false;
     private final java.util.Set<Integer> checked = new java.util.LinkedHashSet<>();
-    private View batchBar;
+    private LinearLayout batchBar;
     private TextView batchCount;
-    private View emptyHost;
+    private LinearLayout emptyHost;
     private TextView sortView;
 
     public SongsPage(Context context, OnPlayLocal onPlayLocal, Runnable onDownload) {

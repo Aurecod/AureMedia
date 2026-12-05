@@ -570,7 +570,7 @@ public final class MusicPlayer {
                 + " 首歌曲仍无法播放，已暂停";
             lastErrorMsg = limit;
             for (Listener l : listeners) l.onError(limit);
-            pause();
+            if (player != null) player.pause();
             return;
         }
         // 非网络错误：预算内重新解析（换源/降质），否则停止并提示
