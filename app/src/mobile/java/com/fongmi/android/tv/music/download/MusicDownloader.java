@@ -273,7 +273,7 @@ public final class MusicDownloader {
     private static String uniqueDocumentName(ContentResolver res, Uri parent, String baseName) {
         java.util.Set<String> existing = new java.util.HashSet<>();
         try {
-            try (Cursor c = res.queryDocumentTree(parent,
+            try (Cursor c = DocumentsContract.queryDocumentTree(res, parent,
                     new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null)) {
                 int i = c.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME);
                 while (c.moveToNext() && i >= 0) {
