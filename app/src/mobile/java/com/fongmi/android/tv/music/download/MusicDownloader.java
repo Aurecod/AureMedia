@@ -165,29 +165,42 @@ public final class MusicDownloader {
         DownloadStore.get(App.get()).add(entry);
 
         final MusicSourceManager mgr = new MusicSourceManager();
-        new Thread(() -> downloadTry(song, combos, 0, entry, mgr)).start();
+        final List<String> errors = new java.util.ArrayList<>();
+        new Thread(() -> downloadTry(song, combos, 0, entry, mgr, errors)).start();
     }
 
-    /** ★ 递归尝试每个 (音源, 音质) 组合：任一解析出地址即落盘，空地址/报错/落盘失败都降级
-     *   到下一组合；全部失败才报错（对齐栖弦 useFirstAvailable）。复用同一 mgr 避免重复 load。 */
+    /**
+     * ★ 递归尝试每个 (音源, 音质) 组合：任一解析出地址即落盘；空地址/报错/落盘失败都降级
+     *   到下一组合；全部失败才报错（对齐栖弦 useFirstAvailable）。复用同一 mgr 避免重复 load。
+     * 每个组合的失败原因记入 errors，最终提示带最后一条，便于定位是哪个源/哪档失败。
+     */
     private static void downloadTry(final MusicInfo song, final List<Object[]> combos,
                                     final int index, final DownloadStore.Entry entry,
-                                    final MusicSourceManager mgr) {
+                                    final MusicSourceManager mgr, final List<String> errors) {
         if (index >= combos.size()) {
-            fail(entry, "所有已启用音源均无法下载（已尝试 " + combos.size() + " 次）");
+            String last = errors.isEmpty() ? "未知错误" : errors.get(errors.size() - 1);
+            fail(entry, "所有已启用音源均无法下载（已尝试 " + combos.size() + " 次）：" + last);
             return;
         }
         final MusicSourceRecord src = (MusicSourceRecord) combos.get(index)[0];
         final Quality q = (Quality) combos.get(index)[1];
+        final String tag = (src.name == null || src.name.isEmpty() ? "音源" : src.name)
+            + "·" + (q == null ? "?" : q.name());
+        final String sourceCode = song.source == null ? "wy" : song.source.getCode();
+        com.fongmi.android.tv.music.MusicDiag.resolveStart(sourceCode, song.id, tag);
         mgr.resolveWithSource(src.runtimeKey(), src.script, song, q,
             new MusicSourceManager.Callback<Map<String, Object>>() {
                 @Override
                 public void onResult(Map<String, Object> value) {
                     String url = value.get("url") == null ? "" : String.valueOf(value.get("url"));
                     if (url.isEmpty()) {
-                        downloadTry(song, combos, index + 1, entry, mgr);
+                        errors.add(tag + "：音源没有返回播放地址");
+                        com.fongmi.android.tv.music.MusicDiag.resolveError(
+                            sourceCode, song.id, tag + " empty url");
+                        downloadTry(song, combos, index + 1, entry, mgr, errors);
                         return;
                     }
+                    com.fongmi.android.tv.music.MusicDiag.resolveOk(sourceCode, song.id, url);
                     try {
                         File out = targetDir();
                         String name = fileNameFor(MusicSettings.get(App.get()), song, extOf(url));
@@ -207,13 +220,17 @@ public final class MusicDownloader {
                         Notify.show("已下载到 " + file.getName());
                     } catch (Exception e) {
                         // ★ 下载/落盘失败 → 降级下一组合（对齐栖弦 fallback）
-                        downloadTry(song, combos, index + 1, entry, mgr);
+                        errors.add(tag + "：下载失败 " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+                        downloadTry(song, combos, index + 1, entry, mgr, errors);
                     }
                 }
 
                 @Override
                 public void onError(String code, String message) {
-                    downloadTry(song, combos, index + 1, entry, mgr);
+                    errors.add(tag + "：" + code + " " + message);
+                    com.fongmi.android.tv.music.MusicDiag.resolveError(
+                        sourceCode, song.id, tag + " " + code + " " + message);
+                    downloadTry(song, combos, index + 1, entry, mgr, errors);
                 }
             });
     }
