@@ -140,9 +140,34 @@ public class DownloadPage {
             del.setTextColor(0xFFFFB4AB);
             del.setPadding(ResUtil.dp2px(10), ResUtil.dp2px(2), 0, 0);
             final DownloadStore.Entry e = entry;
+            final Context ctx = row.getContext();
             del.setOnClickListener(v -> {
-                DownloadStore.get(row.getContext()).delete(e.id);
-                refresh();
+                // ★ 删除选项（对齐栖弦 _confirmRemove）：有文件 → 取消/只删记录/记录和文件都删
+                final boolean canFile = e.isCompleted()
+                    && e.savedPath != null && !e.savedPath.isEmpty();
+                String[] opts = canFile
+                    ? new String[]{"只删记录", "记录和文件都删"}
+                    : new String[]{"删除记录"};
+                new android.app.AlertDialog.Builder(ctx)
+                    .setTitle("删除下载记录？")
+                    .setMessage(canFile
+                        ? "可以只删除应用内记录，也可以同时删除已保存的音乐文件。"
+                        : "只会删除应用内记录，不会影响本地文件。")
+                    .setItems(opts, (d, which) -> {
+                        boolean delFile = canFile && which == 1;
+                        if (delFile) {
+                            if (!deleteLocalFile(ctx, e.savedPath)) {
+                                com.fongmi.android.tv.utils.Notify.show("文件删除失败");
+                                return;
+                            }
+                        }
+                        DownloadStore.get(ctx).delete(e.id);
+                        com.fongmi.android.tv.utils.Notify.show(
+                            delFile ? "记录和文件已删除" : "下载记录已删除");
+                        refresh();
+                    })
+                    .setNegativeButton("取消", null)
+                    .show();
             });
             subRow.addView(del);
             row.addView(subRow);
@@ -158,11 +183,29 @@ public class DownloadPage {
         private void openLocal(Context c, String path) {
             try {
                 Intent i = new Intent(Intent.ACTION_VIEW);
-                i.setDataAndType(android.net.Uri.fromFile(new java.io.File(path)), "audio/*");
+                // ★ content://（SAF 树写入的下载）与绝对路径都要能打开
+                if (path.startsWith("content://")) {
+                    i.setDataAndType(android.net.Uri.parse(path), "audio/*");
+                } else {
+                    i.setDataAndType(android.net.Uri.fromFile(new java.io.File(path)), "audio/*");
+                }
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 c.startActivity(i);
             } catch (Throwable t) {
                 com.fongmi.android.tv.utils.Notify.show("无法打开：" + path);
+            }
+        }
+
+        /** 删除已保存的下载文件（content:// 走 ContentResolver，绝对路径走 File）。 */
+        private boolean deleteLocalFile(Context c, String path) {
+            try {
+                if (path.startsWith("content://")) {
+                    return c.getContentResolver().delete(android.net.Uri.parse(path), null, null) > 0;
+                }
+                java.io.File f = new java.io.File(path);
+                return f.exists() && f.delete();
+            } catch (Throwable t) {
+                return false;
             }
         }
 

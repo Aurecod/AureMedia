@@ -1167,9 +1167,18 @@ public class SettingsPage {
     }
     private int fileNamingIndex() { return prefs.getString("file_naming", "artist_title").equals("artist_title") ? 0 : 1; }
     private String downloadDirLabel() {
-        // ★ 显示当前下载目录（末尾两段）；SAF content:// 未解析时提示重新选择
+        // ★ 显示当前下载目录（末尾两段）；SAF content:// tree 从 documentId 解析可读路径
         String s = prefs.getString("download_dir", "/storage/emulated/0/Music/AureMedia");
-        if (s.startsWith("content://")) return "请选择本地文件夹";
+        if (s.startsWith("content://")) {
+            try {
+                String docId = android.provider.DocumentsContract.getTreeDocumentId(
+                    android.net.Uri.parse(s));
+                int colon = docId == null ? -1 : docId.indexOf(':');
+                String rest = colon >= 0 ? docId.substring(colon + 1) : docId;
+                if (rest != null && !rest.isEmpty()) return rest;
+            } catch (Exception ignored) { }
+            return "本地文件夹（已选）";
+        }
         String[] parts = s.split("/");
         StringBuilder out = new StringBuilder();
         for (int i = Math.max(1, parts.length - 2); i < parts.length; i++) {

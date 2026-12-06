@@ -788,11 +788,11 @@ public class MusicActivity extends BaseActivity {
 
     private void onDownloadDirPicked(android.net.Uri uri) {
         if (uri == null) return; // 取消
-        // ★ SAF 选中的是 tree URI，必须解析成本地绝对路径，下载才能直接落盘
-        String real = resolveLocalRoot(uri);
-        String p = (real != null && !real.isEmpty()) ? real : "content://" + uri.getEncodedPath();
+        // ★ 必须保存原始 SAF tree URI（content://...），不能用 resolveLocalRoot 解析成绝对路径！
+        //   普通应用对 /storage/emulated/0/... 无写权限；下载端用 DocumentsContract.createDocument
+        //   在树 URI 下真正建文件，才能落到所选目录。解析成绝对路径只会回退到私有目录。
         getSharedPreferences("music_prefs", MODE_PRIVATE).edit()
-            .putString("download_dir", p).apply();
+            .putString("download_dir", uri.toString()).apply();
         com.fongmi.android.tv.utils.Notify.show("下载目录已切换");
         refreshSettings();
     }
