@@ -201,28 +201,12 @@ public final class MusicDownloader {
                         return;
                     }
                     com.fongmi.android.tv.music.MusicDiag.resolveOk(sourceCode, song.id, url);
-                    try {
-                        File out = targetDir();
-                        String name = fileNameFor(MusicSettings.get(App.get()), song, extOf(url));
-                        File file = new File(out, name);
-                        int n = 1;
-                        while (file.exists()) {
-                            int dot = name.lastIndexOf('.');
-                            name = (dot > 0 ? name.substring(0, dot) : name) + "(" + (n++) + ")"
-                                + (dot > 0 ? name.substring(dot) : "");
-                            file = new File(out, name);
-                        }
-                        int len = save(url, headers(), file);
-                        entry.status = "completed";
-                        entry.savedPath = file.getAbsolutePath();
-                        entry.sizeBytes = len;
-                        DownloadStore.get(App.get()).update(entry.id, entry);
-                        Notify.show("已下载到 " + file.getName());
-                    } catch (Exception e) {
-                        // ★ 下载/落盘失败 → 降级下一组合（对齐栖弦 fallback）
-                        errors.add(tag + "：下载失败 " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
-                        downloadTry(song, combos, index + 1, entry, mgr, errors);
-                    }
+                    // ★ 落盘：先 download_dir，失败回退 app 私有目录。
+                    //   download_dir 常是 SAF 文档树（content:// → /storage/emulated/0/...），
+                    //   普通应用无写权限 → 解析成功但写文件失败（播放不写文件，所以播放能成）。
+                    if (writeLocal(url, song, entry)) return;
+                    errors.add(tag + "：地址拿到了但写文件失败（download_dir 与私有目录均失败）");
+                    downloadTry(song, combos, index + 1, entry, mgr, errors);
                 }
 
                 @Override
@@ -233,6 +217,50 @@ public final class MusicDownloader {
                     downloadTry(song, combos, index + 1, entry, mgr, errors);
                 }
             });
+    }
+
+    /**
+     * ★ 落盘：依次尝试 download_dir、app 私有音乐目录。成功写 entry 并 toast，返回 true。
+     * download_dir 是 SAF 文档树时（content:// 解析出的绝对路径）应用通常无写权限，
+     * 播放不写文件所以能成、下载会失败——私有目录始终可写，作为兜底。
+     */
+    private static boolean writeLocal(String url, MusicInfo song, DownloadStore.Entry entry) {
+        java.util.List<File> dirs = new java.util.ArrayList<>();
+        dirs.add(targetDir());
+        File priv = App.get().getExternalFilesDir(Environment.DIRECTORY_MUSIC);
+        if (priv != null) {
+            File p = new File(priv, "AureMedia");
+            if (!p.getAbsolutePath().equals(dirs.get(0).getAbsolutePath())) dirs.add(p);
+        }
+        for (int di = 0; di < dirs.size(); di++) {
+            try {
+                File out = dirs.get(di);
+                if (!out.isDirectory() && !out.mkdirs()) continue;
+                String name = fileNameFor(MusicSettings.get(App.get()), song, extOf(url));
+                File file = new File(out, name);
+                int n = 1;
+                while (file.exists()) {
+                    int dot = name.lastIndexOf('.');
+                    name = (dot > 0 ? name.substring(0, dot) : name) + "(" + (n++) + ")"
+                        + (dot > 0 ? name.substring(dot) : "");
+                    file = new File(out, name);
+                }
+                int len = save(url, headers(), file);
+                if (len <= 0) throw new IOException("下载内容为空");
+                entry.status = "completed";
+                entry.savedPath = file.getAbsolutePath();
+                entry.sizeBytes = len;
+                DownloadStore.get(App.get()).update(entry.id, entry);
+                Notify.show("已下载到 " + file.getName());
+                return true;
+            } catch (Exception e) {
+                com.fongmi.android.tv.music.MusicDiag.resolveError(
+                    song.source == null ? "wy" : song.source.getCode(), song.id,
+                    "save failed dir=" + dirs.get(di).getAbsolutePath()
+                        + " err=" + e.getClass().getSimpleName() + " " + e.getMessage());
+            }
+        }
+        return false;
     }
 
     /** ★ Apple Music 下载：内置客户端取地址后落盘（扩展名按音质）。 */
