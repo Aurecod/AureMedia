@@ -17,6 +17,11 @@ import com.fongmi.android.tv.utils.Notify;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.OutputStream;
+import android.net.Uri;
+import android.database.Cursor;
+import android.content.ContentResolver;
+import android.provider.DocumentsContract;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
@@ -225,11 +230,109 @@ public final class MusicDownloader {
     }
 
     /**
+     * ★ SAF 文档树写入（对齐栖弦 SafStorage）：把你设置的目录里的文件真正建出来。
+     * 之前把 content:// 解析成 /storage/emulated/0/... 直接写——普通应用对公共目录无权限，
+     * 所以文件写不进你设的目录。这里用 DocumentsContract.createDocument 在树 URI 下建文件。
+     */
+    private static boolean writeLocalSaf(String url, MusicInfo song, DownloadStore.Entry entry) {
+        String dir = App.get().getSharedPreferences("music_prefs", Context.MODE_PRIVATE)
+            .getString("download_dir", "");
+        if (dir == null || !dir.startsWith("content://")) return false;
+        final String ext = extOf(url);
+        final String baseName = fileNameFor(MusicSettings.get(App.get()), song, ext);
+        final android.content.ContentResolver res = App.get().getContentResolver();
+        try {
+            String docId = android.provider.DocumentsContract.getTreeDocumentId(Uri.parse(dir));
+            if (docId == null) return false;
+            Uri parent = android.provider.DocumentsContract.buildDocumentUriUsingTree(
+                Uri.parse(dir), docId);
+            String name = uniqueDocumentName(res, parent, baseName);
+            Uri created = android.provider.DocumentsContract.createDocument(
+                res, parent, mimeFor(ext), name);
+            if (created == null) {
+                throw new IOException("在设置的目录里创建文件失败（该目录可能没有写权限）");
+            }
+            long len = saveStream(url, headers(), res.openOutputStream(created));
+            if (len <= 0) throw new IOException("下载内容为空");
+            entry.status = "completed";
+            entry.savedPath = created.toString();
+            entry.sizeBytes = (int) len;
+            DownloadStore.get(App.get()).update(entry.id, entry);
+            toast("已下载到 " + name);
+            return true;
+        } catch (Exception e) {
+            com.fongmi.android.tv.music.MusicDiag.resolveError(
+                song.source == null ? "wy" : song.source.getCode(), song.id,
+                "saf save failed dir=" + dir
+                    + " err=" + e.getClass().getSimpleName() + " " + e.getMessage());
+            return false;
+        }
+    }
+
+    /** 设置目录里已有同名文件时加 (1)(2)…（DocumentsContract 列目录）。 */
+    private static String uniqueDocumentName(ContentResolver res, Uri parent, String baseName) {
+        java.util.Set<String> existing = new java.util.HashSet<>();
+        try {
+            try (Cursor c = res.queryDocumentTree(parent,
+                    new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null)) {
+                int i = c.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME);
+                while (c.moveToNext() && i >= 0) {
+                    String n = c.getString(i);
+                    if (n != null) existing.add(n.toLowerCase());
+                }
+            }
+        } catch (Exception ignored) { }
+        int dot = baseName.lastIndexOf('.');
+        String stem = dot > 0 ? baseName.substring(0, dot) : baseName;
+        String suffix = dot > 0 ? baseName.substring(dot) : "";
+        String candidate = baseName;
+        int n = 1;
+        while (existing.contains(candidate.toLowerCase())) {
+            candidate = stem + "(" + (n++) + ")" + suffix;
+        }
+        return candidate;
+    }
+
+    private static String mimeFor(String ext) {
+        if (ext == null) return "audio/mpeg";
+        switch (ext.toLowerCase()) {
+            case "flac": return "audio/flac";
+            case "m4a": return "audio/mp4";
+            case "aac": return "audio/aac";
+            case "wav": return "audio/wav";
+            case "ape": return "audio/x-ape";
+            default: return "audio/mpeg";
+        }
+    }
+
+    /** 流式写入任意 OutputStream（SAF 文档 URI 用它；File 路径走 save）。返回字节数。 */
+    private static long saveStream(String url, Map<String, String> headers,
+                                   OutputStream out) throws Exception {
+        OkHttpClient client = new OkHttpClient.Builder()
+            .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(120, java.util.concurrent.TimeUnit.SECONDS)
+            .build();
+        Request.Builder rb = new Request.Builder().url(url);
+        if (headers != null) for (Map.Entry<String, String> e : headers.entrySet()) rb.addHeader(e.getKey(), e.getValue());
+        try (Response response = client.newCall(rb.build()).execute();
+             InputStream in = response.body() == null ? null : response.body().byteStream()) {
+            if (!response.isSuccessful() || in == null) throw new IOException("HTTP " + response.code());
+            byte[] buf = new byte[16 * 1024];
+            int read, total = 0;
+            while ((read = in.read(buf)) > 0) { out.write(buf, 0, read); total += read; }
+            out.flush();
+            return total;
+        }
+    }
+
+    /**
      * ★ 落盘：依次尝试 download_dir、app 私有音乐目录。成功写 entry 并 toast，返回 true。
      * download_dir 是 SAF 文档树时（content:// 解析出的绝对路径）应用通常无写权限，
      * 播放不写文件所以能成、下载会失败——私有目录始终可写，作为兜底。
      */
     private static boolean writeLocal(String url, MusicInfo song, DownloadStore.Entry entry) {
+        // ★ 首选：SAF 文档树（你设置的目录）——真正在树里 createDocument，不解析成绝对路径
+        if (writeLocalSaf(url, song, entry)) return true;
         java.util.List<File> dirs = new java.util.ArrayList<>();
         dirs.add(targetDir());
         File priv = App.get().getExternalFilesDir(Environment.DIRECTORY_MUSIC);
