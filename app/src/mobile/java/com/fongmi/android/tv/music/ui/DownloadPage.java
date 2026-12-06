@@ -2,9 +2,12 @@ package com.fongmi.android.tv.music.ui;
 
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -28,8 +31,17 @@ public class DownloadPage {
     private RecyclerView list;
     private LinearLayout emptyHost;
 
+    /** ★ 点已下载条目 → 用应用内播放器播放（对齐栖弦 onPlay，不跳外部播放器）。 */
+    public interface OnPlay { void onPlay(DownloadStore.Entry entry); }
+
+    private OnPlay onPlay;
+
     public DownloadPage(Context context) {
         this.context = context;
+    }
+
+    public void setOnPlay(OnPlay onPlay) {
+        this.onPlay = onPlay;
     }
 
     public ViewGroup build() {
@@ -145,39 +157,143 @@ public class DownloadPage {
                 // ★ 删除选项（对齐栖弦 _confirmRemove）：有文件 → 取消/只删记录/记录和文件都删
                 final boolean canFile = e.isCompleted()
                     && e.savedPath != null && !e.savedPath.isEmpty();
-                String[] opts = canFile
-                    ? new String[]{"只删记录", "记录和文件都删"}
-                    : new String[]{"删除记录"};
-                new com.fongmi.android.tv.theme.WebHtvAlertDialogBuilder(ctx)
-                    .setTitle("删除下载记录？")
-                    .setMessage(canFile
-                        ? "可以只删除应用内记录，也可以同时删除已保存的音乐文件。"
-                        : "只会删除应用内记录，不会影响本地文件。")
-                    .setItems(opts, (d, which) -> {
-                        boolean delFile = canFile && which == 1;
-                        if (delFile) {
-                            if (!deleteLocalFile(ctx, e.savedPath)) {
-                                com.fongmi.android.tv.utils.Notify.show("文件删除失败");
-                                return;
-                            }
-                        }
-                        DownloadStore.get(ctx).delete(e.id);
-                        com.fongmi.android.tv.utils.Notify.show(
-                            delFile ? "记录和文件已删除" : "下载记录已删除");
-                        refresh();
-                    })
-                    .setNegativeButton("取消", null)
-                    .show();
+                // ★ 自绘底部 Sheet：本 App 定制主题下 AlertDialog 的 setItems 列表渲染不出来
+                //   （build-101 用 WebHtvAlertDialogBuilder 后用户仍看不到选项），改自绘。
+                showDeleteSheet(ctx, e, canFile);
             });
             subRow.addView(del);
             row.addView(subRow);
-            // ★ 点击已下载条目：用系统播放器打开本地文件
+            // ★ 点击已下载条目：应用内播放器播放（对齐栖弦 onPlay，不再跳外部播放器）
             final String path = entry.savedPath;
+            final DownloadStore.Entry e2 = entry;
             if (entry.isCompleted() && path != null && !path.isEmpty()) {
-                row.setOnClickListener(v -> openLocal(row.getContext(), path));
+                row.setOnClickListener(v -> {
+                    if (onPlay != null) {
+                        onPlay.onPlay(e2);
+                    } else {
+                        openLocal(row.getContext(), path);
+                    }
+                });
             } else {
                 row.setOnClickListener(null);
             }
+        }
+
+        /**
+         * ★ 删除确认底部 Sheet（对齐栖弦 _confirmRemove 的三个按钮）。
+         * 有文件：取消 / 只删记录 / 记录和文件都删；无文件：取消 / 删除记录。
+         */
+        private void showDeleteSheet(final Context ctx, final DownloadStore.Entry e,
+                                     final boolean canFile) {
+            final android.app.Dialog dialog = new android.app.Dialog(
+                ctx, android.R.style.Theme_Translucent_NoTitleBar);
+            dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+            LinearLayout root = new LinearLayout(ctx);
+            root.setOrientation(LinearLayout.VERTICAL);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(MusicTokens.SURFACE_CONTAINER);
+            bg.setCornerRadii(new float[]{
+                MusicTokens.dp(ctx, 28), MusicTokens.dp(ctx, 28),
+                MusicTokens.dp(ctx, 28), MusicTokens.dp(ctx, 28), 0, 0, 0, 0});
+            root.setBackground(bg);
+            root.setPadding(0, 0, 0, MusicTokens.dp(ctx, 12));
+
+            // 标题
+            TextView title = new TextView(ctx);
+            title.setText("删除下载记录？");
+            title.setTextSize(18);
+            title.setTextColor(MusicTokens.ON_SURFACE);
+            title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+            title.setPadding(MusicTokens.dp(ctx, 20), MusicTokens.dp(ctx, 20),
+                MusicTokens.dp(ctx, 20), MusicTokens.dp(ctx, 6));
+            root.addView(title, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            // 说明
+            TextView sub = new TextView(ctx);
+            sub.setText(canFile
+                ? "可以只删除应用内记录，也可以同时删除已保存的音乐文件。"
+                : "只会删除应用内记录，不会影响本地文件。");
+            sub.setTextSize(13);
+            sub.setTextColor(MusicTokens.ON_SURFACE_VARIANT);
+            sub.setPadding(MusicTokens.dp(ctx, 20), 0, MusicTokens.dp(ctx, 20), MusicTokens.dp(ctx, 16));
+            root.addView(sub, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            // 按钮行（水平，右对齐）
+            LinearLayout btnRow = new LinearLayout(ctx);
+            btnRow.setOrientation(LinearLayout.HORIZONTAL);
+            btnRow.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+            btnRow.setPadding(MusicTokens.dp(ctx, 16), 0, MusicTokens.dp(ctx, 16), 0);
+            root.addView(btnRow, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            btnRow.addView(deleteButton(ctx, "取消", MusicTokens.ON_SURFACE, false,
+                v -> dialog.dismiss()));
+
+            if (canFile) {
+                btnRow.addView(deleteButton(ctx, "只删记录", MusicTokens.ON_SURFACE, false, v -> {
+                    DownloadStore.get(ctx).delete(e.id);
+                    com.fongmi.android.tv.utils.Notify.show("下载记录已删除");
+                    refresh();
+                    dialog.dismiss();
+                }));
+                btnRow.addView(deleteButton(ctx, "记录和文件都删",
+                    0xFFFFB4AB, true, v -> {
+                    if (!deleteLocalFile(ctx, e.savedPath)) {
+                        com.fongmi.android.tv.utils.Notify.show("文件删除失败");
+                        return;
+                    }
+                    DownloadStore.get(ctx).delete(e.id);
+                    com.fongmi.android.tv.utils.Notify.show("记录和文件已删除");
+                    refresh();
+                    dialog.dismiss();
+                }));
+            } else {
+                btnRow.addView(deleteButton(ctx, "删除记录", MusicTokens.ON_SURFACE, true, v -> {
+                    DownloadStore.get(ctx).delete(e.id);
+                    com.fongmi.android.tv.utils.Notify.show("下载记录已删除");
+                    refresh();
+                    dialog.dismiss();
+                }));
+            }
+
+            dialog.setContentView(root);
+            Window w = dialog.getWindow();
+            if (w != null) {
+                w.setWindowAnimations(android.R.style.Animation_Dialog);
+                w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+                w.setGravity(Gravity.BOTTOM);
+            }
+            dialog.show();
+        }
+
+        /** Sheet 内的胶囊按钮。 */
+        private TextView deleteButton(Context ctx, String label, int textColor,
+                                     boolean emphasized, View.OnClickListener onClick) {
+            TextView b = new TextView(ctx);
+            b.setText(label);
+            b.setTextSize(14);
+            b.setTextColor(textColor);
+            b.setTypeface(emphasized
+                ? Typeface.create("sans-serif-medium", Typeface.BOLD)
+                : Typeface.create("sans-serif", Typeface.NORMAL));
+            b.setGravity(Gravity.CENTER);
+            b.setPadding(MusicTokens.dp(ctx, 16), MusicTokens.dp(ctx, 12),
+                MusicTokens.dp(ctx, 16), MusicTokens.dp(ctx, 12));
+            if (emphasized) {
+                GradientDrawable pill = new GradientDrawable();
+                pill.setColor(0x14FFB4AB);
+                pill.setCornerRadius(MusicTokens.dp(ctx, 999));
+                b.setBackground(pill);
+            }
+            b.setOnClickListener(onClick);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, 0, MusicTokens.dp(ctx, 4), 0);
+            b.setLayoutParams(lp);
+            return b;
         }
 
         private void openLocal(Context c, String path) {

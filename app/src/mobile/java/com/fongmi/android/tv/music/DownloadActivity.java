@@ -28,6 +28,28 @@ public class DownloadActivity extends BaseActivity {
     @Override
     protected void initView(Bundle savedInstanceState) {
         DownloadPage page = new DownloadPage(this);
+        // ★ 点已下载条目：应用内播放器播放（对齐栖弦 onPlay），不再 ACTION_VIEW 跳外部播放器
+        page.setOnPlay(entry -> {
+            try {
+                com.fongmi.android.tv.music.model.MusicInfo m =
+                    new com.fongmi.android.tv.music.model.MusicInfo();
+                m.id = (entry.musicId != null && !entry.musicId.isEmpty())
+                    ? entry.musicId : entry.name;
+                m.name = entry.name;
+                m.singer = entry.singer;
+                m.source = com.fongmi.android.tv.music.model.MusicSource.fromCode(entry.source);
+                m.meta = new com.fongmi.android.tv.music.model.MusicMeta();
+                if (m.id == null || m.id.isEmpty()
+                    || m.source == null || m.source == com.fongmi.android.tv.music.model.MusicSource.ALL) {
+                    com.fongmi.android.tv.utils.Notify.show("缺少歌曲信息，无法播放");
+                    return;
+                }
+                com.fongmi.android.tv.music.play.MusicPlayback.play(this, m, null);
+                com.fongmi.android.tv.utils.Notify.show("已用应用内播放器播放");
+            } catch (Throwable t) {
+                com.fongmi.android.tv.utils.Notify.show("播放失败：" + t.getMessage());
+            }
+        });
         mBinding.root.removeAllViews();
         mBinding.root.addView(page.build(), new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
