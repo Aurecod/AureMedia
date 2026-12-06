@@ -104,6 +104,14 @@ public class DiscoveryPage {
         this.onBoardTap = onBoardTap;
         this.onSearch = onSearch;
         this.onPlayMusic = onPlayMusic;
+        // ★ 恢复上次选择的搜索平台（重启不丢，持久化到 music_prefs）
+        try {
+            String saved = context.getSharedPreferences("music_prefs", Context.MODE_PRIVATE)
+                .getString("discovery_source", "wy");
+            if (saved != null && sourceIndex(saved) >= 0 && PLATFORMS[sourceIndex(saved)].equals(saved)) {
+                this.currentSource = saved;
+            }
+        } catch (Exception ignored) { }
     }
 
     /** ★ 返回键：搜索态先清搜索回发现（对齐栖弦清空就地回发现）。 */
@@ -425,6 +433,11 @@ public class DiscoveryPage {
 
     private void switchSource(String source, int index) {
         currentSource = source;
+        // ★ 持久化所选平台（重启后恢复）
+        try {
+            context.getSharedPreferences("music_prefs", Context.MODE_PRIVATE).edit()
+                .putString("discovery_source", source).apply();
+        } catch (Exception ignored) { }
         currentCategory = defaultCategory(source);
         if (platformButtonLabel != null) platformButtonLabel.setText(platformShortName(source));
         if (platformDot != null) platformDot.setBackground(circle(platformColor(source)));

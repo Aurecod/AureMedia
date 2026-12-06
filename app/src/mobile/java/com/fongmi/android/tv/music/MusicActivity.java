@@ -96,6 +96,8 @@ public class MusicActivity extends BaseActivity {
     protected void initView(Bundle savedInstanceState) {
         // ★ 主题模式（theme_mode）：light/dark 两套 token，在构建任何 UI 前生效
         MusicTokens.applyThemeMode(com.fongmi.android.tv.music.store.MusicSettings.get(this).themeMode());
+        // ★ 恢复上次播放队列（重启后歌单不丢；只恢复队列，不自动播放）
+        try { com.fongmi.android.tv.music.play.MusicPlayer.get().restoreQueue(); } catch (Throwable ignored) { }
         manager = new MusicSourceManager();
         store = new MusicSourceStore(this);
         sideNav = SideNavController.attach(this, mBinding.getRoot(), mBinding.sideNavRoot.getRoot(), "music", id -> {
@@ -791,6 +793,12 @@ public class MusicActivity extends BaseActivity {
         // ★ 必须保存原始 SAF tree URI（content://...），不能用 resolveLocalRoot 解析成绝对路径！
         //   普通应用对 /storage/emulated/0/... 无写权限；下载端用 DocumentsContract.createDocument
         //   在树 URI 下真正建文件，才能落到所选目录。解析成绝对路径只会回退到私有目录。
+        // ★ takePersistableUriPermission：重启后仍保有该目录读写权限（OpenDocumentTree 不会自动持久化）。
+        try {
+            getContentResolver().takePersistableUriPermission(uri,
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        } catch (Exception ignored) { }
         getSharedPreferences("music_prefs", MODE_PRIVATE).edit()
             .putString("download_dir", uri.toString()).apply();
         com.fongmi.android.tv.utils.Notify.show("下载目录已切换");

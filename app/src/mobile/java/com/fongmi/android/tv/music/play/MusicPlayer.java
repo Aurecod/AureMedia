@@ -314,6 +314,7 @@ public final class MusicPlayer {
         com.fongmi.android.tv.music.model.MusicInfo song = queue.get(next);
         queueIndex = next;
         for (Listener l : listeners) l.onQueueChanged();
+        saveQueue();
         com.fongmi.android.tv.music.play.MusicPlayback.play(
             com.fongmi.android.tv.App.get(), song, null);
     }
@@ -329,6 +330,7 @@ public final class MusicPlayer {
         com.fongmi.android.tv.music.model.MusicInfo song = queue.get(prev);
         queueIndex = prev;
         for (Listener l : listeners) l.onQueueChanged();
+        saveQueue();
         com.fongmi.android.tv.music.play.MusicPlayback.play(
             com.fongmi.android.tv.App.get(), song, null);
     }
@@ -365,6 +367,109 @@ public final class MusicPlayer {
         if (songs != null) queue.addAll(songs);
         queueIndex = (songs != null && !songs.isEmpty()) ? Math.max(0, startIndex) : -1;
         for (Listener l : listeners) l.onQueueChanged();
+        saveQueue();
+    }
+
+    // ---- 队列持久化（★ 用户要求：重启后播放歌单不丢/不重置） ----
+
+    private static final String QUEUE_PREFS = "music_prefs";
+    private static final String QUEUE_KEY = "play_queue";
+    private static final String QUEUE_INDEX_KEY = "play_queue_index";
+
+    /** 持久化当前队列 + 索引。setQueue/advance/playPrevious 自动调用。 */
+    public void saveQueue() {
+        try {
+            org.json.JSONArray arr = new org.json.JSONArray();
+            for (com.fongmi.android.tv.music.model.MusicInfo m : queue) {
+                org.json.JSONObject o = new org.json.JSONObject();
+                if (m.raw != null) o = mapToJson(m.raw);
+                o.put("id", m.id == null ? "" : m.id);
+                o.put("name", m.name == null ? "" : m.name);
+                o.put("singer", m.singer == null ? "" : m.singer);
+                o.put("source", m.source == null ? "" : m.source.getCode());
+                arr.put(o);
+            }
+            App.get().getSharedPreferences(QUEUE_PREFS, Context.MODE_PRIVATE).edit()
+                .putString(QUEUE_KEY, arr.toString())
+                .putInt(QUEUE_INDEX_KEY, queueIndex).apply();
+        } catch (Exception ignored) { }
+    }
+
+    /** 恢复上次队列（App 启动时调用；只恢复队列不自动播放）。 */
+    public void restoreQueue() {
+        try {
+            String raw = App.get().getSharedPreferences(QUEUE_PREFS, Context.MODE_PRIVATE)
+                .getString(QUEUE_KEY, null);
+            if (raw == null || raw.isEmpty()) return;
+            org.json.JSONArray arr = new org.json.JSONArray(raw);
+            List<com.fongmi.android.tv.music.model.MusicInfo> list = new java.util.ArrayList<>();
+            for (int i = 0; i < arr.length(); i++) {
+                org.json.JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                list.add(com.fongmi.android.tv.music.model.MusicInfo.fromMap(jsonToMap(o)));
+            }
+            if (list.isEmpty()) return;
+            int idx = App.get().getSharedPreferences(QUEUE_PREFS, Context.MODE_PRIVATE)
+                .getInt(QUEUE_INDEX_KEY, 0);
+            setQueue(list, idx);
+        } catch (Exception ignored) { }
+    }
+
+    private static org.json.JSONObject mapToJson(Map<String, Object> map) {
+        org.json.JSONObject o = new org.json.JSONObject();
+        if (map == null) return o;
+        for (Map.Entry<String, Object> e : map.entrySet()) {
+            try {
+                Object v = e.getValue();
+                if (v instanceof Map) o.put(e.getKey(), mapToJson((Map<String, Object>) v));
+                else if (v instanceof List) o.put(e.getKey(), listToJson((List<Object>) v));
+                else o.put(e.getKey(), v);
+            } catch (Exception ignored) { }
+        }
+        return o;
+    }
+
+    private static org.json.JSONArray listToJson(List<Object> list) {
+        org.json.JSONArray a = new org.json.JSONArray();
+        if (list == null) return a;
+        for (Object v : list) {
+            try {
+                if (v instanceof Map) a.put(mapToJson((Map<String, Object>) v));
+                else if (v instanceof List) a.put(listToJson((List<Object>) v));
+                else a.put(v);
+            } catch (Exception ignored) { }
+        }
+        return a;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> jsonToMap(org.json.JSONObject o) {
+        Map<String, Object> m = new java.util.HashMap<>();
+        if (o == null) return m;
+        java.util.Iterator<String> it = o.keys();
+        while (it.hasNext()) {
+            String k = it.next();
+            try {
+                Object v = o.get(k);
+                if (v instanceof org.json.JSONObject) m.put(k, jsonToMap((org.json.JSONObject) v));
+                else if (v instanceof org.json.JSONArray) m.put(k, jsonToList((org.json.JSONArray) v));
+                else m.put(k, v);
+            } catch (Exception ignored) { }
+        }
+        return m;
+    }
+
+    private static List<Object> jsonToList(org.json.JSONArray a) {
+        List<Object> l = new java.util.ArrayList<>();
+        for (int i = 0; i < a.length(); i++) {
+            try {
+                Object v = a.get(i);
+                if (v instanceof org.json.JSONObject) l.add(jsonToMap((org.json.JSONObject) v));
+                else if (v instanceof org.json.JSONArray) l.add(jsonToList((org.json.JSONArray) v));
+                else l.add(v);
+            } catch (Exception ignored) { }
+        }
+        return l;
     }
 
     /** 将歌曲加入队列末尾。 */
