@@ -148,7 +148,7 @@ public class DownloadPage {
                 String[] opts = canFile
                     ? new String[]{"只删记录", "记录和文件都删"}
                     : new String[]{"删除记录"};
-                new android.app.AlertDialog.Builder(ctx)
+                new com.fongmi.android.tv.theme.WebHtvAlertDialogBuilder(ctx)
                     .setTitle("删除下载记录？")
                     .setMessage(canFile
                         ? "可以只删除应用内记录，也可以同时删除已保存的音乐文件。"
