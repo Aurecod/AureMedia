@@ -125,7 +125,7 @@ public final class MusicDownloader {
                 downloadAppleMusic(song, qualityFor(ms));
                 return;
             }
-            Notify.show("请先在设置页导入并启用支持" + song.source.getLabel() + "的音源");
+            toast("请先在设置页导入并启用支持" + song.source.getLabel() + "的音源");
             return;
         }
         setMusic(song);
@@ -256,7 +256,7 @@ public final class MusicDownloader {
                 entry.savedPath = file.getAbsolutePath();
                 entry.sizeBytes = len;
                 DownloadStore.get(App.get()).update(entry.id, entry);
-                Notify.show("已下载到 " + file.getName());
+                toast("已下载到 " + file.getName());
                 return true;
             } catch (Exception e) {
                 com.fongmi.android.tv.music.MusicDiag.resolveError(
@@ -304,7 +304,7 @@ public final class MusicDownloader {
                         entry.savedPath = file.getAbsolutePath();
                         entry.sizeBytes = len;
                         DownloadStore.get(App.get()).update(entry.id, entry);
-                        Notify.show("已下载到 " + file.getName());
+                        toast("已下载到 " + file.getName());
                     } catch (Exception e) {
                         fail(entry, e.getMessage() == null ? "下载失败" : e.getMessage());
                     }
@@ -315,11 +315,23 @@ public final class MusicDownloader {
             });
     }
 
+    /** ★ 提示必须回主线程：下载落盘跑在子线程，这里直接 Notify.show 会抛
+     *   NullPointerException（Can't toast on a thread that has not called Looper.prepare()）。 */
+    private static void toast(final String msg) {
+        try {
+            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+                Notify.show(msg);
+            } else {
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> Notify.show(msg));
+            }
+        } catch (Throwable ignored) { }
+    }
+
     private static void fail(DownloadStore.Entry entry, String message) {
         entry.status = "failed";
         entry.message = message;
         DownloadStore.get(App.get()).update(entry.id, entry);
-        Notify.show("下载失败：" + message);
+        toast("下载失败：" + message);
     }
 
     /** 解析返回的 header（与播放同一套平台 Referer/UA）。 */
