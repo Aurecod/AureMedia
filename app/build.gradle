@@ -21,7 +21,7 @@ def buildSuffix = (System.getenv('WEBHTV_BUILD_SUFFIX') ?: '').replace('"', '').
 def versionBase = "1.0.15"
 // ★ build 计数：正式版发布后从 0 起，每次 build +1（CI build 模式成功后写回）。
 //   关于页以 build⁺N 上标显示（N 从 1 起，对齐用户规则）。
-def buildSeq = 10
+def buildSeq = 11
 // ★ 用户规则（2026-12-06）：正式版 = versionBase-正式版（如 1.0.15-正式版）；
 //   之后每次 build = (versionBase+1)-build⁺N（如 1.0.16-build⁺¹）。build 的主号由 CI
 //   用 WEBHTV_BUILD_VERSION 覆盖为 versionBase+1；本地/正式版用 versionBase。
