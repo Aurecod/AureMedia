@@ -115,7 +115,7 @@ public final class MusicPlayback {
         for (Quality q : candidates) {
             for (MusicSourceRecord s : sources) attempts.add(new Object[]{s, q});
         }
-        final MusicSourceManager manager = new MusicSourceManager();
+        final MusicSourceManager manager = MusicSourceManager.shared(ctx);
         final int[] idx = {0};
         final List<String> errors = new ArrayList<>();
         tryResolve(ctx, manager, attempts, idx, errors, music, onStarted);
@@ -153,6 +153,13 @@ public final class MusicPlayback {
         Object[] attempt = attempts.get(idx[0]);
         MusicSourceRecord source = (MusicSourceRecord) attempt[0];
         Quality quality = (Quality) attempt[1];
+        String cached = cachedUrl(source, music, quality);
+        if (cached != null) {
+            com.fongmi.android.tv.music.MusicDiag.resolveOk(
+                music.source == null ? "wy" : music.source.getCode(), music.id, cached);
+            playResolved(ctx, music, cached, onStarted);
+            return;
+        }
         com.fongmi.android.tv.music.MusicDiag.resolveStart(
             music.source == null ? "wy" : music.source.getCode(), music.id,
             quality == null ? "?" : String.valueOf(quality.name()));
@@ -169,6 +176,7 @@ public final class MusicPlayback {
                     }
                     com.fongmi.android.tv.music.MusicDiag.resolveOk(
                         music.source == null ? "wy" : music.source.getCode(), music.id, url);
+                    rememberUrl(source, music, quality, url);
                     playResolved(ctx, music, url, onStarted);
                 }
 
@@ -179,6 +187,33 @@ public final class MusicPlayback {
                     tryResolve(ctx, manager, attempts, idx, errors, music, onStarted);
                 }
             });
+    }
+
+    // ★ 解析结果缓存（对齐栖弦 resolver 的运行时复用）：同一音源+歌曲+档位 30 分钟内直接命中，
+    //   避免每次起播都重新跑脚本联网解析（榜单/歌单连续起播秒开的来源之一）。
+    private static final java.util.Map<String, String> sUrlCache =
+        new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<String, Long> sUrlCacheAt =
+        new java.util.concurrent.ConcurrentHashMap<>();
+    private static final long URL_CACHE_TTL_MS = 30 * 60 * 1000L;
+
+    private static String cacheKey(MusicSourceRecord src, MusicInfo m, Quality q) {
+        return src.runtimeKey() + "|" + (m == null || m.id == null ? "" : m.id)
+            + "|" + (q == null ? "?" : q.name());
+    }
+
+    private static String cachedUrl(MusicSourceRecord src, MusicInfo m, Quality q) {
+        String key = cacheKey(src, m, q);
+        Long at = sUrlCacheAt.get(key);
+        if (at == null || System.currentTimeMillis() - at > URL_CACHE_TTL_MS) return null;
+        return sUrlCache.get(key);
+    }
+
+    private static void rememberUrl(MusicSourceRecord src, MusicInfo m, Quality q, String url) {
+        if (url == null || url.isEmpty()) return;
+        String key = cacheKey(src, m, q);
+        sUrlCache.put(key, url);
+        sUrlCacheAt.put(key, System.currentTimeMillis());
     }
 
     /**

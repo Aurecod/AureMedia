@@ -42,6 +42,18 @@ public final class MusicSourceManager {
         private static final long RESOLVE_TIMEOUT_MS = 30000;
     private static final long LOAD_TIMEOUT_MS = 12000;
 
+    /**
+     * ★ 全局复用同一实例。
+     * 栖弦的 MusicUrlResolver 是 provider 单例；之前每次起播都 new MusicSourceManager()，
+     * 每次都要重建 OkHttpClient + 脚本运行时桥（JS 引擎初始化 + 脚本加载）→ 起播明显偏慢。
+     */
+    private static MusicSourceManager sShared;
+
+    public static synchronized MusicSourceManager shared(android.content.Context ctx) {
+        if (sShared == null) sShared = new MusicSourceManager();
+        return sShared;
+    }
+
     private final MusicSourceRuntimeBridge bridge;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final OkHttpClient client;
