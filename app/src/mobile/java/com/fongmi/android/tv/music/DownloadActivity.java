@@ -44,8 +44,13 @@ public class DownloadActivity extends BaseActivity {
                     com.fongmi.android.tv.utils.Notify.show("缺少歌曲信息，无法播放");
                     return;
                 }
-                com.fongmi.android.tv.music.play.MusicPlayback.play(this, m, null);
-                com.fongmi.android.tv.utils.Notify.show("已用应用内播放器播放");
+                if (entry.savedPath == null || entry.savedPath.isEmpty()) {
+                    com.fongmi.android.tv.utils.Notify.show("该记录没有保存的文件");
+                    return;
+                }
+                // ★ 播放本地下载文件（不重新联网解析），歌名/歌手/专辑读文件标签
+                com.fongmi.android.tv.music.play.MusicPlayback.playLocal(
+                    this, m, entry.savedPath);
             } catch (Throwable t) {
                 com.fongmi.android.tv.utils.Notify.show("播放失败：" + t.getMessage());
             }

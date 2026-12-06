@@ -313,15 +313,32 @@ public class DownloadPage {
         }
 
         /** 删除已保存的下载文件（content:// 走 ContentResolver，绝对路径走 File）。 */
+        /**
+         * 删除已保存的下载文件。
+         * content:// 走 ContentResolver：MediaStore 的 delete() 常返回 0 即使删除成功，
+         * 所以删除后复查 URI 是否仍存在，据此判断结果（否则永远提示"文件删除失败"）。
+         */
         private boolean deleteLocalFile(Context c, String path) {
             try {
                 if (path.startsWith("content://")) {
-                    return c.getContentResolver().delete(android.net.Uri.parse(path), null, null) > 0;
+                    android.net.Uri u = android.net.Uri.parse(path);
+                    int n = c.getContentResolver().delete(u, null, null);
+                    return n > 0 || !uriStillExists(c, u);
                 }
                 java.io.File f = new java.io.File(path);
                 return f.exists() && f.delete();
             } catch (Throwable t) {
                 return false;
+            }
+        }
+
+        /** content:// URI 是否仍能读到（复查删除是否生效）。 */
+        private boolean uriStillExists(Context c, android.net.Uri u) {
+            try (android.database.Cursor cur = c.getContentResolver()
+                    .query(u, null, null, null, null)) {
+                return cur != null && cur.moveToFirst();
+            } catch (Throwable t) {
+                return true;
             }
         }
 

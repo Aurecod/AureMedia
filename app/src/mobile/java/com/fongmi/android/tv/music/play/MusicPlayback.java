@@ -181,6 +181,71 @@ public final class MusicPlayback {
             });
     }
 
+    /**
+     * ★ 播放本地下载文件（对齐栖弦 playFromHistory：直接播文件，不走音源解析）。
+     * 文件标签（歌名/歌手/专辑）用 MediaMetadataRetriever 读取，避免用下载记录里可能缺失的值。
+     */
+    public static void playLocal(Context ctx, MusicInfo music, String path) {
+        if (ctx == null || music == null || path == null || path.isEmpty()) return;
+        if (!localFileExists(ctx, path)) {
+            Notify.show("文件不存在");
+            return;
+        }
+        readLocalMetadata(ctx, music, path);
+        playResolved(ctx, music, toPlaybackUri(path), null);
+    }
+
+    /** 本地路径 → 可播放 URI（content:// 原样，绝对路径转 file://）。 */
+    private static String toPlaybackUri(String path) {
+        if (path.startsWith("content://")) return path;
+        return android.net.Uri.fromFile(new java.io.File(path)).toString();
+    }
+
+    /** 本地音频是否仍可播放（content:// 复查 URI，绝对路径查文件）。 */
+    private static boolean localFileExists(Context ctx, String path) {
+        try {
+            if (path.startsWith("content://")) {
+                android.net.Uri u = android.net.Uri.parse(path);
+                try (android.database.Cursor c = ctx.getContentResolver()
+                        .query(u, null, null, null, null)) {
+                    return c != null && c.moveToFirst();
+                }
+            }
+            return new java.io.File(path).exists();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** 从本地文件读 ID3/FLAC 标签补全歌名/歌手/专辑名（标签为空才保留原值）。 */
+    private static void readLocalMetadata(Context ctx, MusicInfo music, String path) {
+        if (android.os.Build.VERSION.SDK_INT < 26) return;
+        android.media.MediaMetadataRetriever r = null;
+        try {
+            r = new android.media.MediaMetadataRetriever();
+            if (path.startsWith("content://")) {
+                r.setDataSource(ctx, android.net.Uri.parse(path));
+            } else {
+                r.setDataSource(path);
+            }
+            String title = r.extractMetadata(
+                android.media.MediaMetadataRetriever.METADATA_KEY_TITLE);
+            String artist = r.extractMetadata(
+                android.media.MediaMetadataRetriever.METADATA_KEY_ARTIST);
+            String album = r.extractMetadata(
+                android.media.MediaMetadataRetriever.METADATA_KEY_ALBUM);
+            if (title != null && !title.isEmpty()) music.name = title;
+            if (artist != null && !artist.isEmpty()) music.singer = artist;
+            if (album != null && !album.isEmpty() && music.meta != null) {
+                music.meta.albumName = album;
+            }
+        } catch (Throwable ignored) { } finally {
+            if (r != null) {
+                try { r.release(); } catch (Throwable ignored) { }
+            }
+        }
+    }
+
     private static void playResolved(Context ctx, MusicInfo music, String url, OnStarted onStarted) {
         List<MusicInfo> q = MusicPlayer.get().getQueue();
         int idx = -1;
