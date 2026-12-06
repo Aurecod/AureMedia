@@ -165,7 +165,8 @@ public final class MusicDownloader {
         DownloadStore.get(App.get()).add(entry);
 
         final MusicSourceManager mgr = new MusicSourceManager();
-        final List<String> errors = new java.util.ArrayList<>();
+        final List<String> errors =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
         new Thread(() -> downloadTry(song, combos, 0, entry, mgr, errors)).start();
     }
 
@@ -201,12 +202,16 @@ public final class MusicDownloader {
                         return;
                     }
                     com.fongmi.android.tv.music.MusicDiag.resolveOk(sourceCode, song.id, url);
-                    // ★ 落盘：先 download_dir，失败回退 app 私有目录。
-                    //   download_dir 常是 SAF 文档树（content:// → /storage/emulated/0/...），
-                    //   普通应用无写权限 → 解析成功但写文件失败（播放不写文件，所以播放能成）。
-                    if (writeLocal(url, song, entry)) return;
-                    errors.add(tag + "：地址拿到了但写文件失败（download_dir 与私有目录均失败）");
-                    downloadTry(song, combos, index + 1, entry, mgr, errors);
+                    final String furl = url;
+                    // ★ 落盘必须放子线程：音源回调在 main 线程执行，这里做同步网络 IO 会抛
+                    //   NetworkOnMainThreadException（Android StrictMode）→ 地址拿到了却写不进去。
+                    //   落盘：先 download_dir，失败回退 app 私有目录（download_dir 常是 SAF 树，
+                    //   普通应用无写权限）。全部失败才降级下一组合。
+                    new Thread(() -> {
+                        if (writeLocal(furl, song, entry)) return;
+                        errors.add(tag + "：地址拿到了但写文件失败（download_dir 与私有目录均失败）");
+                        downloadTry(song, combos, index + 1, entry, mgr, errors);
+                    }).start();
                 }
 
                 @Override
