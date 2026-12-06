@@ -234,6 +234,52 @@ public final class MusicDownloader {
      * 之前把 content:// 解析成 /storage/emulated/0/... 直接写——普通应用对公共目录无权限，
      * 所以文件写不进你设的目录。这里用 DocumentsContract.createDocument 在树 URI 下建文件。
      */
+    /**
+     * ★ MediaStore 写入（对齐栖弦 MediaLibrary.save）：Android 10+ 把文件写进公共目录
+     *   （默认下载位置 /storage/emulated/0/Music/AureMedia 这类绝对路径），无需 SAF 授权。
+     *   仅当目录是 /storage/emulated/0/ 下且非 Android/data 时才走此路径。
+     *   savedPath 存 MediaStore content:// URI（删除/打开走 ContentResolver）。
+     */
+    private static boolean writeLocalMediaStore(String url, MusicInfo song,
+                                                DownloadStore.Entry entry, String absDir) {
+        if (android.os.Build.VERSION.SDK_INT < 29) return false;
+        if (absDir == null || !absDir.startsWith("/storage/emulated/0/")
+                || absDir.startsWith("/storage/emulated/0/Android/")) return false;
+        String rel = absDir.substring("/storage/emulated/0/".length());
+        while (rel.startsWith("/")) rel = rel.substring(1);
+        while (rel.endsWith("/")) rel = rel.substring(0, rel.length() - 1);
+        if (rel.isEmpty()) return false;
+        final String ext = extOf(url);
+        final String name = fileNameFor(MusicSettings.get(App.get()), song, ext);
+        try {
+            android.content.ContentResolver res = App.get().getContentResolver();
+            android.content.ContentValues cv = new android.content.ContentValues();
+            cv.put(android.provider.MediaStore.Audio.Media.DISPLAY_NAME, name);
+            cv.put(android.provider.MediaStore.Audio.Media.MIME_TYPE, mimeFor(ext));
+            cv.put(android.provider.MediaStore.Audio.Media.RELATIVE_PATH, rel);
+            Uri item = res.insert(
+                android.provider.MediaStore.Audio.Media.getContentUri(
+                    android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY), cv);
+            if (item == null) {
+                throw new IOException("MediaStore 插入失败（目录不可写）");
+            }
+            long len = saveStream(url, headers(), res.openOutputStream(item));
+            if (len <= 0) throw new IOException("下载内容为空");
+            entry.status = "completed";
+            entry.savedPath = item.toString();
+            entry.sizeBytes = (int) len;
+            DownloadStore.get(App.get()).update(entry.id, entry);
+            toast("已下载到 " + name);
+            return true;
+        } catch (Exception e) {
+            com.fongmi.android.tv.music.MusicDiag.resolveError(
+                song.source == null ? "wy" : song.source.getCode(), song.id,
+                "mediastore save failed dir=" + absDir
+                    + " err=" + e.getClass().getSimpleName() + " " + e.getMessage());
+            return false;
+        }
+    }
+
     private static boolean writeLocalSaf(String url, MusicInfo song, DownloadStore.Entry entry) {
         String dir = App.get().getSharedPreferences("music_prefs", Context.MODE_PRIVATE)
             .getString("download_dir", "");
@@ -342,8 +388,16 @@ public final class MusicDownloader {
             if (!p.getAbsolutePath().equals(dirs.get(0).getAbsolutePath())) dirs.add(p);
         }
         for (int di = 0; di < dirs.size(); di++) {
+            File out = dirs.get(di);
+            String outAbs = out.getAbsolutePath();
+            // ★ 公共绝对路径（/storage/emulated/0/...，非 app 私有 Android/data）：
+            //   Android 11+ 作用域存储下普通应用无直接写权限 → 用 MediaStore（对齐栖弦 MediaLibrary）
+            if (outAbs.startsWith("/storage/emulated/0/")
+                    && !outAbs.startsWith("/storage/emulated/0/Android/")) {
+                if (writeLocalMediaStore(url, song, entry, outAbs)) return true;
+                continue;
+            }
             try {
-                File out = dirs.get(di);
                 if (!out.isDirectory() && !out.mkdirs()) continue;
                 String name = fileNameFor(MusicSettings.get(App.get()), song, extOf(url));
                 File file = new File(out, name);
