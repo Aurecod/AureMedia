@@ -294,41 +294,37 @@ public class MusicActivity extends BaseActivity {
         }
     }
 
-    /** ★ 双击返回退桌面窗口（对齐栖弦 _doubleBackExitWindow）。 */
-    private static final long DOUBLE_BACK_WINDOW_MS = 2000L;
-    private long lastBackMs = 0L;
-    private android.widget.Toast doubleBackToast;
-
-    @Override
-    public void onBackPressed() {
-        // 设置页子页时：系统返回键回概览，不退出
+    /** ★ 返回语义统一入口：手势返回与系统返回键都走这里（不再双击退桌面）。
+     * 对齐视频版块 MediaActivity.onBackInvoked：
+     *   ① 设置页子页 → 回概览；② 搜索态 → 清搜索回发现；
+     *   ③ 全局侧栏可见 → 退出；④ 否则 → 唤出侧栏。
+     * 之所以两条路径都要挂：targetSdk 28 的设备上，手势返回实际派发到
+     * onBackPressed（旧路径），系统返回键/部分 OEM 手势也走这里，
+     * 只写 onBackInvoked 会出现「提示再次点击返回键切换到桌面」的旧行为。 */
+    private void handleBack() {
+        // 设置页子页时：返回回概览，不退出
         if (currentTab == 2 && activeSettingsPage != null && activeSettingsPage.handleBack()) {
             return;
         }
-        // ★ 搜索态：返回键先清搜索回发现（栖弦清空就地回发现），不退出 App
+        // ★ 搜索态：返回先清搜索回发现（栖弦清空就地回发现），不退出 App
         if (currentTab == 0 && discoveryPage != null && discoveryPage.handleBack()) {
-                return;
-        }
-        // ★ 双击返回退桌面（对齐栖弦 app_shell.dart:469-476）：
-        //   2s 内再按一次 → 退到桌面；否则 Toast 提示
-        long now = System.currentTimeMillis();
-        if (now - lastBackMs < DOUBLE_BACK_WINDOW_MS) {
-            if (doubleBackToast != null) doubleBackToast.cancel();
-            lastBackMs = 0L;
-            super.onBackPressed();
             return;
         }
-        lastBackMs = now;
-        if (doubleBackToast != null) doubleBackToast.cancel();
-        doubleBackToast = android.widget.Toast.makeText(
-            this, "再次点击返回键切换到桌面", android.widget.Toast.LENGTH_SHORT);
-        doubleBackToast.show();
-        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-            if (doubleBackToast != null) {
-                doubleBackToast.cancel();
-                doubleBackToast = null;
+        // ★ 全局侧栏：可见 → 退出；隐藏 → 唤出
+        if (sideNav != null) {
+            if (sideNav.isVisible()) {
+                finish();
+                return;
             }
-        }, DOUBLE_BACK_WINDOW_MS);
+            sideNav.show();
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    @Override
+    public void onBackPressed() {
+        handleBack();
     }
 
     /** SettingsPage 宿主实现（子页跳转 / 菜单 / toast）。 */
@@ -957,15 +953,8 @@ public class MusicActivity extends BaseActivity {
 
     @Override
     protected void onBackInvoked() {
-        if (sideNav != null) {
-            if (sideNav.isVisible()) {
-                finish();
-                return;
-            }
-            sideNav.show();
-            return;
-        }
-        finish();
+        // ★ 与 onBackPressed 同一套语义（手势返回与系统返回键行为一致）
+        handleBack();
     }
 
     @Override
